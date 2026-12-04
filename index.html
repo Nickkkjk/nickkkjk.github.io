@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fichas de RPG</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topo">
+    <h1>Fichas de RPG</h1>
+    <div class="gerenciar">
+      <select id="listaFichas" aria-label="Escolher ficha"></select>
+      <button id="btnNova">Nova</button>
+      <button id="btnDuplicar">Duplicar</button>
+      <button id="btnExcluir" class="perigo">Excluir</button>
+      <button id="btnSalvar" class="primario">Salvar</button>
+      <button id="btnExportar">Exportar</button>
+      <button id="btnImportar">Importar</button>
+      <input type="file" id="arquivoImportar" accept=".json,application/json" hidden>
+    </div>
+    <span id="status" role="status"></span>
+  </header>
+
+  <div class="layout">
+    <aside class="lateral">
+      <section class="painel">
+        <label class="campo">Nome do personagem
+          <input type="text" id="nome">
+        </label>
+        <label class="campo">Jogador
+          <input type="text" id="jogador">
+        </label>
+      </section>
+
+      <section class="painel">
+        <h2>Atributos</h2>
+        <div id="atributos" class="atributos"></div>
+      </section>
+
+      <section class="painel">
+        <h2>Status</h2>
+        <div id="barras"></div>
+      </section>
+
+      <section class="painel">
+        <h2>Defesa</h2>
+        <div id="defesa"></div>
+
+        <div class="cabecalho">
+          <h3>Resistências</h3>
+          <button data-add="resistencias">+ Adicionar</button>
+        </div>
+        <div id="resistencias"></div>
+
+        <div class="cabecalho">
+          <h3>Fraquezas</h3>
+          <button data-add="fraquezas">+ Adicionar</button>
+        </div>
+        <div id="fraquezas"></div>
+      </section>
+    </aside>
+
+    <main>
+      <nav class="abas" role="tablist">
+        <button role="tab" data-aba="pericias">Perícias</button>
+        <button role="tab" data-aba="inventario">Inventário</button>
+        <button role="tab" data-aba="egos">E.G.O.s</button>
+        <button role="tab" data-aba="presentes">Presentes</button>
+        <button role="tab" data-aba="habilidades">Habilidades</button>
+        <button role="tab" data-aba="ataques">Ataques</button>
+      </nav>
+
+      <section class="painel aba" id="aba-pericias">
+        <h2>Perícias</h2>
+        <p class="dica">Rola a quantidade de d20 indicada, fica com o maior e soma treinamento (+3 por nível) e bônus.</p>
+        <form id="formPericia" class="linha-form">
+          <label class="campo cresce">Nome
+            <input type="text" name="nome" required>
+          </label>
+          <label class="campo">Treinamento
+            <select name="treino">
+              <option value="0">0 (+0)</option>
+              <option value="1">1 (+3)</option>
+              <option value="2">2 (+6)</option>
+              <option value="3">3 (+9)</option>
+            </select>
+          </label>
+          <label class="campo curto">Bônus
+            <input type="number" name="bonus" value="0">
+          </label>
+          <label class="campo curto">Dados
+            <input type="number" name="dados" value="1" min="1" max="20">
+          </label>
+          <button class="primario">Adicionar</button>
+        </form>
+        <div id="pericias"></div>
+      </section>
+
+      <section class="painel aba" id="aba-inventario">
+        <div class="cabecalho">
+          <h2>Inventário</h2>
+          <button class="primario" data-novo="itens">+ Adicionar item</button>
+        </div>
+        <div class="peso">
+          <label class="campo curto">Peso máximo
+            <input type="number" id="pesoMax" min="0" step="any">
+          </label>
+          <div class="cresce">
+            <div id="pesoTexto"></div>
+            <div class="trilho"><div id="pesoBarra" class="preenchimento"></div></div>
+          </div>
+        </div>
+        <h3>Limite de itens por categoria</h3>
+        <div id="limites" class="limites"></div>
+        <div id="itens" class="cartoes"></div>
+      </section>
+
+      <section class="painel aba" id="aba-egos">
+        <div class="cabecalho">
+          <h2>E.G.O.s</h2>
+          <button class="primario" data-novo="egos">+ Criar E.G.O.</button>
+        </div>
+        <div id="egos" class="cartoes"></div>
+      </section>
+
+      <section class="painel aba" id="aba-presentes">
+        <div class="cabecalho">
+          <h2>Presentes E.G.O.</h2>
+          <button class="primario" data-novo="presentes">+ Criar Presente</button>
+        </div>
+        <p class="dica">Um presente por classe. A classe Especial não tem limite.</p>
+        <div id="presentes" class="cartoes"></div>
+      </section>
+
+      <section class="painel aba" id="aba-habilidades">
+        <div class="cabecalho">
+          <h2>Habilidades</h2>
+          <button class="primario" data-novo="habilidades">+ Adicionar habilidade</button>
+        </div>
+        <div id="habilidades" class="cartoes"></div>
+      </section>
+
+      <section class="painel aba" id="aba-ataques">
+        <div class="cabecalho">
+          <h2>Ataques</h2>
+          <button class="primario" data-novo="ataques">+ Adicionar ataque</button>
+        </div>
+        <div id="ataques" class="cartoes"></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="modal">
+    <form id="modalForm" method="dialog">
+      <h2 id="modalTitulo"></h2>
+      <div id="modalCampos"></div>
+      <p id="modalErro" class="erro" role="alert"></p>
+      <div class="acoes">
+        <button type="button" id="modalCancelar">Cancelar</button>
+        <button type="submit" class="primario">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="rolagem" class="rolagem" role="status" hidden>
+    <button id="fecharRolagem" aria-label="Fechar">×</button>
+    <strong id="rolagemTitulo"></strong>
+    <div id="rolagemDados" class="dados"></div>
+    <div id="rolagemTotal" class="total"></div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
