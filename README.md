@@ -12,3 +12,5 @@ Site estático (HTML, CSS e JavaScript), sem instalação nem build.
 São salvas automaticamente no navegador de cada pessoa (localStorage). Não são enviadas a um servidor
 nem sincronizadas entre aparelhos. Limpar os dados do navegador apaga as fichas.
 Use **Exportar** para fazer backup em `.json` e **Importar** para restaurar ou levar a outro aparelho.
+
+Guia do cláudio pra eu não esquecer
