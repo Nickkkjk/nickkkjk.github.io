@@ -171,37 +171,43 @@ contador: 3/6/9
 potencia: não
 
 [Moeda Inquebrável]
-icone:
+icone: efeitosicons/redcoin.png
 descricao: Essa moeda ainda aplica efeitos e ativa condicionais, mesmo que o ataque não acerte.
 contador: nao
 potencia: nao
 
 [Voleio Não-Focado]
-icone:
+icone: efeitosicons/voleionaofocado.png
 descricao: Acerta um inimigo aleatório em dado alcance.
 contador: nao
 potencia: nao
 
 [Dualidade]
-icone:
+icone: efeitosicons/dualidade.png
 descricao: Esse ataque pode ser usado em aliados e terá diferença na aplicação de seus efeitos. (Leia o ataque)
 contador: nao
 potencia: nao
 
 [Ataque Assistido]
-icone:
-descricao: ???
+icone: efeitosicons/ataqueassistido.png
+descricao: Execute seu ataque 1 no alvo direcionado pelo comandante.
 contador: nao
 potencia: nao
 
 [Comando Exaltado]
-icone:
-descricao: ???
+icone: efeitosicons/comandoexaltado.png
+descricao: Execute seu ataque 3 no alvo direcionado pelo comandante.
 contador: nao
 potencia: nao
 
+[Defesa Assistida]
+icone: efeitosicons/defesaassistida.png
+descricao: Quando um aliado em alcance curto irá receber dano, se desloque até a direção dele e reaja por ele.
+potencia: nao
+contador: nao
+
 [Wombo-Combo]
-icone:
+icone: efeitosicons/wombocombo.png
 descricao: ???
 contador: nao
 potencia: nao
