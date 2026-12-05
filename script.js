@@ -6,6 +6,16 @@ const BARRAS = [['vida', 'Vida'], ['sanidade', 'Sanidade'], ['energia', 'Energia
 const CLASSES_EGO = ['Base', 'Zayin', 'Teth', 'He', 'Waw', 'Aleph'];
 const CLASSES_PRESENTE = ['Zayin', 'Teth', 'He', 'Waw', 'Aleph', 'Especial'];
 const CATEGORIAS = ['0', '1', '2', '3', '4'];
+const PERICIAS_FIXAS = ['Iniciativa', 'Reflexos', 'Fortitude', 'Ocultismo', 'Arma'];
+// Nome exibido -> nome usado nos arquivos da pasta icones/
+const AFINIDADES = {
+  Inveja: 'Envy', Lamento: 'Gloom', Gula: 'Gluttony', Luxúria: 'Lust',
+  Orgulho: 'Pride', Preguiça: 'Sloth', Raiva: 'Wrath',
+};
+const TIPOS = { Cortante: 'Slash', Contundente: 'Blunt', Perfurante: 'Pierce' };
+const PODERES = ['1', '2', '3'];
+const ICONES_PNG = ['Gloom2', 'Gloom3', 'Gluttony1', 'Gluttony2']; // os demais são .webp
+const arquivoIcone = (nome) => `icones/${nome}.${ICONES_PNG.includes(nome) ? 'png' : 'webp'}`;
 
 const $ = (s) => document.querySelector(s);
 const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -27,6 +37,19 @@ function el(tag, props = {}, ...filhos) {
 }
 
 /* ---------- Dados ---------- */
+
+/* Garante as perícias fixas no topo, aproveitando as que já existirem com o mesmo nome. */
+function comFixas(pericias) {
+  const restantes = [...pericias];
+  const fixas = PERICIAS_FIXAS.map((nome) => {
+    const mesmoNome = (p) => texto(p.nome).trim().toLowerCase() === nome.toLowerCase();
+    let i = restantes.findIndex((p) => p.fixa === true && mesmoNome(p));
+    if (i < 0) i = restantes.findIndex(mesmoNome);
+    const atual = i < 0 ? { id: 'fixa-' + nome.toLowerCase() } : restantes.splice(i, 1)[0];
+    return { ...atual, nome, fixa: true };
+  });
+  return [...fixas, ...restantes.map((p) => ({ ...p, fixa: false }))];
+}
 
 /* Completa e valida uma ficha (também usada ao importar arquivos). */
 function normalizar(f = {}) {
@@ -52,11 +75,12 @@ function normalizar(f = {}) {
     defesa: numero(f.defesa, 10),
     resistencias: lista(f.resistencias).map(par),
     fraquezas: lista(f.fraquezas).map(par),
-    pericias: lista(f.pericias).map((p) => ({
+    pericias: comFixas(lista(f.pericias)).map((p) => ({
       ...comId(p),
       treino: limitar(Math.trunc(numero(p.treino)), 0, 3),
       bonus: numero(p.bonus),
       dados: limitar(Math.trunc(numero(p.dados, 1)), 1, 20),
+      fixa: p.fixa === true,
     })),
     pesoMax: Math.max(0, numero(f.pesoMax, 10)),
     limites,
@@ -77,7 +101,13 @@ function normalizar(f = {}) {
       classe: CLASSES_PRESENTE.includes(p.classe) ? p.classe : 'Especial',
     })),
     habilidades: lista(f.habilidades).map(descritivo),
-    ataques: lista(f.ataques).map((a) => ({ ...descritivo(a), dano: texto(a.dano) })),
+    ataques: lista(f.ataques).map((a) => ({
+      ...descritivo(a),
+      dano: texto(a.dano),
+      afinidade: Object.hasOwn(AFINIDADES, a.afinidade) ? a.afinidade : '',
+      poder: PODERES.includes(String(a.poder)) ? String(a.poder) : '',
+      tipo: Object.hasOwn(TIPOS, a.tipo) ? a.tipo : '',
+    })),
   };
 }
 
@@ -150,46 +180,43 @@ const rotulado = (rotulo, controle, classe = '') =>
 
 const vazio = (msg) => el('p', { className: 'vazio' }, msg);
 
-function contador(rotulo, valor, aoMudar) {
-  let atual = valor;
-  const input = campoNumero(valor, (v) => { atual = v; aoMudar(v); }, { ariaLabel: rotulo });
-  const passo = (d) => () => { atual += d; input.value = atual; aoMudar(atual); salvar(); };
-  return el('div', { className: 'contador' },
-    el('span', {}, rotulo),
-    el('button', { type: 'button', ariaLabel: 'Diminuir ' + rotulo, onclick: passo(-1) }, '−'),
-    input,
-    el('button', { type: 'button', ariaLabel: 'Aumentar ' + rotulo, onclick: passo(1) }, '+'));
+const editando = new Set(); // painéis da lateral em modo de edição
+
+/* Quadro com um valor; vira campo de texto no modo de edição. */
+function quadro(rotulo, valor, aoMudar, emEdicao) {
+  const conteudo = emEdicao
+    ? campoNumero(valor, aoMudar, { ariaLabel: rotulo })
+    : el('strong', {}, String(valor));
+  return el('div', { className: 'quadro' }, conteudo, el('span', {}, rotulo));
 }
 
-function barra(chave, rotulo) {
+function barra(chave, rotulo, emEdicao) {
   const b = ficha.barras[chave];
   const preenchimento = el('div', { className: 'preenchimento' });
   preenchimento.style.background = `var(--${chave})`;
-  const atual = el('input', { type: 'number', value: b.atual, ariaLabel: rotulo + ' atual' });
-  const max = el('input', { type: 'number', value: b.max, min: 0, ariaLabel: rotulo + ' máxima' });
-  const atualizar = () => {
-    atual.value = b.atual;
-    max.value = b.max;
-    preenchimento.style.width = (b.max ? (b.atual / b.max) * 100 : 0) + '%';
-    salvar();
-  };
-  atual.addEventListener('change', () => { b.atual = limitar(numero(atual.value), 0, b.max); atualizar(); });
-  max.addEventListener('change', () => {
-    b.max = Math.max(0, numero(max.value));
-    b.atual = Math.min(b.atual, b.max);
-    atualizar();
-  });
-  preenchimento.style.width = (b.max ? (b.atual / b.max) * 100 : 0) + '%';
-  const passos = [-5, -1, 1, 5].map((d) => el('button', {
-    type: 'button',
-    ariaLabel: `${rotulo} ${d > 0 ? '+' : ''}${d}`,
-    onclick: () => { b.atual = limitar(b.atual + d, 0, b.max); atualizar(); },
-  }, (d > 0 ? '+' : '') + d));
+  const desenhar = () => { preenchimento.style.width = (b.max ? (b.atual / b.max) * 100 : 0) + '%'; };
+  desenhar();
+
+  let valores = [el('span', { className: 'valor-barra' }, `${b.atual} / ${b.max}`)];
+  if (emEdicao) {
+    const atual = el('input', { type: 'number', value: b.atual, ariaLabel: rotulo + ' atual' });
+    const max = el('input', { type: 'number', value: b.max, min: 0, ariaLabel: rotulo + ' máxima' });
+    const aplicar = () => {
+      b.max = Math.max(0, numero(max.value));
+      b.atual = limitar(numero(atual.value), 0, b.max);
+      atual.value = b.atual;
+      max.value = b.max;
+      desenhar();
+      salvar();
+    };
+    atual.addEventListener('change', aplicar);
+    max.addEventListener('change', aplicar);
+    valores = [atual, '/', max];
+  }
 
   return el('div', { className: 'barra' },
-    el('div', { className: 'barra-topo' }, el('strong', {}, rotulo), atual, '/', max),
-    el('div', { className: 'trilho' }, preenchimento),
-    el('div', { className: 'passos' }, ...passos));
+    el('div', { className: 'barra-topo' }, el('strong', {}, rotulo), ...valores),
+    el('div', { className: 'trilho' }, preenchimento));
 }
 
 /* ---------- Lateral ---------- */
@@ -205,13 +232,38 @@ function renderPares(tipo) {
   $('#' + tipo).replaceChildren(...(linhas.length ? linhas : [vazio('Nada adicionado.')]));
 }
 
+function renderDestaques() {
+  $('#atributos').replaceChildren(...ATRIBUTOS.map((a) =>
+    quadro(a, ficha.atributos[a], (v) => { ficha.atributos[a] = v; }, editando.has('atributos'))));
+  $('#barras').replaceChildren(...BARRAS.map(([chave, rotulo]) => barra(chave, rotulo, editando.has('status'))));
+  $('#defesa').replaceChildren(quadro('Defesa', ficha.defesa, (v) => { ficha.defesa = v; }, editando.has('defesa')));
+  document.querySelectorAll('[data-editar]').forEach((botao) => {
+    const ativo = editando.has(botao.dataset.editar);
+    botao.textContent = ativo ? '✓ Concluir' : '✎ Editar';
+    botao.setAttribute('aria-pressed', ativo);
+  });
+}
+
+function alternarEdicao(painel) {
+  document.activeElement?.blur(); // aplica o valor que estiver sendo digitado
+  if (!editando.delete(painel)) editando.add(painel);
+  renderDestaques();
+}
+
+document.querySelectorAll('[data-editar]').forEach((botao) => {
+  botao.addEventListener('click', () => alternarEdicao(botao.dataset.editar));
+  botao.closest('section').addEventListener('keydown', (e) => {
+    const painel = botao.dataset.editar;
+    if (e.key === 'Enter' && e.target.closest('#' + (painel === 'status' ? 'barras' : painel))) {
+      alternarEdicao(painel);
+    }
+  });
+});
+
 function renderLateral() {
   $('#nome').value = ficha.nome;
   $('#jogador').value = ficha.jogador;
-  $('#atributos').replaceChildren(...ATRIBUTOS.map((a) =>
-    contador(a, ficha.atributos[a], (v) => { ficha.atributos[a] = v; })));
-  $('#barras').replaceChildren(...BARRAS.map(([chave, rotulo]) => barra(chave, rotulo)));
-  $('#defesa').replaceChildren(contador('Defesa', ficha.defesa, (v) => { ficha.defesa = v; }));
+  renderDestaques();
   renderPares('resistencias');
   renderPares('fraquezas');
 }
@@ -282,13 +334,18 @@ function renderPericias() {
     });
 
     return el('div', { className: 'pericia' },
-      rotulado('Nome', el('input', { value: p.nome, oninput: (e) => { p.nome = e.target.value; salvar(); } }), 'cresce'),
+      rotulado(p.fixa ? 'Nome (fixa)' : 'Nome', el('input', {
+        value: p.nome, readOnly: p.fixa, oninput: (e) => { p.nome = e.target.value; salvar(); },
+      }), 'cresce'),
       rotulado('Treinamento', treino),
       rotulado('Bônus', campoNumero(p.bonus, (v) => { p.bonus = v; atualizar(); }), 'curto'),
       rotulado('Dados (d20)', dados, 'curto'),
       resultado,
       el('button', { type: 'button', className: 'primario', onclick: () => rolarPericia(p) }, 'Rolar'),
-      el('button', { type: 'button', className: 'perigo', ariaLabel: 'Remover perícia', onclick: () => remover('pericias', p) }, '×'));
+      el('button', {
+        type: 'button', className: 'perigo remover' + (p.fixa ? ' invisivel' : ''), disabled: p.fixa,
+        ariaLabel: 'Remover perícia', onclick: () => remover('pericias', p),
+      }, '×'));
   });
   $('#pericias').replaceChildren(...(linhas.length ? linhas : [vazio('Nenhuma perícia adicionada.')]));
 }
@@ -329,10 +386,20 @@ function renderLimites() {
 
 /* ---------- Cartões ---------- */
 
-function cartao(tipo, item, { etiqueta, extra = [], corpo, classe = '' }) {
+/* Moldura da afinidade e poder, com o símbolo do tipo no centro. */
+function iconeAtaque({ afinidade, poder, tipo }) {
+  if (!afinidade || !poder || !tipo) return null;
+  const descricao = `${afinidade}, poder ${poder}, ${tipo}`;
+  return el('div', { className: 'icone-ataque', role: 'img', ariaLabel: descricao, title: descricao },
+    el('img', { className: 'moldura', src: arquivoIcone(AFINIDADES[afinidade] + poder), alt: '' }),
+    el('img', { className: 'simbolo', src: arquivoIcone(TIPOS[tipo]), alt: '' }));
+}
+
+function cartao(tipo, item, { etiqueta, extra = [], corpo, classe = '', icone = null }) {
   return el('article', { className: 'cartao ' + classe },
     el('div', { className: 'cabecalho' },
-      el('div', {}, etiqueta ? el('span', { className: 'etiqueta' }, etiqueta) : null, el('strong', {}, item.nome)),
+      el('div', { className: 'titulo' }, icone,
+        etiqueta ? el('span', { className: 'etiqueta' }, etiqueta) : null, el('strong', {}, item.nome)),
       el('div', { className: 'acoes' },
         ...extra,
         el('button', { type: 'button', onclick: () => abrirModal(tipo, item) }, 'Editar'),
@@ -383,7 +450,8 @@ function renderHabilidades() {
 
 function renderAtaques() {
   preencher('ataques', ficha.ataques.map((a) => cartao('ataques', a, {
-    etiqueta: a.dano,
+    etiqueta: [a.afinidade, a.poder && 'Poder ' + a.poder, a.tipo, a.dano].filter(Boolean).join(' · '),
+    icone: iconeAtaque(a),
     corpo: a.descricao,
     extra: a.dano ? [el('button', {
       type: 'button',
@@ -442,14 +510,14 @@ const FORMULARIOS = {
     titulo: 'E.G.O.',
     campos: [
       CAMPO_NOME,
-      { chave: 'classe', rotulo: 'Nomenclatura', opcoes: CLASSES_EGO },
+      { chave: 'classe', rotulo: 'Nível de Risco', opcoes: CLASSES_EGO },
       { chave: 'normal', rotulo: 'Variação normal', tipo: 'textarea' },
       { chave: 'corrosao', rotulo: 'Variação corrosão', tipo: 'textarea' },
     ],
   },
   presentes: {
     titulo: 'Presente E.G.O.',
-    campos: [CAMPO_NOME, { chave: 'classe', rotulo: 'Nomenclatura', opcoes: CLASSES_PRESENTE }, CAMPO_DESCRICAO],
+    campos: [CAMPO_NOME, { chave: 'classe', rotulo: 'Nível de Risco', opcoes: CLASSES_PRESENTE }, CAMPO_DESCRICAO],
     validar(dados, original) {
       const ocupado = dados.classe !== 'Especial' &&
         ficha.presentes.some((p) => p !== original && p.classe === dados.classe);
@@ -459,7 +527,14 @@ const FORMULARIOS = {
   habilidades: { titulo: 'habilidade', campos: [CAMPO_NOME, CAMPO_DESCRICAO] },
   ataques: {
     titulo: 'ataque',
-    campos: [CAMPO_NOME, { chave: 'dano', rotulo: 'Dano (ex.: 2d6+3)' }, CAMPO_DESCRICAO],
+    campos: [
+      CAMPO_NOME,
+      { chave: 'afinidade', rotulo: 'Afinidade', opcoes: Object.keys(AFINIDADES) },
+      { chave: 'poder', rotulo: 'Poder', opcoes: PODERES },
+      { chave: 'tipo', rotulo: 'Tipo', opcoes: Object.keys(TIPOS) },
+      { chave: 'dano', rotulo: 'Dano (ex.: 2d6+3)' },
+      CAMPO_DESCRICAO,
+    ],
     validar: (dados) => (dados.dano.trim() && !rolarDano(dados.dano) ? 'Dano inválido. Use algo como 2d6+3.' : ''),
   },
 };
@@ -480,7 +555,7 @@ function abrirModal(tipo, original = null) {
     if (campo.tipo === 'number') { controle.min = 0; controle.step = 'any'; }
     controle.name = campo.chave;
     const valor = original ? original[campo.chave] : campo.padrao;
-    if (valor !== undefined) controle.value = valor;
+    if (valor !== undefined && valor !== '') controle.value = valor;
     controles[campo.chave] = controle;
     rotulos[campo.chave] = rotulado(campo.rotulo, controle);
     return rotulos[campo.chave];
@@ -490,6 +565,16 @@ function abrirModal(tipo, original = null) {
     const ajustar = () => { rotulos.corrosao.hidden = controles.classe.value === 'Base'; };
     controles.classe.addEventListener('change', ajustar);
     ajustar();
+  }
+
+  if (tipo === 'ataques') {
+    const previa = el('div', { className: 'previa' });
+    const desenhar = () => previa.replaceChildren(iconeAtaque({
+      afinidade: controles.afinidade.value, poder: controles.poder.value, tipo: controles.tipo.value,
+    }));
+    ['afinidade', 'poder', 'tipo'].forEach((c) => controles[c].addEventListener('change', desenhar));
+    desenhar();
+    $('#modalCampos').prepend(previa);
   }
 
   edicao = { tipo, original, controles };
@@ -533,6 +618,7 @@ function renderLista() {
 }
 
 function abrirFicha(id) {
+  if (ficha?.id !== id) editando.clear();
   ficha = estado.fichas.find((f) => f.id === id) || estado.fichas[0];
   estado.atual = ficha.id;
   $('#rolagem').hidden = true;
@@ -619,12 +705,17 @@ $('#formPericia').addEventListener('submit', (e) => {
   const campos = e.target.elements;
   const nome = campos.namedItem('nome').value.trim();
   if (!nome) return;
+  if (PERICIAS_FIXAS.some((p) => p.toLowerCase() === nome.toLowerCase())) {
+    alert(`"${nome}" já é uma perícia fixa. Edite a que está na lista.`);
+    return;
+  }
   ficha.pericias.push({
     id: novoId(),
     nome,
     treino: Number(campos.treino.value),
     bonus: numero(campos.bonus.value),
     dados: limitar(Math.trunc(numero(campos.dados.value, 1)), 1, 20),
+    fixa: false,
   });
   e.target.reset();
   renderPericias();

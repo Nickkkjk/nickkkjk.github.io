@@ -51,19 +51,25 @@ button.perigo { color: var(--perigo); }
 .curto { width: 100px; }
 .cresce { flex: 1; min-width: 150px; }
 
-.atributos { display: grid; gap: 6px; }
-.contador { display: grid; grid-template-columns: 1fr 34px 64px 34px; gap: 4px; align-items: center; }
-.contador input, .barra input { text-align: center; }
-.contador button { padding: 6px 0; }
-
+.titulo-painel { margin-bottom: 8px; }
+button.editar { font-size: .75rem; padding: 2px 8px; color: var(--fraco); background: transparent; }
+button.editar[aria-pressed="true"] { color: var(--destaque); border-color: var(--destaque); }
+.atributos { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.atributos .quadro { grid-column: span 2; }
+.atributos .quadro:nth-child(4) { grid-column: 2 / span 2; }
+.quadro { display: grid; gap: 2px; justify-items: center; text-align: center; background: var(--campo); border: 1px solid var(--borda); border-radius: 8px; padding: 8px 4px; }
+.quadro strong { font: 700 1.6rem/1.3 Georgia, serif; }
+.quadro span { font-size: .75rem; color: var(--fraco); }
+.quadro input { text-align: center; padding: 4px 2px; }
+#defesa .quadro { border-color: var(--destaque); }
+.barra input { text-align: center; }
 .barra { margin-bottom: 14px; }
 .barra-topo { display: flex; align-items: center; gap: 6px; }
 .barra-topo strong { flex: 1; }
 .barra-topo input { width: 70px; }
 .trilho { height: 12px; background: var(--campo); border-radius: 6px; overflow: hidden; margin: 6px 0; }
 .preenchimento { height: 100%; width: 0; background: var(--destaque); transition: width .2s; }
-.passos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-.passos button { padding: 3px 0; }
+.valor-barra { font-weight: 700; }
 
 .cabecalho { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cabecalho h2 { margin: 0; }
@@ -90,9 +96,20 @@ button.perigo { color: var(--perigo); }
 .cartao p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cartao .cabecalho strong { overflow-wrap: anywhere; }
 .cartao button, .cartao select { background: var(--painel); }
+.cartao button.primario { background: var(--destaque); }
+#defesa { margin-bottom: 12px; }
 .etiqueta { display: inline-block; font-size: .75rem; border: 1px solid var(--destaque); color: var(--destaque); border-radius: 99px; padding: 0 8px; margin-right: 8px; }
 .acoes { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 
+.titulo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.titulo .etiqueta { margin: 0; }
+.icone-ataque { position: relative; width: 80px; height: 80px; flex: none; }
+.icone-ataque img { position: absolute; }
+.icone-ataque .moldura { inset: 0; width: 100%; height: 100%; }
+.icone-ataque .simbolo { width: 44%; height: 44%; left: 28%; top: 29%; }
+.previa { display: flex; justify-content: center; margin-bottom: 8px; }
+.previa .icone-ataque { width: 96px; height: 96px; }
+.invisivel { visibility: hidden; }
 dialog { background: var(--painel); color: var(--texto); border: 1px solid var(--destaque); border-radius: 10px; width: min(520px, 94vw); }
 dialog::backdrop { background: #000a; }
 .erro { color: var(--perigo); margin: 4px 0; }

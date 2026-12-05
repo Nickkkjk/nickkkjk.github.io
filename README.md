@@ -42,6 +42,9 @@ O login é obrigatório. Para liberar alguém, no Firestore crie a coleção `pe
 cujo **ID é o e-mail em letras minúsculas** (campo qualquer, por exemplo `nome`). Para remover, apague o documento.
 Publique também as regras de `firestore.rules`: são elas que fazem o bloqueio.
 
+## Ícones dos ataques
+A pasta `icones/` precisa ir junto para o repositório. Os nomes diferenciam maiúsculas de minúsculas.
+
 ## Como o salvamento funciona
 - As fichas ficam na sua conta. No primeiro acesso, com a conta vazia,
   o site oferece copiar as fichas do navegador.
