@@ -49,6 +49,11 @@ A pasta `icones/` precisa ir junto para o repositório. Os nomes diferenciam mai
 Envie também a pasta `ui/`. As imagens de itens e E.G.O.s são recortadas em quadrado (até 480x480) e salvas
 no Firestore, em `usuarios/{id}/imagens`. Publique o `firestore.rules` atualizado antes de enviar imagens.
 
+## Efeitos de status
+Edite o `efeitos.txt` (as instruções estão no topo do arquivo). Ícones próprios podem ficar em uma pasta
+`efeitos/`. Nas caixas de texto, escreva `[Nome do efeito]` ou use a lista **Inserir efeito no texto**.
+Ao atualizar o site, não substitua o seu `efeitos.txt` já editado.
+
 ## Como o salvamento funciona
 - As fichas ficam na sua conta. No primeiro acesso, com a conta vazia,
   o site oferece copiar as fichas do navegador.

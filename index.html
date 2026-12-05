@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -266,9 +266,11 @@
           <button type="button" data-nota="miscelanea">Miscelânea</button>
           <button type="button" data-nota="historia">História</button>
         </nav>
+        <select id="notaEfeito" class="inserir-efeito" aria-label="Inserir efeito no texto" hidden></select>
         <textarea class="nota" data-campo="anotacoes" maxlength="60000" aria-label="Anotações"></textarea>
         <textarea class="nota" data-campo="miscelanea" maxlength="60000" aria-label="Miscelânea"></textarea>
         <textarea class="nota" data-campo="historia" maxlength="60000" aria-label="História"></textarea>
+        <div id="previaNota" class="previa-nota" hidden></div>
       </section>
     </main>
   </div>
@@ -276,6 +278,7 @@
   <dialog id="modal">
     <form id="modalForm" method="dialog">
       <h2 id="modalTitulo"></h2>
+      <select id="modalEfeito" class="inserir-efeito" aria-label="Inserir efeito no texto" hidden></select>
       <div id="modalCampos"></div>
       <p id="modalErro" class="erro" role="alert"></p>
       <div class="acoes">
@@ -292,7 +295,9 @@
     <div id="rolagemTotal" class="total"></div>
   </div>
 
-  <script src="script.js?v=5"></script>
-  <script type="module" src="nuvem.js?v=5"></script>
+  <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
+
+  <script src="script.js?v=6"></script>
+  <script type="module" src="nuvem.js?v=6"></script>
 </body>
 </html>

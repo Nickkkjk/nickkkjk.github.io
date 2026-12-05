@@ -1,0 +1,25 @@
+# EFEITOS DE STATUS
+# Linhas que começam com # são ignoradas.
+#
+# Para criar um efeito, copie um bloco abaixo e altere:
+#   [Nome do efeito]
+#   icone: caminho no repositório (ex.: efeitos/sangramento.webp) ou link https
+#   descricao: texto que aparece ao passar o mouse ou tocar (pode ter várias linhas)
+#   contador: número máximo, "sim" (sem máximo) ou "não"
+#   potencia: número máximo, "sim" (sem máximo) ou "não"
+#
+# Nas caixas de texto do site, escreva [Nome do efeito] para indexar.
+#
+# Os dois efeitos abaixo são EXEMPLOS: troque pelas regras da sua mesa.
+
+[Sangrar]
+icone: efeitosicons/sangrar
+descricao: Ao fazer uma ação, exceto livre, ou girar uma moeda em uma habilidade receba (potência) de dano fixo e perca 1 contador desse efeito.
+contador: 99
+potencia: 99
+
+[Paralisia]
+icone: icones/SinSloth.webp
+descricao: Exemplo. Escreva aqui o que a Paralisia faz.
+contador: 99
+potencia: não

@@ -689,6 +689,153 @@ function renderLimites() {
   }));
 }
 
+/* ---------- Efeitos de status (definidos em efeitos.txt) ---------- */
+
+const efeitos = new Map(); // nome sem acentos e minúsculo -> efeito
+const chaveEfeito = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+
+/* Blocos "[Nome]" seguidos de linhas "campo: valor". */
+function lerEfeitos(conteudo) {
+  const encontrados = [];
+  let atual = null;
+  let campo = '';
+  for (const bruta of conteudo.split(/\r?\n/)) {
+    const linha = bruta.trim();
+    if (linha.startsWith('#')) continue;
+    const titulo = linha.match(/^\[([^\[\]]+)\]$/);
+    if (titulo) {
+      atual = { nome: titulo[1].trim(), icone: '', descricao: '', contador: '', potencia: '' };
+      encontrados.push(atual);
+      campo = '';
+      continue;
+    }
+    if (!atual) continue;
+    const par = linha.match(/^([^:]+):(.*)$/);
+    const nomeCampo = par ? chaveEfeito(par[1]) : '';
+    if (['icone', 'descricao', 'contador', 'potencia'].includes(nomeCampo)) {
+      campo = nomeCampo;
+      atual[campo] = par[2].trim();
+    } else if (campo === 'descricao') {
+      atual.descricao += '\n' + linha;
+    }
+  }
+  return encontrados;
+}
+
+/* "99" -> "máx. 99"; "sim" -> "sem máximo"; vazio ou "não" -> o efeito não usa. */
+function limiteEfeito(valor) {
+  const v = chaveEfeito(valor);
+  if (!v || v === 'nao') return '';
+  return v === 'sim' ? 'sem máximo' : 'máx. ' + valor;
+}
+
+function iconeEfeito(efeito) {
+  if (!efeito.icone) return null;
+  const img = el('img', { src: efeito.icone, alt: '' });
+  img.addEventListener('error', () => img.remove());
+  return img;
+}
+
+let efeitoAberto = null;
+
+function mostrarEfeito(alvo, efeito) {
+  const dica = $('#dicaEfeito');
+  const limites = [['Contador', efeito.contador], ['Potência', efeito.potencia]]
+    .map(([rotulo, v]) => limiteEfeito(v) && `${rotulo}: ${limiteEfeito(v)}`)
+    .filter(Boolean);
+  dica.replaceChildren(
+    el('strong', {}, iconeEfeito(efeito), efeito.nome),
+    el('p', {}, efeito.descricao.trim() || 'Sem descrição.'),
+    ...(limites.length ? [el('small', {}, limites.join(' · '))] : []));
+  dica.hidden = false;
+  const caixa = alvo.getBoundingClientRect();
+  const abaixo = caixa.bottom + 6;
+  dica.style.left = limitar(caixa.left, 8, Math.max(8, window.innerWidth - dica.offsetWidth - 8)) + 'px';
+  dica.style.top = (abaixo + dica.offsetHeight > window.innerHeight
+    ? Math.max(8, caixa.top - dica.offsetHeight - 6) : abaixo) + 'px';
+  efeitoAberto = alvo;
+}
+
+function esconderEfeito() {
+  $('#dicaEfeito').hidden = true;
+  efeitoAberto = null;
+}
+
+function marcaEfeito(efeito) {
+  const marca = el('span', { className: 'efeito', tabIndex: 0, role: 'button' },
+    iconeEfeito(efeito), el('strong', {}, efeito.nome));
+  const abrir = () => mostrarEfeito(marca, efeito);
+  marca.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') abrir(); });
+  marca.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') esconderEfeito(); });
+  marca.addEventListener('click', abrir);
+  marca.addEventListener('focus', abrir);
+  marca.addEventListener('blur', esconderEfeito);
+  return marca;
+}
+
+/* Troca cada [Nome] conhecido pela marca do efeito. O resto continua como texto. */
+function comEfeitos(conteudo) {
+  return conteudo.split(/(\[[^\[\]\n]+\])/).map((parte) => {
+    const efeito = parte.startsWith('[') && efeitos.get(chaveEfeito(parte.slice(1, -1)));
+    return efeito ? marcaEfeito(efeito) : parte;
+  });
+}
+
+document.addEventListener('pointerdown', (e) => {
+  if (efeitoAberto && !efeitoAberto.contains(e.target)) esconderEfeito();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') esconderEfeito(); });
+window.addEventListener('scroll', esconderEfeito, true);
+
+/* Lista "Inserir efeito": escreve [Nome] onde o cursor estava por último. */
+function ligarInsercao(seletor, area) {
+  let ultima = null;
+  area.addEventListener('focusin', (e) => { if (e.target.tagName === 'TEXTAREA') ultima = e.target; });
+  seletor.addEventListener('change', () => {
+    const nome = seletor.value;
+    seletor.value = '';
+    const visiveis = [...area.querySelectorAll('textarea')].filter((t) => t.offsetParent);
+    const destino = visiveis.includes(ultima) ? ultima : visiveis[0];
+    if (!nome || !destino) return;
+    const marca = `[${nome}]`;
+    if (destino.maxLength > 0 && destino.value.length + marca.length > destino.maxLength) return;
+    destino.setRangeText(marca, destino.selectionStart, destino.selectionEnd, 'end');
+    destino.dispatchEvent(new Event('input', { bubbles: true }));
+    destino.focus();
+  });
+}
+
+function preencherSeletores() {
+  document.querySelectorAll('.inserir-efeito').forEach((s) => {
+    s.replaceChildren(el('option', { value: '' }, '✦ Inserir efeito no texto…'),
+      ...[...efeitos.values()].map((f) => el('option', { value: f.nome }, f.nome)));
+    s.hidden = !efeitos.size;
+  });
+}
+
+/* As anotações são caixas sempre editáveis, então os efeitos aparecem numa prévia. */
+function previaNota() {
+  const nota = [...document.querySelectorAll('.nota')].find((t) => !t.hidden);
+  const partes = nota ? comEfeitos(nota.value) : [];
+  const temEfeito = partes.some((p) => typeof p !== 'string');
+  $('#previaNota').hidden = !temEfeito;
+  $('#previaNota').replaceChildren(...(temEfeito ? partes : []));
+}
+
+async function carregarEfeitos() {
+  try {
+    const resposta = await fetch('efeitos.txt', { cache: 'no-cache' });
+    if (!resposta.ok) throw new Error('HTTP ' + resposta.status);
+    for (const efeito of lerEfeitos(await resposta.text())) efeitos.set(chaveEfeito(efeito.nome), efeito);
+  } catch (erro) {
+    console.warn('Não foi possível ler efeitos.txt:', erro.message);
+    return;
+  }
+  preencherSeletores();
+  ['itens', 'egos', 'presentes', 'habilidades', 'ataques'].forEach((tipo) => RENDER[tipo]());
+  previaNota();
+}
+
 /* ---------- Cartões ---------- */
 
 function seloRisco(classe) {
@@ -717,7 +864,7 @@ function cartao(tipo, item, { etiqueta, extra = [], corpo, classe = '', icone = 
         ...extra,
         el('button', { type: 'button', onclick: () => abrirModal(tipo, item) }, 'Editar'),
         el('button', { type: 'button', className: 'perigo', onclick: () => remover(tipo, item) }, 'Excluir'))),
-    corpo ? el('p', {}, corpo) : null,
+    corpo ? el('p', {}, ...comEfeitos(corpo)) : null,
     rodape);
 }
 
@@ -771,7 +918,7 @@ function renderHabilidades() {
 function listaMoedas(moedas) {
   if (!moedas.length) return null;
   return el('ul', { className: 'moedas' }, ...moedas.map((m, i) =>
-    el('li', {}, iconeMoeda(i), el('span', {}, m.descricao))));
+    el('li', {}, iconeMoeda(i), el('span', {}, ...comEfeitos(m.descricao)))));
 }
 
 function listaCustos(custos) {
@@ -816,7 +963,7 @@ function blocoVariante(ataque, v) {
             salvar();
           },
         }, 'Excluir'))),
-    v.descricao ? el('p', {}, v.descricao) : null,
+    v.descricao ? el('p', {}, ...comEfeitos(v.descricao)) : null,
     listaMoedas(v.moedas));
 }
 
@@ -905,15 +1052,18 @@ function renderRecursos() {
 
 function renderNotas() {
   document.querySelectorAll('.nota').forEach((t) => { t.value = ficha.notas[t.dataset.campo]; });
+  previaNota();
 }
 
 function mostrarNota(nome) {
   document.querySelectorAll('.nota').forEach((t) => { t.hidden = t.dataset.campo !== nome; });
   document.querySelectorAll('[data-nota]').forEach((b) => b.setAttribute('aria-selected', b.dataset.nota === nome));
+  previaNota();
 }
 document.querySelectorAll('[data-nota]').forEach((b) => b.addEventListener('click', () => mostrarNota(b.dataset.nota)));
 document.querySelectorAll('.nota').forEach((t) => t.addEventListener('input', () => {
   ficha.notas[t.dataset.campo] = t.value;
+  previaNota();
   salvar();
 }));
 mostrarNota('anotacoes');
@@ -1173,6 +1323,8 @@ function abrirModal(tipo, original = null, { destino = null, base = null } = {})
   if (tipo === 'egos') controles.afinidade.addEventListener('change', foto.desenhar);
   foto.desenhar();
 
+  $('#modalEfeito').hidden = !efeitos.size || !$('#modalCampos').querySelector('textarea, fieldset');
+  if (tipo === 'aparencia') $('#modalEfeito').hidden = true;
   edicao = { tipo, original, controles, foto, destino };
   $('#modal').showModal();
 }
@@ -1495,7 +1647,11 @@ new MutationObserver(() => {
   if (/^(Salvo|Conectado)/.test(aviso.textContent)) esconderStatus = setTimeout(() => { aviso.hidden = true; }, 3000);
 }).observe($('#status'), { childList: true });
 
+ligarInsercao($('#modalEfeito'), $('#modalCampos'));
+ligarInsercao($('#notaEfeito'), $('#aba-notas'));
+
 estado = carregar();
 mostrarAba('pericias');
 abrirFicha(estado.atual);
 mostrarLista();
+carregarEfeitos();
