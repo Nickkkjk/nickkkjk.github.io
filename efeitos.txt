@@ -111,7 +111,7 @@ contador: 999
 potencia: não
 
 [Bloodfeast Total]
-icone: efeitosicons/bloodfeastottal.png
+icone: efeitosicons/bloodfeasttotal.png
 descricao: Representa o [Bloodfeast] total consumido por um personagem ou vários personagens.
 contador: 999
 potencia: não
