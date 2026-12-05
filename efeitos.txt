@@ -169,3 +169,21 @@ icone: efeitosicons/rosadesangue.png
 descricao: Para cada 3 de contador desse efeito, +1 na defesa. Ao ser atingindo aplique 1/2/3 de [Sangrar] no alvo. Limite de alvos com esse efeito: 2/3/4 (Varia com o nível I/II/III).
 contador: 3/6/9
 potencia: não
+
+[Moeda Inquebrável]
+icone:
+descricao: Essa moeda ainda aplica efeitos e ativa condicionais, mesmo que o ataque não acerte.
+contador: nao
+potencia: nao
+
+[Voleio Não-Focado]
+icone:
+descricao: Acerta um inimigo aleatório em dado alcance.
+contador: nao
+potencia: nao
+
+[Dualidade]
+icone:
+descricao: Esse ataque pode ser usado em aliados e terá diferença na aplicação de seus efeitos. (Leia o ataque)
+contador: nao
+potencia: nao
