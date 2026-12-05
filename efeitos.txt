@@ -187,3 +187,21 @@ icone:
 descricao: Esse ataque pode ser usado em aliados e terá diferença na aplicação de seus efeitos. (Leia o ataque)
 contador: nao
 potencia: nao
+
+[Ataque Assistido]
+icone:
+descricao: ???
+contador: nao
+potencia: nao
+
+[Comando Exaltado]
+icone:
+descricao: ???
+contador: nao
+potencia: nao
+
+[Wombo-Combo]
+icone:
+descricao: ???
+contador: nao
+potencia: nao
