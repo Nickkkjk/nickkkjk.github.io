@@ -3,15 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Fichas de RPG</title>
+  <title>LIMBUS RPG PDA</title>
+  <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body class="trancado">
   <div class="portao">
     <div class="painel">
-      <h1>Fichas de RPG</h1>
+      <img class="logo-portao" src="ui/Icon_Website.png" alt="">
+      <h1>LIMBUS RPG PDA</h1>
       <p id="portaoMsg" role="status">Carregando…</p>
       <div id="portaoEntrar" hidden>
         <button id="btnGoogle" class="primario">Entrar com Google</button>
@@ -23,24 +25,44 @@
     </div>
   </div>
 
-  <header class="topo">
-    <h1>Fichas de RPG</h1>
-    <div class="gerenciar">
-      <select id="listaFichas" aria-label="Escolher ficha"></select>
-      <button id="btnNova">Nova</button>
-      <button id="btnDuplicar">Duplicar</button>
-      <button id="btnExcluir" class="perigo">Excluir</button>
-      <button id="btnSalvar" class="primario">Salvar</button>
-      <button id="btnExportar">Exportar</button>
-      <button id="btnImportar">Importar</button>
-      <input type="file" id="arquivoImportar" accept=".json,application/json" hidden>
-    </div>
-    <span id="status" role="status"></span>
-    <div class="conta">
-      <span id="usuario"></span>
-      <button id="btnSair">Sair</button>
-    </div>
+  <button type="button" id="btnMenu" class="btn-menu" aria-label="Abrir menu" aria-haspopup="dialog">☰</button>
+  <header class="marca">
+    <img src="ui/Icon_Website.png" alt="">
+    <h1>LIMBUS RPG PDA</h1>
   </header>
+
+  <dialog id="menu" class="menu" aria-label="Menu">
+    <div class="cabecalho">
+      <h2>Menu</h2>
+      <button type="button" id="fecharMenu" aria-label="Fechar menu">×</button>
+    </div>
+    <p id="usuario"></p>
+    <button type="button" id="btnFichas">Minhas fichas</button>
+    <button type="button" id="btnNova">Nova ficha</button>
+    <div class="so-ficha">
+      <button type="button" id="btnSalvar" class="primario">Salvar</button>
+      <button type="button" id="btnDuplicar">Duplicar ficha</button>
+      <button type="button" id="btnExportar">Exportar ficha</button>
+    </div>
+    <button type="button" id="btnImportar">Importar ficha</button>
+    <div class="so-ficha">
+      <button type="button" id="btnExcluir" class="perigo">Excluir ficha</button>
+    </div>
+    <button type="button" id="btnSair">Sair da conta</button>
+    <input type="file" id="arquivoImportar" accept=".json,application/json" hidden>
+  </dialog>
+
+  <span id="status" role="status"></span>
+
+  <section class="fichas">
+    <div class="painel">
+      <div class="cabecalho">
+        <h2>Minhas fichas</h2>
+        <button type="button" class="primario" id="btnNovaLista">+ Nova ficha</button>
+      </div>
+      <div id="listaFichas" class="grade-fichas"></div>
+    </div>
+  </section>
 
   <div class="layout">
     <aside class="lateral">
@@ -98,6 +120,7 @@
         <button role="tab" data-aba="presentes">Presentes</button>
         <button role="tab" data-aba="habilidades">Habilidades</button>
         <button role="tab" data-aba="ataques">Ataques</button>
+        <button role="tab" data-aba="notas">Anotações</button>
       </nav>
 
       <section class="painel aba" id="aba-pericias">
@@ -150,6 +173,10 @@
           <h2>E.G.O.s</h2>
           <button class="primario" data-novo="egos">+ Criar E.G.O.</button>
         </div>
+        <div class="divisoria">
+          <h3>Recursos de Pecado</h3>
+          <div id="recursos" class="recursos"></div>
+        </div>
         <div id="egos" class="cartoes"></div>
       </section>
 
@@ -175,7 +202,31 @@
           <h2>Ataques</h2>
           <button class="primario" data-novo="ataques">+ Adicionar ataque</button>
         </div>
+        <div class="divisoria">
+          <h3>Mão</h3>
+          <div class="mao-controles">
+            <label class="campo curto">Cartas na mão
+              <input type="number" id="maoTamanho" min="0" max="20" step="1">
+            </label>
+            <button type="button" class="primario" id="btnRepor">Repor habilidades</button>
+            <button type="button" id="btnNovaMao">Sortear mão toda</button>
+          </div>
+          <p class="dica">Habilidade 1: 50% · Habilidade 2: 33% · Habilidade 3: 17%</p>
+          <div id="mao" class="mao"></div>
+        </div>
         <div id="ataques" class="cartoes"></div>
+      </section>
+
+      <section class="painel aba" id="aba-notas">
+        <h2>Anotações</h2>
+        <nav class="abas sub-abas">
+          <button type="button" data-nota="anotacoes">Anotações</button>
+          <button type="button" data-nota="miscelanea">Miscelânea</button>
+          <button type="button" data-nota="historia">História</button>
+        </nav>
+        <textarea class="nota" data-campo="anotacoes" maxlength="60000" aria-label="Anotações"></textarea>
+        <textarea class="nota" data-campo="miscelanea" maxlength="60000" aria-label="Miscelânea"></textarea>
+        <textarea class="nota" data-campo="historia" maxlength="60000" aria-label="História"></textarea>
       </section>
     </main>
   </div>
@@ -199,7 +250,7 @@
     <div id="rolagemTotal" class="total"></div>
   </div>
 
-  <script src="script.js"></script>
-  <script type="module" src="nuvem.js"></script>
+  <script src="script.js?v=4"></script>
+  <script type="module" src="nuvem.js?v=4"></script>
 </body>
 </html>

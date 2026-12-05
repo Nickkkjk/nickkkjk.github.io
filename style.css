@@ -18,7 +18,8 @@
 .portao .painel { width: min(380px, 100%); display: grid; gap: 10px; text-align: center; }
 #portaoEntrar { display: grid; gap: 10px; }
 body.trancado > .portao { display: grid; }
-body.trancado > .topo, body.trancado > .layout, body.trancado > .rolagem { display: none; }
+body.trancado > :not(.portao):not(script) { display: none !important; }
+body.na-lista > .layout, body:not(.na-lista) > .fichas, body.na-lista .so-ficha { display: none; }
 body { margin: 0; background: var(--fundo); color: var(--texto); font: 15px/1.45 system-ui, "Segoe UI", sans-serif; }
 h1, h2, h3 { margin: 0; font-family: Georgia, serif; color: var(--destaque); }
 h1 { font-size: 1.4rem; }
@@ -37,11 +38,6 @@ button:hover { border-color: var(--destaque); }
 button.primario { background: var(--destaque); border-color: var(--destaque); color: #17130a; font-weight: 600; }
 button.perigo { color: var(--perigo); }
 
-.topo { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--borda); }
-.gerenciar { display: flex; flex-wrap: wrap; gap: 6px; }
-.gerenciar select { width: 220px; }
-#status { color: var(--fraco); font-size: .85rem; }
-.conta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
 
 .layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; padding: 16px; max-width: 1400px; margin: 0 auto; align-items: start; }
 .lateral { display: grid; gap: 12px; }
@@ -130,9 +126,6 @@ dialog::backdrop { background: #000a; }
 body { background: radial-gradient(ellipse at top, #2a0c0a 0, var(--fundo) 55%) fixed var(--fundo); }
 h1, h2, h3, .abas button, .quadro strong, .valor-barra, .barra-topo strong { font-family: var(--titulo); text-transform: uppercase; letter-spacing: .04em; }
 .quadro strong { font-size: 1.6rem; }
-.topo { background: url("ui/Background_UI_3.webp"); border-bottom: 3px solid #a87945; box-shadow: 0 4px 18px #000c; }
-.topo h1 { color: #f6dfae; text-shadow: 2px 2px 0 #000; }
-.topo #status, .topo #usuario { color: #f1ddc0; }
 input, select, textarea, button { border-radius: 2px; }
 button:not(.primario) { background: linear-gradient(#2e231c, #1a1310); }
 button.primario { background: linear-gradient(#f0c674, #b98638); border-color: #f6dfae; }
@@ -174,3 +167,54 @@ dialog, .rolagem { background: var(--painel) padding-box; }
 .previa .moldura-ego { width: 170px; }
 .previa .moldura-item { width: 140px; }
 dialog input[type="file"] { padding: 4px; }
+
+/* ---------- Marca, menu e lista de fichas ---------- */
+.marca { display: flex; justify-content: center; align-items: center; gap: 10px; min-height: 64px; padding: 8px 60px; background: url("ui/Background_UI_3.webp"); border-bottom: 3px solid #a87945; box-shadow: 0 4px 18px #000c; }
+.marca img { width: 46px; height: 46px; }
+.marca h1 { color: #f6dfae; text-shadow: 2px 2px 0 #000; text-align: center; }
+.logo-portao { width: 110px; margin: 0 auto; }
+.btn-menu { position: fixed; top: 12px; left: 12px; z-index: 5; width: 42px; height: 40px; padding: 0; font-size: 1.3rem; }
+dialog.menu { margin: 0 auto 0 0; height: 100dvh; max-height: 100dvh; width: min(280px, 86vw); overflow-y: auto; border-image: none; border: 0; border-right: 3px solid #a87945; background: var(--painel); padding: 14px; }
+dialog.menu[open] { display: flex; flex-direction: column; gap: 8px; }
+.menu .so-ficha { display: flex; flex-direction: column; gap: 8px; }
+body.na-lista .menu .so-ficha { display: none; }
+.menu p { margin: 0; color: var(--fraco); overflow-wrap: anywhere; }
+#btnSair { margin-top: auto; }
+#status { position: fixed; left: 8px; bottom: 8px; z-index: 4; max-width: min(420px, 60vw); padding: 3px 10px; background: #000d; border: 1px solid var(--borda); color: var(--fraco); font-size: .75rem; pointer-events: none; }
+#status:empty { display: none; }
+.layout, .fichas { padding-bottom: 48px; }
+.fichas { max-width: 1000px; margin: 0 auto; padding: 16px 12px 48px; }
+.grade-fichas { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
+.item-ficha { display: grid; gap: 4px; text-align: left; padding: 14px; white-space: normal; overflow-wrap: anywhere; border-color: #8a653f; align-content: start; }
+.item-ficha strong { font: 700 1.2rem var(--titulo); text-transform: uppercase; color: var(--destaque); }
+.item-ficha > span { color: var(--fraco); font-size: .85rem; }
+.resumo { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.resumo .vida { color: #ff7176; } .resumo .sanidade { color: #5fd0f5; } .resumo .energia { color: var(--energia); }
+
+/* ---------- Selos, divisórias, recursos, mão, variantes e notas ---------- */
+.selo { width: 78px; height: auto; flex: none; }
+.selo.especial { width: auto; display: inline-flex; align-items: center; gap: 4px; color: #ffe9a8; font: 700 1rem var(--titulo); text-transform: uppercase; }
+.selo.especial img { width: 34px; }
+.divisoria { margin-top: 12px; padding-bottom: 14px; border-bottom: 3px double #a87945; }
+.recursos { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.recurso { display: grid; justify-items: center; gap: 3px; padding: 8px 6px; background: var(--campo); border: 1px solid #8a653f; font-size: .8rem; }
+.recurso img { width: 32px; height: 32px; }
+.recurso input { text-align: center; font-weight: 700; }
+.recurso-passos { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 100%; }
+.recurso-passos button { padding: 2px 0; }
+.mao-controles { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.mao-controles > button { margin-bottom: 8px; }
+button:disabled { opacity: .45; cursor: default; }
+.mao { display: flex; flex-wrap: wrap; gap: 8px; }
+.carta { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 138px; padding: 8px; background: var(--campo); border: 2px solid var(--borda); text-align: center; }
+.carta.h1 { border-color: #8a653f; } .carta.h2 { border-color: #c7ced6; } .carta.h3 { border-color: #f0c674; box-shadow: 0 0 8px #f0c67488; }
+.numero-carta { font: 700 2rem/1 var(--titulo); }
+.carta select { margin-top: auto; font-size: .85rem; }
+.carta button { width: 100%; }
+.ligado { display: grid; justify-items: center; font-size: .8rem; overflow-wrap: anywhere; max-width: 100%; }
+.ligado .icone-ataque { width: 56px; height: 56px; }
+.variantes { margin-top: 10px; display: grid; gap: 8px; padding-left: 14px; border-left: 3px solid #8a653f; }
+.variante { background: #0006; padding: 8px; }
+.variante .icone-ataque { width: 60px; height: 60px; }
+.sub-abas { margin-top: 8px; }
+textarea.nota { min-height: 380px; }
