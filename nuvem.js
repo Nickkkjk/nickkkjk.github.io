@@ -130,6 +130,7 @@ async function iniciar() {
   /* Liga a coleção de fichas do usuário ao site. Retorna a função que desliga. */
   function sincronizar(uid) {
     const colecao = db.collection(banco, 'usuarios', uid, 'fichas');
+    const fotos = db.collection(banco, 'usuarios', uid, 'imagens');
     const enviados = new Map(); // id -> último conteúdo conhecido na nuvem
     let ligado = false;
     let ativo = true;
@@ -141,6 +142,19 @@ async function iniciar() {
     };
 
     const adaptador = {
+      async lerImagem(id) {
+        const documento = await db.getDoc(db.doc(fotos, id));
+        return documento.exists() ? documento.data().dados : '';
+      },
+      enviarImagem(id, dados) {
+        db.setDoc(db.doc(fotos, id), { dados }).catch((erro) => {
+          console.error(erro);
+          alert('A imagem não foi salva na nuvem. Confira se as regras novas (firestore.rules) foram publicadas.');
+        });
+      },
+      excluirImagem(id) {
+        db.deleteDoc(db.doc(fotos, id)).catch((erro) => console.error(erro));
+      },
       enviar(fichas) {
         for (const f of fichas) {
           const dados = JSON.stringify(f);

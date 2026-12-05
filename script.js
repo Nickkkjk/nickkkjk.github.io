@@ -38,6 +38,86 @@ function el(tag, props = {}, ...filhos) {
 
 /* ---------- Dados ---------- */
 
+const idImagem = (v) => (/^[a-z0-9-]{1,40}$/.test(texto(v)) ? v : '');
+const imagemValida = (v) =>
+  /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(texto(v)) && v.length < 400000;
+
+/* Cada imagem fica em um documento próprio na nuvem; a ficha guarda só o identificador. */
+const imagens = new Map(); // id -> data URL
+
+async function obterImagem(id) {
+  if (!id) return '';
+  if (!imagens.has(id)) {
+    const dados = await nuvem?.lerImagem(id).catch(() => '');
+    if (!imagemValida(dados)) return '';
+    imagens.set(id, dados);
+  }
+  return imagens.get(id);
+}
+
+function guardarImagem(dados) {
+  const id = novoId();
+  imagens.set(id, dados);
+  nuvem?.enviarImagem(id, dados);
+  return id;
+}
+
+/* Apaga as imagens que nenhuma ficha usa mais. */
+function liberarImagens(ids) {
+  const emUso = new Set(estado.fichas.flatMap((f) => [...f.itens, ...f.egos].map((x) => x.imagem)));
+  ids.filter((id) => id && !emUso.has(id)).forEach((id) => {
+    imagens.delete(id);
+    nuvem?.excluirImagem(id);
+  });
+}
+
+function elementoImagem(id, classe) {
+  const img = el('img', { className: classe, alt: '' });
+  img.hidden = true;
+  obterImagem(id).then((dados) => { if (dados) { img.src = dados; img.hidden = false; } });
+  return img;
+}
+
+/* Recorta o centro em quadrado (sem distorcer) e reduz para no máximo 480x480. */
+async function prepararImagem(arquivo) {
+  const url = URL.createObjectURL(arquivo);
+  try {
+    const original = new Image();
+    original.src = url;
+    await original.decode();
+    const lado = Math.min(original.naturalWidth, original.naturalHeight);
+    const tela = el('canvas', { width: Math.min(480, lado), height: Math.min(480, lado) });
+    const ctx = tela.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(original, (original.naturalWidth - lado) / 2, (original.naturalHeight - lado) / 2,
+      lado, lado, 0, 0, tela.width, tela.height);
+    for (const qualidade of [0.85, 0.7, 0.5]) {
+      let dados = tela.toDataURL('image/webp', qualidade);
+      // Navegadores sem WebP devolvem PNG, que é bem maior: usa JPEG.
+      if (!dados.startsWith('data:image/webp')) dados = tela.toDataURL('image/jpeg', qualidade);
+      if (imagemValida(dados)) return dados;
+    }
+    throw new Error('imagem grande demais');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function molduraEgo({ afinidade, imagem }, dados) {
+  const foto = dados === undefined ? elementoImagem(imagem, 'foto') : el('img', { className: 'foto', alt: '' });
+  if (dados) foto.src = dados;
+  else if (dados === '') foto.hidden = true;
+  return el('div', { className: 'moldura-ego' + (afinidade ? '' : ' sem-afinidade') }, foto,
+    afinidade ? el('img', { className: 'borda', src: `ui/E.G.O_Border_${AFINIDADES[afinidade]}.webp`, alt: afinidade }) : null);
+}
+
+function molduraItem({ imagem }, dados) {
+  const foto = dados === undefined ? elementoImagem(imagem, 'foto') : el('img', { className: 'foto', alt: '' });
+  if (dados) foto.src = dados;
+  else if (dados === '') foto.hidden = true;
+  return el('div', { className: 'moldura-item' }, el('img', { className: 'borda', src: 'ui/Item_Frame.webp', alt: '' }), foto);
+}
+
 /* Garante as perícias fixas no topo, aproveitando as que já existirem com o mesmo nome. */
 function comFixas(pericias) {
   const restantes = [...pericias];
@@ -73,6 +153,8 @@ function normalizar(f = {}) {
     atributos,
     barras,
     defesa: numero(f.defesa, 10),
+    esquiva: numero(f.esquiva),
+    bloqueio: numero(f.bloqueio),
     resistencias: lista(f.resistencias).map(par),
     fraquezas: lista(f.fraquezas).map(par),
     pericias: comFixas(lista(f.pericias)).map((p) => ({
@@ -88,12 +170,15 @@ function normalizar(f = {}) {
       ...descritivo(i),
       categoria: CATEGORIAS.includes(String(i.categoria)) ? String(i.categoria) : '0',
       peso: Math.max(0, numero(i.peso, 1)),
+      imagem: idImagem(i.imagem),
     })),
     egos: lista(f.egos).map((e) => ({
       ...comId(e),
       classe: CLASSES_EGO.includes(e.classe) ? e.classe : 'Base',
       normal: texto(e.normal),
       corrosao: texto(e.corrosao),
+      afinidade: Object.hasOwn(AFINIDADES, e.afinidade) ? e.afinidade : '',
+      imagem: idImagem(e.imagem),
       emCorrosao: e.classe !== 'Base' && CLASSES_EGO.includes(e.classe) && e.emCorrosao === true,
     })),
     presentes: lista(f.presentes).map((p) => ({
@@ -214,9 +299,21 @@ function barra(chave, rotulo, emEdicao) {
     valores = [atual, '/', max];
   }
 
+  const passos = [-5, -1, 1, 5].map((d) => el('button', {
+    type: 'button',
+    ariaLabel: `${rotulo} ${d > 0 ? '+' : ''}${d}`,
+    onclick: () => {
+      b.atual = limitar(b.atual + d, 0, b.max);
+      renderDestaques();
+      $(`[aria-label="${rotulo} ${d > 0 ? '+' : ''}${d}"]`).focus();
+      salvar();
+    },
+  }, (d > 0 ? '+' : '−') + Math.abs(d)));
+
   return el('div', { className: 'barra' },
     el('div', { className: 'barra-topo' }, el('strong', {}, rotulo), ...valores),
-    el('div', { className: 'trilho' }, preenchimento));
+    el('div', { className: 'trilho' }, preenchimento),
+    el('div', { className: 'passos' }, ...passos));
 }
 
 /* ---------- Lateral ---------- */
@@ -236,7 +333,8 @@ function renderDestaques() {
   $('#atributos').replaceChildren(...ATRIBUTOS.map((a) =>
     quadro(a, ficha.atributos[a], (v) => { ficha.atributos[a] = v; }, editando.has('atributos'))));
   $('#barras').replaceChildren(...BARRAS.map(([chave, rotulo]) => barra(chave, rotulo, editando.has('status'))));
-  $('#defesa').replaceChildren(quadro('Defesa', ficha.defesa, (v) => { ficha.defesa = v; }, editando.has('defesa')));
+  $('#defesa').replaceChildren(...[['defesa', 'Defesa'], ['esquiva', 'Esquiva'], ['bloqueio', 'Bloqueio']].map(
+    ([chave, rotulo]) => quadro(rotulo, ficha[chave], (v) => { ficha[chave] = v; }, editando.has('defesa'))));
   document.querySelectorAll('[data-editar]').forEach((botao) => {
     const ativo = editando.has(botao.dataset.editar);
     botao.textContent = ativo ? '✓ Concluir' : '✎ Editar';
@@ -416,7 +514,9 @@ function preencher(id, cartoes, mensagem) {
 
 function renderItens() {
   preencher('itens', ordenar(ficha.itens, CATEGORIAS, 'categoria').map((i) =>
-    cartao('itens', i, { etiqueta: `Categoria ${i.categoria} · Peso ${i.peso}`, corpo: i.descricao })),
+    cartao('itens', i, {
+      etiqueta: `Categoria ${i.categoria} · Peso ${i.peso}`, corpo: i.descricao, icone: molduraItem(i),
+    })),
   'Inventário vazio.');
   $('#pesoMax').value = ficha.pesoMax;
   renderLimites();
@@ -430,7 +530,9 @@ function renderEgos() {
       onclick: () => { e.emCorrosao = !e.emCorrosao; renderEgos(); salvar(); },
     }, e.emCorrosao ? 'Ver normal' : 'Ver corrosão')];
     return cartao('egos', e, {
-      etiqueta: e.classe + (e.classe === 'Base' ? '' : e.emCorrosao ? ' · Corrosão' : ' · Normal'),
+      etiqueta: [e.classe, e.afinidade, e.classe !== 'Base' && (e.emCorrosao ? 'Corrosão' : 'Normal')]
+        .filter(Boolean).join(' · '),
+      icone: molduraEgo(e),
       extra: alternar,
       corpo: e.emCorrosao ? e.corrosao : e.normal,
       classe: e.emCorrosao ? 'corrosao' : '',
@@ -479,6 +581,7 @@ const RENDER = {
 function remover(tipo, item) {
   if (item.nome && !confirm(`Excluir "${item.nome}"?`)) return;
   ficha[tipo] = ficha[tipo].filter((x) => x !== item);
+  liberarImagens([item.imagem]);
   RENDER[tipo]();
   salvar();
 }
@@ -495,6 +598,7 @@ const FORMULARIOS = {
       CAMPO_NOME,
       { chave: 'categoria', rotulo: 'Categoria', opcoes: CATEGORIAS },
       { chave: 'peso', rotulo: 'Peso', tipo: 'number', padrao: 1 },
+      { chave: 'imagem', rotulo: 'Imagem', tipo: 'imagem' },
       CAMPO_DESCRICAO,
     ],
     validar(dados, original) {
@@ -511,6 +615,8 @@ const FORMULARIOS = {
     campos: [
       CAMPO_NOME,
       { chave: 'classe', rotulo: 'Nível de Risco', opcoes: CLASSES_EGO },
+      { chave: 'afinidade', rotulo: 'Afinidade', opcoes: Object.keys(AFINIDADES) },
+      { chave: 'imagem', rotulo: 'Imagem de fundo', tipo: 'imagem' },
       { chave: 'normal', rotulo: 'Variação normal', tipo: 'textarea' },
       { chave: 'corrosao', rotulo: 'Variação corrosão', tipo: 'textarea' },
     ],
@@ -541,13 +647,48 @@ const FORMULARIOS = {
 
 let edicao = null;
 
+/* Campo de envio de imagem, com prévia. A imagem só é guardada ao confirmar. */
+function campoImagem(campo, original, foto, controles) {
+  const previa = el('div', { className: 'previa' });
+  const arquivo = el('input', { type: 'file', accept: 'image/*' });
+  const retirar = el('button', { type: 'button' }, 'Remover imagem');
+  foto.desenhar = () => {
+    const dados = foto.nova ?? foto.atual;
+    previa.replaceChildren(controles.afinidade
+      ? molduraEgo({ afinidade: controles.afinidade.value }, dados)
+      : molduraItem({}, dados));
+    retirar.hidden = !dados;
+  };
+  obterImagem(original?.imagem).then((dados) => { foto.atual = dados; foto.desenhar(); });
+  arquivo.addEventListener('change', async () => {
+    if (!arquivo.files[0]) return;
+    foto.ocupada = true;
+    $('#modalConfirmar').disabled = true;
+    $('#modalErro').textContent = '';
+    try {
+      foto.nova = await prepararImagem(arquivo.files[0]);
+      foto.desenhar();
+    } catch (erro) {
+      console.error(erro);
+      $('#modalErro').textContent = 'Não foi possível ler essa imagem. Tente PNG, JPG ou WebP.';
+    }
+    foto.ocupada = false;
+    $('#modalConfirmar').disabled = false;
+  });
+  retirar.addEventListener('click', () => { foto.nova = ''; arquivo.value = ''; foto.desenhar(); });
+  return el('div', {}, previa, rotulado(campo.rotulo, arquivo), retirar);
+}
+
 function abrirModal(tipo, original = null) {
   const config = FORMULARIOS[tipo];
   const controles = {};
   const rotulos = {};
   $('#modalTitulo').textContent = (original ? 'Editar ' : 'Novo: ') + config.titulo;
   $('#modalErro').textContent = '';
+  const foto = { nova: undefined, atual: '', ocupada: false, desenhar: () => {} };
+  $('#modalConfirmar').disabled = false;
   $('#modalCampos').replaceChildren(...config.campos.map((campo) => {
+    if (campo.tipo === 'imagem') return campoImagem(campo, original, foto, controles);
     let controle;
     if (campo.opcoes) controle = el('select', {}, ...campo.opcoes.map((o) => el('option', { value: o }, o)));
     else if (campo.tipo === 'textarea') controle = el('textarea', {});
@@ -577,16 +718,20 @@ function abrirModal(tipo, original = null) {
     $('#modalCampos').prepend(previa);
   }
 
-  edicao = { tipo, original, controles };
+  if (tipo === 'egos') controles.afinidade.addEventListener('change', foto.desenhar);
+  foto.desenhar();
+
+  edicao = { tipo, original, controles, foto };
   $('#modal').showModal();
 }
 
 $('#modalForm').addEventListener('submit', (evento) => {
   evento.preventDefault();
-  const { tipo, original, controles } = edicao;
+  const { tipo, original, controles, foto } = edicao;
+  if (foto.ocupada) return;
   const config = FORMULARIOS[tipo];
   const dados = {};
-  config.campos.forEach((c) => { dados[c.chave] = controles[c.chave].value; });
+  config.campos.filter((c) => c.tipo !== 'imagem').forEach((c) => { dados[c.chave] = controles[c.chave].value; });
   dados.nome = dados.nome.trim();
   if (!dados.nome) { $('#modalErro').textContent = 'Informe um nome.'; return; }
 
@@ -599,8 +744,15 @@ $('#modalForm').addEventListener('submit', (evento) => {
     dados.emCorrosao = false;
   }
 
+  const anterior = original?.imagem;
+  if (config.campos.some((c) => c.tipo === 'imagem')) {
+    if (foto.nova !== undefined) dados.imagem = foto.nova ? guardarImagem(foto.nova) : '';
+    else dados.imagem = anterior || '';
+  }
+
   if (original) Object.assign(original, dados);
   else ficha[tipo].push({ id: novoId(), ...dados });
+  if (anterior !== dados.imagem) liberarImagens([anterior]);
 
   $('#modal').close();
   RENDER[tipo]();
@@ -644,16 +796,25 @@ $('#btnDuplicar').addEventListener('click', () => {
 $('#btnExcluir').addEventListener('click', () => {
   if (!confirm(`Excluir a ficha "${ficha.nome || 'sem nome'}"? Isso não pode ser desfeito.`)) return;
   nuvem?.excluir(ficha.id);
+  const usadas = [...ficha.itens, ...ficha.egos].map((x) => x.imagem);
   estado.fichas = estado.fichas.filter((f) => f !== ficha);
+  liberarImagens(usadas);
   if (!estado.fichas.length) estado.fichas.push(normalizar());
   abrirFicha(estado.fichas[0].id);
   gravar();
 });
 $('#btnSalvar').addEventListener('click', gravar);
 
-$('#btnExportar').addEventListener('click', () => {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(ficha, null, 2)], { type: 'application/json' }));
-  const nome = (ficha.nome || 'ficha').replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'ficha';
+$('#btnExportar').addEventListener('click', async () => {
+  const copia = JSON.parse(JSON.stringify(ficha));
+  copia.imagens = {};
+  for (const { imagem } of [...copia.itens, ...copia.egos]) {
+    const dados = await obterImagem(imagem);
+    if (dados) copia.imagens[imagem] = dados;
+    else if (imagem && !confirm('Uma imagem não pôde ser carregada. Exportar sem ela?')) return;
+  }
+  const url = URL.createObjectURL(new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' }));
+  const nome = (copia.nome || 'ficha').replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'ficha';
   const link = el('a', { href: url, download: nome + '.json' });
   document.body.append(link);
   link.click();
@@ -671,6 +832,10 @@ $('#arquivoImportar').addEventListener('change', async (e) => {
     if (!dados || typeof dados !== 'object' || !dados.atributos) throw new Error('formato');
     const nova = normalizar(dados);
     nova.id = novoId();
+    for (const item of [...nova.itens, ...nova.egos]) {
+      const conteudo = dados.imagens?.[item.imagem];
+      if (imagemValida(conteudo)) item.imagem = guardarImagem(conteudo);
+    }
     adicionarFicha(nova);
   } catch {
     alert('Arquivo inválido: escolha uma ficha exportada por este site.');
@@ -759,6 +924,7 @@ window.App = {
     gravarPendente();
     $('#modal').close();
     nuvem = null;
+    imagens.clear();
     estado = carregar();
     abrirFicha(estado.atual);
   },

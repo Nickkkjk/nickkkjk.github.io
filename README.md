@@ -45,6 +45,10 @@ Publique também as regras de `firestore.rules`: são elas que fazem o bloqueio.
 ## Ícones dos ataques
 A pasta `icones/` precisa ir junto para o repositório. Os nomes diferenciam maiúsculas de minúsculas.
 
+## Visual e imagens
+Envie também a pasta `ui/`. As imagens de itens e E.G.O.s são recortadas em quadrado (até 480x480) e salvas
+no Firestore, em `usuarios/{id}/imagens`. Publique o `firestore.rules` atualizado antes de enviar imagens.
+
 ## Como o salvamento funciona
 - As fichas ficam na sua conta. No primeiro acesso, com a conta vazia,
   o site oferece copiar as fichas do navegador.

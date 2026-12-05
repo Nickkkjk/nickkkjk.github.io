@@ -22,5 +22,14 @@ service cloud.firestore {
         && request.resource.data.dados is string
         && request.resource.data.dados.size() < 500000;
     }
+
+    // Imagens de itens e E.G.O.s, uma por documento.
+    match /usuarios/{uid}/imagens/{imagemId} {
+      allow read, delete: if permitido() && request.auth.uid == uid;
+      allow create, update: if permitido() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['dados'])
+        && request.resource.data.dados is string
+        && request.resource.data.dados.size() < 400000;
+    }
   }
 }
