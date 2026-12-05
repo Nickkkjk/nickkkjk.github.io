@@ -55,3 +55,63 @@ icone: efeitosicons/carga.webp
 descricao: Não faz nada sozinha, utilizada em condicionais.
 contador: 99
 potencia: 99
+
+[Dilúvio]
+icone: efeitosicons/diluvio.webp
+descricao: Receba (Potência de Afundar x Contador de Afundar) como dano de Lamento, após isso perca todo contador de [Afundar]
+contador: não
+potencia: não
+
+[Proteção]
+icone: efeitosicons/protecao.webp
+descricao: Receba -10% de dano até o final da rodada. Expira no fim da rodada
+contador: 10
+potencia: não
+
+[Frágil]
+icone: efeitosicons/fragil.webp
+descricao: Receba +10% de dano até o final da rodada. Expira no fim da rodada.
+contador: 10
+potencia: não
+
+[Munição]
+icone: efeitosicons/municao.webp
+descricao: Usada por certar habilidades.
+contador: 99
+potencia: não
+
+[Paralisa]
+icone: efeitosicons/paralisia.webp
+descricao: Anula (Contador) grau(s) de treinamento, em testes de perícia. Perca 1 contador para cada grau de treinamento ou 3 reduzido no teste.
+contador: 99
+potencia: não
+
+[Grito De Comando]
+icone: efeitosicons/gritodecomando.webp
+descricao: Limite de PE dobrado. Perca 1 desse efeito todo fim de rodada.
+contador: 99
+potencia: não
+
+[Prego]
+icone: efeitosicons/prego.png
+descricao: [Sangrar] Único. Ganhe contador de [Sangrar] equivalente ao contador desse efeito no começo do turno. Reduza o contador desse efeito pela metade no fim do turno.
+contador: 99
+potencia: não
+
+[Shin]
+icone: efeitosicons/shin.png
+descricao: Efeito varia conforme o usuário
+contador: não
+potencia: não
+
+[Bloodfeast]
+icone: efeitosicons/bloodfeast.png
+descricao: Valor disponível para ser consumido por personagens. Utilizado por certas habilidades
+contador: 999
+potencia: não
+
+[Bloodfeast Total]
+icone: efeitosicons/bloodfeastottal.png
+descricao: Representa o [Bloodfeast] total consumido por um personagem ou vários personagens.
+contador: 999
+potencia: não
