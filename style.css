@@ -35,6 +35,7 @@ button.perigo { color: var(--perigo); }
 .gerenciar { display: flex; flex-wrap: wrap; gap: 6px; }
 .gerenciar select { width: 220px; }
 #status { color: var(--fraco); font-size: .85rem; }
+.conta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
 
 .layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; padding: 16px; max-width: 1400px; margin: 0 auto; align-items: start; }
 .lateral { display: grid; gap: 12px; }

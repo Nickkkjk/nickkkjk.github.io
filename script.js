@@ -84,6 +84,7 @@ function normalizar(f = {}) {
 let estado;
 let ficha;
 let temporizador = null;
+let nuvem = null; // preenchido por nuvem.js quando há login
 let bloqueado = false; // true se há dados salvos ilegíveis que não podem ser sobrescritos
 
 function carregar() {
@@ -110,6 +111,10 @@ function carregar() {
 function gravar() {
   clearTimeout(temporizador);
   temporizador = null;
+  if (nuvem) {
+    nuvem.enviar(estado.fichas);
+    return;
+  }
   try {
     if (bloqueado) throw new Error('bloqueado');
     localStorage.setItem(CHAVE, JSON.stringify(estado));
@@ -552,6 +557,7 @@ $('#btnDuplicar').addEventListener('click', () => {
 });
 $('#btnExcluir').addEventListener('click', () => {
   if (!confirm(`Excluir a ficha "${ficha.nome || 'sem nome'}"? Isso não pode ser desfeito.`)) return;
+  nuvem?.excluir(ficha.id);
   estado.fichas = estado.fichas.filter((f) => f !== ficha);
   if (!estado.fichas.length) estado.fichas.push(normalizar());
   abrirFicha(estado.fichas[0].id);
@@ -633,6 +639,60 @@ document.querySelectorAll('[data-aba]').forEach((b) => b.addEventListener('click
 
 $('#fecharRolagem').addEventListener('click', () => { $('#rolagem').hidden = true; });
 window.addEventListener('pagehide', () => { if (temporizador) gravar(); });
+
+/* ---------- Ligação com a nuvem (usada por nuvem.js) ---------- */
+
+const gravarPendente = () => { if (temporizador) gravar(); };
+
+window.App = {
+  normalizar,
+  status(mensagem) { $('#status').textContent = mensagem; },
+
+  /* Fichas guardadas no navegador que têm algum conteúdo. */
+  fichasLocais() {
+    gravarPendente();
+    const emBranco = (f) => JSON.stringify({ ...f, id: '' }) === JSON.stringify({ ...normalizar(), id: '' });
+    return carregar().fichas.filter((f) => !emBranco(f));
+  },
+
+  entrarNuvem(adaptador, fichas) {
+    gravarPendente();
+    $('#modal').close();
+    nuvem = adaptador;
+    estado = { fichas, atual: fichas[0].id };
+    abrirFicha(estado.atual);
+  },
+
+  sairNuvem() {
+    if (!nuvem) return;
+    gravarPendente();
+    $('#modal').close();
+    nuvem = null;
+    estado = carregar();
+    abrirFicha(estado.atual);
+  },
+
+  /* Alterações feitas em outro aparelho. */
+  aplicarRemoto(alteradas, removidas) {
+    let reabrir = removidas.includes(ficha.id);
+    estado.fichas = estado.fichas.filter((f) => !removidas.includes(f.id));
+    for (const nova of alteradas) {
+      const i = estado.fichas.findIndex((f) => f.id === nova.id);
+      if (i < 0) estado.fichas.push(nova);
+      else estado.fichas[i] = nova;
+      if (nova.id === ficha.id) reabrir = true;
+    }
+    if (!estado.fichas.length) estado.fichas.push(normalizar());
+    if (reabrir) {
+      $('#modal').close();
+      const rolagemAberta = !$('#rolagem').hidden;
+      abrirFicha(ficha.id);
+      $('#rolagem').hidden = !rolagemAberta;
+    } else {
+      renderLista();
+    }
+  },
+};
 
 estado = carregar();
 mostrarAba('pericias');

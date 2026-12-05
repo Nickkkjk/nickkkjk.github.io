@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Cada pessoa só lê e altera as próprias fichas. Todo o resto é negado.
+    match /usuarios/{uid}/fichas/{fichaId} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['dados', 'atualizadoEm'])
+        && request.resource.data.dados is string
+        && request.resource.data.dados.size() < 500000;
+    }
+  }
+}

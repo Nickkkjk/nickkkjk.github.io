@@ -20,6 +20,12 @@
       <input type="file" id="arquivoImportar" accept=".json,application/json" hidden>
     </div>
     <span id="status" role="status"></span>
+    <div class="conta" id="conta" hidden>
+      <span id="usuario"></span>
+      <button id="btnGoogle">Entrar com Google</button>
+      <button id="btnGithub">Entrar com GitHub</button>
+      <button id="btnSair" hidden>Sair</button>
+    </div>
   </header>
 
   <div class="layout">
@@ -171,5 +177,6 @@
   </div>
 
   <script src="script.js"></script>
+  <script type="module" src="nuvem.js"></script>
 </body>
 </html>
