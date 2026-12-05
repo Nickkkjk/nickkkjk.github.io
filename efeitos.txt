@@ -115,3 +115,57 @@ icone: efeitosicons/bloodfeasttotal.png
 descricao: Representa o [Bloodfeast] total consumido por um personagem ou vários personagens.
 contador: 999
 potencia: não
+
+[Coração Doente]
+icone: efeitosicons/coracaodoente.png
+descricao: Ao atingir inimigos com [Sangrar], cure (Contador) em pontos vitais. Limite de alvos 2/3/4(Varia com o nível I/II/III).
+contador: 3/6/9
+potencia: não
+
+[Casca de Sangue Endurecido]
+icone: efeitosicons/cascadesangue.png
+descricao: Para cada (Contador), receba -1 de dano de todas as fontes. Perde 1 contador ao ser atacado e no fim do turno. Nível III apenas: Para cada 3 de contador perdido, recupere 3 pontos vitais. (Varia com o nível I/II/III).
+contador: 5/10/15
+potencia: não
+
+[Sangue Endurecido]
+icone: efeitosicons/sangueendurecido.png
+descricao: Ganhe (Contador) de acerto adicional à inimigos com sangrar. Limite de alvos 2/4/6 (Varia com o nível I/II/III).
+contador: 2/4/6
+potencia: não
+
+[Mão Ensanguentada]
+icone: efeitosicons/maoensanguentada.png
+descricao: (Varia com o nível I/II/III).
+contador: 30
+potencia: não
+
+[Brilho Seduzente]
+icone: efeitosicons/brilhoseduzente.png
+descricao: Utilizado por certas habilidades. Faz você se mover até 'Pássaro Observador'. Após chegar no departamento que ele está, paralise até o fim do efeito.
+contador: não
+potencia: não
+
+[Olhar Carmesim]
+icone: efeitosicons/olharcarmesim.png
+descricao: [Carga] Única. Potência Fixa. Aplique +1 de Sangrar com ataques; Se estiver Alerta, aplique +2 ao invés disso. Ao atingir 11+ de contador fique Alerta.
+contador: 20
+potencia: não
+
+[Chama Negra]
+icone: efeitosicons/chamanegra.png
+descricao: [Queima] Única. No fim da rodada, receba (Potência de [Queima] x Contador de [Chama Negra]) de dano de orgulho e perca esse efeito. Caso não tenha [Queima], receba [Queima] equivalente a [Chama Negra] e metade de [Chama Negra] como contador de [Queima] e perca esse efeito.
+contador: 7
+potencia: não
+
+[Estigmatizado]
+icone: efeitosicons/stigmatizado.png
+descricao: Quando for atacado pelo Der Fluchschütze, ele recebe +2 no acerto e +1 dado de dano base do mesmo tipo. Expira ao ser atacado pelo Der Fluchschütze.
+contador: 20
+potencia: não
+
+[Rosa de Sangue]
+icone: efeitosicons/rosadesangue.png
+descricao: Para cada 3 de contador desse efeito, +1 na defesa. Ao ser atingindo aplique 1/2/3 de [Sangrar] no alvo. Limite de alvos com esse efeito: 2/3/4 (Varia com o nível I/II/III).
+contador: 3/6/9
+potencia: não
