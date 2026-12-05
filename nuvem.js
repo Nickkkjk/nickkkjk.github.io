@@ -27,6 +27,7 @@ function trancar(mensagem, botoes = []) {
     $('#' + id).hidden = !botoes.includes(id);
   }
   aviso(mensagem);
+  App.carregando(mensagem.startsWith('Verificando'));
 }
 
 if (firebaseConfig.apiKey && firebaseConfig.projectId) {
@@ -138,6 +139,7 @@ async function iniciar() {
     const falhou = (erro) => {
       console.error(erro);
       if (!ativo) return;
+      App.carregando(false);
       aviso('Erro na nuvem (' + erro.code + '). Exporte a ficha para não perder alterações.');
     };
 
@@ -201,6 +203,7 @@ async function iniciar() {
       }
       App.entrarNuvem(adaptador, fichas);
       document.body.classList.remove('trancado');
+      App.carregando(false);
       App.status('Conectado. Fichas sincronizadas.');
       if (copiar) adaptador.enviar(fichas);
     }

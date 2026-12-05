@@ -1,4 +1,4 @@
-# LIMBUS RPG PDA
+# Limbus RPG
 
 Site estático (HTML, CSS e JavaScript) para GitHub Pages, com login e nuvem opcionais pelo Firebase.
 O site exige o Firebase configurado.
