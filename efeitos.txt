@@ -7,19 +7,51 @@
 #   descricao: texto que aparece ao passar o mouse ou tocar (pode ter várias linhas)
 #   contador: número máximo, "sim" (sem máximo) ou "não"
 #   potencia: número máximo, "sim" (sem máximo) ou "não"
-#
-# Nas caixas de texto do site, escreva [Nome do efeito] para indexar.
-#
-# Os dois efeitos abaixo são EXEMPLOS: troque pelas regras da sua mesa.
+
+[Queima]
+icone: efeitosicons/queima.webp
+descricao: No fim da rodada, receba (potência) de dano fixo e perca 1 contador desse efeito.
+contador: 99
+potencia: 99
 
 [Sangrar]
-icone: efeitosicons/sangrar
+icone: efeitosicons/sangrar.webp
 descricao: Ao fazer uma ação, exceto livre, ou girar uma moeda em uma habilidade receba (potência) de dano fixo e perca 1 contador desse efeito.
 contador: 99
 potencia: 99
 
-[Paralisia]
-icone: icones/SinSloth.webp
-descricao: Exemplo. Escreva aqui o que a Paralisia faz.
+[Ruptura]
+icone: efeitosicons/ruptura.webp
+descricao: Ao sofrer um ataque, receba (Potência) de dano fixo e perca 1 contador desse efeito.
 contador: 99
+potencia: 99
+
+[Afundar]
+icone: efeitosicons/afundar.webp
+descricao: Ao sofrer um ataque, receba (Potência) de dano fixo mental, dano de Lamento caso não tenha sanidade ou se o dano exceder a sanidade, e perca 1 contador desse efeito.
+contador: 99
+potencia: 99
+
+[Tremor]
+icone: efeitosicons/tremor.webp
+descricao: Perca um contador desse efeito todo fim de rodada.
+contador: 99
+potencia: 99
+
+[Terremoto]
+icone: efeitosicons/terremoto.webp
+descricao: Caso tenha [Tremor], perca defesa igual à (Potência de [Tremor]). Se sua defesa zerar por causa desse efeito, fique vulnerável a todos os ataques.
+contador: não
 potencia: não
+
+[Postura]
+icone: efeitosicons/postura.webp
+descricao: Para cada 5 de (Potência), ganhe +1 na margem de ameaça de ataques. Ao acertar um ataque perca 1 contador.
+contador: 99
+potencia: 99
+
+[Carga]
+icone: efeitosicons/carga.webp
+descricao: Não faz nada sozinha, utilizada em condicionais.
+contador: 99
+potencia: 99
