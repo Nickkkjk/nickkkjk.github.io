@@ -6,7 +6,21 @@
   <title>Fichas de RPG</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="trancado">
+  <div class="portao">
+    <div class="painel">
+      <h1>Fichas de RPG</h1>
+      <p id="portaoMsg" role="status">Carregando…</p>
+      <div id="portaoEntrar" hidden>
+        <button id="btnGoogle" class="primario">Entrar com Google</button>
+        <button id="btnGithub">Entrar com GitHub</button>
+      </div>
+      <button id="btnVerificar" class="primario" hidden>Enviar e-mail de confirmação</button>
+      <button id="btnConfirmei" hidden>Já confirmei</button>
+      <button id="btnOutra" hidden>Usar outra conta</button>
+    </div>
+  </div>
+
   <header class="topo">
     <h1>Fichas de RPG</h1>
     <div class="gerenciar">
@@ -20,11 +34,9 @@
       <input type="file" id="arquivoImportar" accept=".json,application/json" hidden>
     </div>
     <span id="status" role="status"></span>
-    <div class="conta" id="conta" hidden>
+    <div class="conta">
       <span id="usuario"></span>
-      <button id="btnGoogle">Entrar com Google</button>
-      <button id="btnGithub">Entrar com GitHub</button>
-      <button id="btnSair" hidden>Sair</button>
+      <button id="btnSair">Sair</button>
     </div>
   </header>
 

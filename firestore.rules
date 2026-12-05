@@ -1,10 +1,23 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Cada pessoa só lê e altera as próprias fichas. Todo o resto é negado.
+    function confirmado() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function permitido() {
+      return confirmado()
+        && exists(/databases/$(database)/documents/permitidos/$(request.auth.token.email.lower()));
+    }
+
+    // Lista de acesso: cada pessoa só consulta o próprio e-mail. Edição apenas pelo Console.
+    match /permitidos/{email} {
+      allow get: if confirmado() && email == request.auth.token.email.lower();
+    }
+
+    // Cada pessoa autorizada só lê e altera as próprias fichas.
     match /usuarios/{uid}/fichas/{fichaId} {
-      allow read, delete: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
+      allow read, delete: if permitido() && request.auth.uid == uid;
+      allow create, update: if permitido() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['dados', 'atualizadoEm'])
         && request.resource.data.dados is string
         && request.resource.data.dados.size() < 500000;

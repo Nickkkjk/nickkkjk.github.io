@@ -1,7 +1,7 @@
 # Fichas de RPG
 
 Site estático (HTML, CSS e JavaScript) para GitHub Pages, com login e nuvem opcionais pelo Firebase.
-Sem o Firebase configurado, as fichas ficam só no navegador.
+O site exige o Firebase configurado.
 
 ## 1. Publicar no GitHub Pages
 1. Crie um repositório no GitHub e envie todos estes arquivos para a raiz.
@@ -37,9 +37,13 @@ Para testar no computador, use um servidor local (`python -m http.server`) e abr
 abrindo o `index.html` direto, o login não funciona. Se o domínio `localhost` não estiver na lista de
 domínios autorizados, adicione-o.
 
+## Acesso restrito (lista de e-mails)
+O login é obrigatório. Para liberar alguém, no Firestore crie a coleção `permitidos` e, nela, um documento
+cujo **ID é o e-mail em letras minúsculas** (campo qualquer, por exemplo `nome`). Para remover, apague o documento.
+Publique também as regras de `firestore.rules`: são elas que fazem o bloqueio.
+
 ## Como o salvamento funciona
-- Sem login: fichas no navegador.
-- Com login: fichas na sua conta, separadas das fichas locais. No primeiro acesso, com a conta vazia,
+- As fichas ficam na sua conta. No primeiro acesso, com a conta vazia,
   o site oferece copiar as fichas do navegador.
 - Se a mesma ficha for editada em dois aparelhos ao mesmo tempo, vale a última alteração.
 - Em computador compartilhado, uma cópia em cache pode permanecer no navegador mesmo após sair.

@@ -14,11 +14,28 @@ const MENSAGENS = {
   'auth/account-exists-with-different-credential': 'Este e-mail já entrou por outro método. Use o mesmo botão da primeira vez.',
 };
 
+const aviso = (mensagem) => {
+  $('#portaoMsg').textContent = mensagem;
+  App.status(mensagem);
+};
+
+/* Mostra a tela de login, escondendo o site. "botoes" lista o que fica visível. */
+function trancar(mensagem, botoes = []) {
+  $('#modal').close();
+  document.body.classList.add('trancado');
+  for (const id of ['portaoEntrar', 'btnVerificar', 'btnConfirmei', 'btnOutra']) {
+    $('#' + id).hidden = !botoes.includes(id);
+  }
+  aviso(mensagem);
+}
+
 if (firebaseConfig.apiKey && firebaseConfig.projectId) {
   iniciar().catch((erro) => {
     console.error(erro);
-    App.status('Não foi possível conectar ao Firebase. Salvando só neste navegador.');
+    trancar('Não foi possível conectar ao Firebase. Verifique a internet e recarregue a página.');
   });
+} else {
+  trancar('Login não configurado: preencha o arquivo firebase-config.js.');
 }
 
 async function iniciar() {
@@ -41,27 +58,74 @@ async function iniciar() {
       await authSdk.signInWithPopup(auth, provedor);
     } catch (erro) {
       console.error(erro);
-      App.status(MENSAGENS[erro.code] || 'Não foi possível entrar (' + erro.code + ').');
+      aviso(MENSAGENS[erro.code] || 'Não foi possível entrar (' + erro.code + ').');
     }
   };
   $('#btnGoogle').addEventListener('click', () => entrar(new authSdk.GoogleAuthProvider()));
   $('#btnGithub').addEventListener('click', () => entrar(new authSdk.GithubAuthProvider()));
-  $('#btnSair').addEventListener('click', async () => {
+  const sair = async () => {
     App.sairNuvem(); // envia o que estiver pendente antes de encerrar a sessão
     await authSdk.signOut(auth);
-    App.status('Você saiu. Mostrando as fichas deste navegador.');
-  });
+  };
+  $('#btnSair').addEventListener('click', sair);
+  $('#btnOutra').addEventListener('click', sair);
 
-  authSdk.onAuthStateChanged(auth, (usuario) => {
+  $('#btnVerificar').addEventListener('click', async () => {
+    try {
+      await authSdk.sendEmailVerification(auth.currentUser);
+      aviso('E-mail enviado. Clique no link recebido (veja também o spam) e depois em "Já confirmei".');
+    } catch (erro) {
+      console.error(erro);
+      aviso('Não foi possível enviar agora. Espere alguns minutos e tente de novo.');
+    }
+  });
+  $('#btnConfirmei').addEventListener('click', () => conferir(auth.currentUser));
+
+  let tentativa = 0; // descarta respostas de uma conta que já saiu
+
+  /* Só libera o site para e-mail confirmado e presente na coleção "permitidos". */
+  async function conferir(usuario) {
+    const esta = ++tentativa;
     cancelar?.();
     cancelar = null;
     App.sairNuvem();
-    $('#btnGoogle').hidden = $('#btnGithub').hidden = !!usuario;
-    $('#btnSair').hidden = !usuario;
-    $('#usuario').textContent = usuario ? (usuario.displayName || usuario.email || 'Conectado') : '';
-    if (usuario) cancelar = sincronizar(usuario.uid);
-  });
-  $('#conta').hidden = false;
+    if (!usuario) {
+      trancar('Entre para acessar suas fichas.', ['portaoEntrar']);
+      return;
+    }
+    trancar('Verificando acesso…', ['btnOutra']);
+    const email = usuario.email?.toLowerCase();
+    if (!email) {
+      trancar('Sua conta não informou um e-mail.', ['btnOutra']);
+      return;
+    }
+    try {
+      if (!usuario.emailVerified) await usuario.reload();
+      if (esta !== tentativa) return;
+      if (!usuario.emailVerified) {
+        trancar(`Confirme que o e-mail ${email} é seu.`, ['btnVerificar', 'btnConfirmei', 'btnOutra']);
+        return;
+      }
+      // Atualiza o token se a confirmação aconteceu depois do login.
+      const token = await usuario.getIdTokenResult();
+      if (!token.claims.email_verified) await usuario.getIdToken(true);
+      const permissao = await db.getDoc(db.doc(banco, 'permitidos', email));
+      if (esta !== tentativa) return;
+      if (!permissao.exists()) {
+        trancar(`O e-mail ${email} não está autorizado. Fale com o responsável pelo site.`, ['btnOutra']);
+        return;
+      }
+      $('#usuario').textContent = usuario.displayName || email;
+      cancelar = sincronizar(usuario.uid);
+    } catch (erro) {
+      console.error(erro);
+      if (esta === tentativa) {
+        trancar('Não foi possível verificar o acesso (' + erro.code + '). Recarregue a página.', ['btnOutra']);
+      }
+    }
+  }
+
+  authSdk.onAuthStateChanged(auth, conferir);
 
   /* Liga a coleção de fichas do usuário ao site. Retorna a função que desliga. */
   function sincronizar(uid) {
@@ -72,7 +136,8 @@ async function iniciar() {
 
     const falhou = (erro) => {
       console.error(erro);
-      if (ativo) App.status('Erro na nuvem (' + erro.code + '). Exporte a ficha para não perder alterações.');
+      if (!ativo) return;
+      aviso('Erro na nuvem (' + erro.code + '). Exporte a ficha para não perder alterações.');
     };
 
     const adaptador = {
@@ -121,11 +186,12 @@ async function iniciar() {
         }
       }
       App.entrarNuvem(adaptador, fichas);
+      document.body.classList.remove('trancado');
       App.status('Conectado. Fichas sincronizadas.');
       if (copiar) adaptador.enviar(fichas);
     }
 
-    App.status('Carregando fichas da nuvem…');
+    aviso('Carregando fichas da nuvem…');
     const desligar = db.onSnapshot(colecao, { includeMetadataChanges: true }, (foto) => {
       if (!ligado) {
         // Um cache vazio não significa conta vazia: espera a resposta do servidor.
