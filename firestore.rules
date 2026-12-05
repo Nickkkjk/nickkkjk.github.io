@@ -4,9 +4,28 @@ service cloud.firestore {
     function confirmado() {
       return request.auth != null && request.auth.token.email_verified == true;
     }
+    function acesso() {
+      return /databases/$(database)/documents/permitidos/$(request.auth.token.email.lower());
+    }
     function permitido() {
-      return confirmado()
-        && exists(/databases/$(database)/documents/permitidos/$(request.auth.token.email.lower()));
+      return confirmado() && exists(acesso());
+    }
+    // Administrador: documento em "permitidos" com o campo admin (boolean) = true.
+    function admin() {
+      return permitido() && get(acesso()).data.get('admin', false) == true;
+    }
+    function dono(uid) {
+      return permitido() && request.auth.uid == uid;
+    }
+    function fichaValida() {
+      return request.resource.data.keys().hasOnly(['dados', 'atualizadoEm'])
+        && request.resource.data.dados is string
+        && request.resource.data.dados.size() < 500000;
+    }
+    function imagemValida() {
+      return request.resource.data.keys().hasOnly(['dados'])
+        && request.resource.data.dados is string
+        && request.resource.data.dados.size() < 400000;
     }
 
     // Lista de acesso: cada pessoa só consulta o próprio e-mail. Edição apenas pelo Console.
@@ -14,22 +33,33 @@ service cloud.firestore {
       allow get: if confirmado() && email == request.auth.token.email.lower();
     }
 
-    // Cada pessoa autorizada só lê e altera as próprias fichas.
-    match /usuarios/{uid}/fichas/{fichaId} {
-      allow read, delete: if permitido() && request.auth.uid == uid;
-      allow create, update: if permitido() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['dados', 'atualizadoEm'])
-        && request.resource.data.dados is string
-        && request.resource.data.dados.size() < 500000;
+    // Perfil (nome e e-mail), para o administrador saber de quem é cada ficha.
+    match /usuarios/{uid} {
+      allow read: if admin();
+      allow create, update: if dono(uid)
+        && request.resource.data.keys().hasOnly(['email', 'nome'])
+        && request.resource.data.email == request.auth.token.email.lower()
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() <= 100;
     }
 
-    // Imagens de itens e E.G.O.s, uma por documento.
+    // Cada pessoa autorizada mexe nas próprias fichas; o administrador também lê e edita as dos outros.
+    match /usuarios/{uid}/fichas/{fichaId} {
+      allow read: if dono(uid) || admin();
+      allow create: if dono(uid) && fichaValida();
+      allow update: if (dono(uid) || admin()) && fichaValida();
+      allow delete: if dono(uid);
+    }
+
+    // Imagens, uma por documento. O administrador pode trocá-las ao editar uma ficha.
     match /usuarios/{uid}/imagens/{imagemId} {
-      allow read, delete: if permitido() && request.auth.uid == uid;
-      allow create, update: if permitido() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['dados'])
-        && request.resource.data.dados is string
-        && request.resource.data.dados.size() < 400000;
+      allow read, delete: if dono(uid) || admin();
+      allow create, update: if (dono(uid) || admin()) && imagemValida();
+    }
+
+    // Consulta que reúne as fichas de todos (somente administrador).
+    match /{caminho=**}/fichas/{fichaId} {
+      allow read: if admin();
     }
   }
 }

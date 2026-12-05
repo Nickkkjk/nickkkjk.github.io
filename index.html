@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -61,6 +61,7 @@
     <div class="so-ficha">
       <button type="button" id="btnExcluir" class="perigo">Excluir ficha</button>
     </div>
+    <button type="button" id="btnSom">Som</button>
     <button type="button" id="btnSair">Sair da conta</button>
     <input type="file" id="arquivoImportar" accept=".json,application/json" hidden>
   </dialog>
@@ -75,7 +76,14 @@
       </div>
       <div id="listaFichas" class="grade-fichas"></div>
     </div>
+    <div class="painel" id="painelAlheias" hidden>
+      <h2>Fichas dos jogadores</h2>
+      <p id="avisoAlheias" class="erro" role="status"></p>
+      <div id="listaAlheias"></div>
+    </div>
   </section>
+
+  <p id="avisoVisita" class="aviso-visita" role="status"></p>
 
   <div class="layout">
     <aside class="lateral">
@@ -136,12 +144,21 @@
         </div>
         <div id="fraquezas"></div>
       </section>
+
+      <section class="painel">
+        <div class="cabecalho titulo-painel">
+          <h2>Tipo de Pânico</h2>
+          <button type="button" class="editar" data-editar="panico">✎ Editar</button>
+        </div>
+        <div id="panico"></div>
+      </section>
     </aside>
 
     <main>
       <nav class="abas" role="tablist">
         <button role="tab" data-aba="pericias">Perícias</button>
         <button role="tab" data-aba="inventario">Inventário</button>
+        <button role="tab" data-aba="efeitos">Efeitos</button>
         <button role="tab" data-aba="egos">E.G.O.s</button>
         <button role="tab" data-aba="presentes">Presentes</button>
         <button role="tab" data-aba="habilidades">Habilidades</button>
@@ -155,7 +172,7 @@
           <div class="teste-moeda">
             <h3>Teste de moeda</h3>
             <img id="moedaImagem" src="icones/MoedaCoroa.webp" alt="">
-            <button type="button" id="btnMoeda" class="primario">Girar moeda</button>
+            <button type="button" id="btnMoeda" class="primario" data-som="nenhum">Girar moeda</button>
             <strong id="moedaResultado" role="status"></strong>
           </div>
           <form id="formDado" class="dado-livre">
@@ -209,6 +226,17 @@
         <h3>Limite de itens por categoria</h3>
         <div id="limites" class="limites"></div>
         <div id="itens" class="cartoes"></div>
+      </section>
+
+      <section class="painel aba" id="aba-efeitos">
+        <h2>Efeitos no personagem</h2>
+        <div class="linha-form">
+          <label class="campo cresce">Efeito
+            <select id="novoEfeito"></select>
+          </label>
+          <button type="button" class="primario" id="btnAddEfeito">Adicionar efeito</button>
+        </div>
+        <div id="ativos" class="cartoes"></div>
       </section>
 
       <section class="painel aba" id="aba-egos">
@@ -266,7 +294,7 @@
           <button type="button" data-nota="miscelanea">Miscelânea</button>
           <button type="button" data-nota="historia">História</button>
         </nav>
-        <select id="notaEfeito" class="inserir-efeito" aria-label="Inserir efeito no texto" hidden></select>
+        <div id="formatacaoNotas"></div>
         <textarea class="nota" data-campo="anotacoes" maxlength="60000" aria-label="Anotações"></textarea>
         <textarea class="nota" data-campo="miscelanea" maxlength="60000" aria-label="Miscelânea"></textarea>
         <textarea class="nota" data-campo="historia" maxlength="60000" aria-label="História"></textarea>
@@ -278,7 +306,6 @@
   <dialog id="modal">
     <form id="modalForm" method="dialog">
       <h2 id="modalTitulo"></h2>
-      <select id="modalEfeito" class="inserir-efeito" aria-label="Inserir efeito no texto" hidden></select>
       <div id="modalCampos"></div>
       <p id="modalErro" class="erro" role="alert"></p>
       <div class="acoes">
@@ -297,7 +324,7 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=6"></script>
-  <script type="module" src="nuvem.js?v=6"></script>
+  <script src="script.js?v=7"></script>
+  <script type="module" src="nuvem.js?v=7"></script>
 </body>
 </html>

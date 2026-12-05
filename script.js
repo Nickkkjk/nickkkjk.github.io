@@ -14,11 +14,11 @@ const BANNERS = {
   pilgrimage: 'Peregrinação da Compaixão', nightsky: 'Céu Noturno Projetado',
 };
 const MOEDAS_MAXIMAS = 10;
-// [máximo no nível 1, ganho por nível seguinte]
+// Fórmulas padrão: máximo no nível 1 (base) e ganho por nível seguinte. Cada ficha pode alterar as suas.
 const FORMULAS = {
-  vida: [(a) => 16 + a.Vigor, (a) => 3 + a.Vigor],
-  sanidade: [() => 16, () => 4],
-  energia: [(a) => 3 + a.Presença, (a) => 3 + a.Presença],
+  vida: { base: '16+Vigor', nivel: '3+Vigor' },
+  sanidade: { base: '16', nivel: '4' },
+  energia: { base: '3+Presença', nivel: '3+Presença' },
 };
 // Nome exibido -> nome usado nos arquivos da pasta icones/
 const AFINIDADES = {
@@ -55,6 +55,55 @@ function el(tag, props = {}, ...filhos) {
   return no;
 }
 
+const chaveEfeito = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+
+/* Calcula fórmulas como "16+Vigor*2", sem usar eval. Retorna null se a fórmula for inválida. */
+function calcular(formula, atributos) {
+  if (typeof formula !== 'string' || formula.length > 80) return null;
+  const valores = new Map(ATRIBUTOS.map((a) => [chaveEfeito(a), atributos[a]]));
+  const partes = chaveEfeito(formula).match(/\d+(?:[.,]\d+)?|[a-z]+|\S/g) || [];
+  let i = 0;
+  const fator = () => {
+    const p = partes[i++];
+    if (p === '-') return -fator();
+    if (p === '+') return fator();
+    if (p === '(') {
+      const v = soma();
+      return partes[i++] === ')' ? v : NaN;
+    }
+    if (/^\d/.test(p || '')) return Number(p.replace(',', '.'));
+    return valores.has(p) ? valores.get(p) : NaN;
+  };
+  const produto = () => {
+    let v = fator();
+    while (partes[i] === '*' || partes[i] === '/') v = partes[i++] === '*' ? v * fator() : v / fator();
+    return v;
+  };
+  function soma() {
+    let v = produto();
+    while (partes[i] === '+' || partes[i] === '-') v = partes[i++] === '+' ? v + produto() : v - produto();
+    return v;
+  }
+  const total = soma();
+  return i === partes.length && Number.isFinite(total) ? total : null;
+}
+
+/* ---------- Sons (pasta sons/) ---------- */
+
+const CHAVE_SOM = 'limbus-som';
+let somLigado = true;
+try { somLigado = localStorage.getItem(CHAVE_SOM) !== 'nao'; } catch { /* sem armazenamento */ }
+const sons = new Map();
+
+function tocar(nome, volume = 0.45) {
+  if (!somLigado) return;
+  if (!sons.has(nome)) sons.set(nome, new Audio(`sons/${nome}.mp3`));
+  const som = sons.get(nome);
+  som.volume = volume;
+  som.currentTime = 0;
+  som.play()?.catch(() => {}); // o navegador só libera o som depois de um clique
+}
+
 /* ---------- Dados ---------- */
 
 const idImagem = (v) => (/^[a-z0-9-]{1,40}$/.test(texto(v)) ? v : '');
@@ -64,10 +113,13 @@ const imagemValida = (v) =>
 /* Cada imagem fica em um documento próprio na nuvem; a ficha guarda só o identificador. */
 const imagens = new Map(); // id -> data URL
 
-async function obterImagem(id) {
+/* De quem são os dados abertos: do jogador visitado (administrador) ou os próprios. */
+const armazem = () => (visitada ? visitada.adaptador : nuvem);
+
+async function obterImagem(id, origem = armazem()) {
   if (!id) return '';
   if (!imagens.has(id)) {
-    const dados = await nuvem?.lerImagem(id).catch(() => '');
+    const dados = await origem?.lerImagem(id).catch(() => '');
     if (!imagemValida(dados)) return '';
     imagens.set(id, dados);
   }
@@ -77,7 +129,7 @@ async function obterImagem(id) {
 function guardarImagem(dados) {
   const id = novoId();
   imagens.set(id, dados);
-  nuvem?.enviarImagem(id, dados);
+  armazem()?.enviarImagem(id, dados);
   return id;
 }
 
@@ -85,37 +137,48 @@ function guardarImagem(dados) {
 const idsImagens = (f) => [f.foto, ...[...f.itens, ...f.egos].map((x) => x.imagem)].filter(Boolean);
 
 function liberarImagens(ids) {
-  const emUso = new Set(estado.fichas.flatMap(idsImagens));
+  const doDono = visitada
+    ? [...alheias.values()].filter((a) => a.uid === visitada.uid).map((a) => a.ficha)
+    : estado.fichas;
+  const emUso = new Set(doDono.flatMap(idsImagens));
   ids.filter((id) => id && !emUso.has(id)).forEach((id) => {
     imagens.delete(id);
-    nuvem?.excluirImagem(id);
+    armazem()?.excluirImagem(id);
   });
 }
 
-function elementoImagem(id, classe) {
+function elementoImagem(id, classe, origem) {
   const img = el('img', { className: classe, alt: '' });
   img.hidden = true;
-  obterImagem(id).then((dados) => { if (dados) { img.src = dados; img.hidden = false; } });
+  obterImagem(id, origem).then((dados) => { if (dados) { img.src = dados; img.hidden = false; } });
   return img;
 }
 
-/* Recorta o centro em quadrado (sem distorcer) e reduz para no máximo 480x480. */
-async function prepararImagem(arquivo) {
+/* Reduz para no máximo 480 px. Com "recortar", corta o centro em quadrado (sem distorcer);
+   sem, mantém a imagem inteira, com a proporção e a transparência originais. */
+async function prepararImagem(arquivo, { recortar = true } = {}) {
   const url = URL.createObjectURL(arquivo);
   try {
     const original = new Image();
     original.src = url;
     await original.decode();
-    const lado = Math.min(original.naturalWidth, original.naturalHeight);
-    const tela = el('canvas', { width: Math.min(480, lado), height: Math.min(480, lado) });
-    const ctx = tela.getContext('2d');
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(original, (original.naturalWidth - lado) / 2, (original.naturalHeight - lado) / 2,
-      lado, lado, 0, 0, tela.width, tela.height);
-    for (const qualidade of [0.85, 0.7, 0.5]) {
+    let [largura, altura] = [original.naturalWidth, original.naturalHeight];
+    if (recortar) largura = altura = Math.min(largura, altura);
+    for (const [limite, qualidade] of [[480, 0.85], [480, 0.7], [480, 0.5], [320, 0.7]]) {
+      const escala = Math.min(1, limite / Math.max(largura, altura));
+      const tela = el('canvas', {
+        width: Math.max(1, Math.round(largura * escala)),
+        height: Math.max(1, Math.round(altura * escala)),
+      });
+      const ctx = tela.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(original, (original.naturalWidth - largura) / 2, (original.naturalHeight - altura) / 2,
+        largura, altura, 0, 0, tela.width, tela.height);
       let dados = tela.toDataURL('image/webp', qualidade);
-      // Navegadores sem WebP devolvem PNG, que é bem maior: usa JPEG.
-      if (!dados.startsWith('data:image/webp')) dados = tela.toDataURL('image/jpeg', qualidade);
+      // Navegadores sem WebP devolvem PNG: usa-o se couber (guarda transparência), senão JPEG.
+      if (!dados.startsWith('data:image/webp') && (recortar || !imagemValida(dados))) {
+        dados = tela.toDataURL('image/jpeg', qualidade);
+      }
       if (imagemValida(dados)) return dados;
     }
     throw new Error('imagem grande demais');
@@ -152,20 +215,40 @@ function comFixas(pericias) {
   return [...fixas, ...restantes.map((p) => ({ ...p, fixa: false }))];
 }
 
-function maximoPadrao(f, chave) {
-  const [base, porNivel] = FORMULAS[chave];
-  return Math.max(0, Math.round(base(f.atributos) + (f.nivel - 1) * porNivel(f.atributos)));
+function maximo(f, chave) {
+  const b = f.barras[chave];
+  const total = calcular(b.base, f.atributos) + (f.nivel - 1) * calcular(b.nivel, f.atributos);
+  return Math.max(0, Math.floor(total));
 }
 
-/* Atualiza os máximos automáticos. Quem estava com a barra cheia continua cheio. */
+/* Atualiza os máximos pelas fórmulas. Quem estava com a barra cheia continua cheio. */
 function recalcular(f) {
   for (const [chave] of BARRAS) {
     const b = f.barras[chave];
-    if (b.manual) continue;
-    const novo = maximoPadrao(f, chave);
+    const novo = maximo(f, chave);
     b.atual = b.atual >= b.max ? novo : Math.min(b.atual, novo);
     b.max = novo;
   }
+}
+
+function normalizarBarra(salva, chave, atributos, nivel) {
+  const padrao = FORMULAS[chave];
+  const valida = (v) => calcular(v, atributos) !== null;
+  const b = {
+    base: valida(salva?.base) ? salva.base : padrao.base,
+    nivel: valida(salva?.nivel) ? salva.nivel : padrao.nivel,
+  };
+  const calculado = () => maximo({ atributos, nivel, barras: { [chave]: b } }, chave);
+  // Fichas antigas com máximo digitado à mão: a diferença vira parte da fórmula base.
+  const eraManual = typeof salva?.manual === 'boolean' ? salva.manual
+    : salva?.max !== undefined && Number(salva.max) !== 20;
+  if (salva && salva.base === undefined && eraManual) {
+    const diferenca = Math.trunc(numero(salva.max, calculado())) - calculado();
+    if (diferenca) b.base += (diferenca > 0 ? '+' : '') + diferenca;
+  }
+  b.max = calculado();
+  b.atual = limitar(numero(salva?.atual, b.max), 0, b.max);
+  return b;
 }
 
 const normalizarMoedas = (v) => lista(v).slice(0, MOEDAS_MAXIMAS)
@@ -204,14 +287,7 @@ function normalizar(f = {}) {
   ATRIBUTOS.forEach((a) => { atributos[a] = numero(f.atributos?.[a], 1); });
   const nivel = limitar(Math.trunc(numero(f.nivel, 1)), 1, 999);
   const barras = {};
-  BARRAS.forEach(([chave]) => {
-    const salva = f.barras?.[chave];
-    // Fichas antigas tinham 20 como padrão; outro valor foi escolhido pelo jogador.
-    const manual = typeof salva?.manual === 'boolean' ? salva.manual
-      : salva?.max !== undefined && Number(salva.max) !== 20;
-    const max = manual ? Math.max(0, numero(salva.max, 20)) : maximoPadrao({ atributos, nivel }, chave);
-    barras[chave] = { max, atual: limitar(numero(salva?.atual, max), 0, max), manual };
-  });
+  BARRAS.forEach(([chave]) => { barras[chave] = normalizarBarra(f.barras?.[chave], chave, atributos, nivel); });
   const humanitasMax = Math.max(0, numero(f.humanitas?.max, 10));
   const limites = {};
   CATEGORIAS.slice(1).forEach((c) => { limites[c] = Math.max(0, numero(f.limites?.[c], 5 - Number(c))); });
@@ -255,6 +331,7 @@ function normalizar(f = {}) {
       afinidade: Object.hasOwn(AFINIDADES, e.afinidade) ? e.afinidade : '',
       imagem: idImagem(e.imagem),
       custos: contagemPecados(e.custos),
+      custoSanidade: Math.max(0, Math.trunc(numero(e.custoSanidade))),
       moedas: normalizarMoedas(e.moedas),
       moedasCorrosao: normalizarMoedas(e.moedasCorrosao),
       emCorrosao: e.classe !== 'Base' && CLASSES_EGO.includes(e.classe) && e.emCorrosao === true,
@@ -272,6 +349,17 @@ function normalizar(f = {}) {
     notas: Object.fromEntries(NOTAS.map((n) => [n, texto(f.notas?.[n]).slice(0, 60000)])),
     recursos: contagemPecados(f.recursos),
     mao: normalizarMao(f.mao),
+    panico: {
+      nome: texto(f.panico?.nome),
+      moral: texto(f.panico?.moral).slice(0, 5000),
+      panico: texto(f.panico?.panico).slice(0, 5000),
+    },
+    efeitos: lista(f.efeitos).filter((e) => texto(e.nome)).map((e) => ({
+      id: texto(e.id) || novoId(),
+      nome: texto(e.nome),
+      contador: Math.max(0, Math.trunc(numero(e.contador))),
+      potencia: Math.max(0, Math.trunc(numero(e.potencia))),
+    })),
   };
 }
 
@@ -279,6 +367,10 @@ let estado;
 let ficha;
 let temporizador = null;
 let nuvem = null; // preenchido por nuvem.js quando há login
+let visitada = null; // ficha de outro jogador aberta pelo administrador
+const alheias = new Map(); // "uid/id" -> { uid, ficha, adaptador }
+let donos = new Map(); // uid -> { nome, email }
+let admin = false;
 let bloqueado = false; // true se há dados salvos ilegíveis que não podem ser sobrescritos
 
 function carregar() {
@@ -307,6 +399,7 @@ function gravar() {
   temporizador = null;
   if (nuvem) {
     nuvem.enviar(estado.fichas);
+    visitada?.adaptador.enviar([visitada.ficha]);
     return;
   }
   try {
@@ -355,47 +448,66 @@ function quadro(rotulo, valor, aoMudar, emEdicao, aoConfirmar) {
   return el('div', { className: 'quadro' }, conteudo, el('span', {}, rotulo));
 }
 
+/* Campo de fórmula; só aplica quando ela é válida. */
+function campoFormula(chave, rotulo, parte, nome, aoMudar) {
+  const b = ficha.barras[chave];
+  const input = el('input', { value: b[parte], maxLength: 80, spellcheck: false, ariaLabel: `${rotulo}: ${nome}` });
+  input.addEventListener('change', () => {
+    const valida = calcular(input.value, ficha.atributos) !== null;
+    input.classList.toggle('invalido', !valida);
+    input.title = valida ? '' : 'Fórmula inválida. Use números, + - * / ( ) e nomes de atributos.';
+    if (!valida) return;
+    b[parte] = input.value.trim();
+    recalcular(ficha);
+    aoMudar();
+    salvar();
+  });
+  return rotulado(nome, input);
+}
+
 function barra(chave, rotulo, emEdicao) {
   const b = ficha.barras[chave];
   const preenchimento = el('div', { className: 'preenchimento' });
   preenchimento.style.background = `var(--${chave})`;
-  const desenhar = () => { preenchimento.style.width = (b.max ? (b.atual / b.max) * 100 : 0) + '%'; };
+  const porcentagem = el('span', { className: 'porcentagem' });
+  const maximoTexto = el('span', {});
+  const desenhar = () => {
+    preenchimento.style.width = (b.max ? (b.atual / b.max) * 100 : 0) + '%';
+    porcentagem.textContent = (b.max ? Math.round((b.atual / b.max) * 100) : 0) + '%';
+    maximoTexto.textContent = b.max;
+  };
   desenhar();
 
-  const porcentagem = el('span', { className: 'porcentagem' });
-  const atualizarPorcentagem = () => {
-    porcentagem.textContent = (b.max ? Math.round((b.atual / b.max) * 100) : 0) + '%';
-  };
-  atualizarPorcentagem();
-  let automatico = null;
+  let formulas = null;
   let valores = [el('span', { className: 'valor-barra' }, `${b.atual} / ${b.max}`), porcentagem];
   if (emEdicao) {
     const atual = el('input', { type: 'number', value: b.atual, ariaLabel: rotulo + ' atual' });
-    const max = el('input', { type: 'number', value: b.max, min: 0, ariaLabel: rotulo + ' máxima' });
-    const aplicar = () => {
-      const novoMax = Math.max(0, numero(max.value));
-      if (novoMax !== b.max) b.manual = true;
-      b.max = novoMax;
-      b.atual = limitar(numero(atual.value), 0, b.max);
+    const atualizar = () => {
       atual.value = b.atual;
-      max.value = b.max;
       desenhar();
-      atualizarPorcentagem();
-      salvar();
+      renderPanico();
     };
-    atual.addEventListener('change', aplicar);
-    max.addEventListener('change', aplicar);
-    valores = [atual, '/', max, porcentagem];
-    automatico = el('button', {
-      type: 'button',
-      className: 'automatico',
-      onclick: () => {
-        b.manual = false;
-        recalcular(ficha);
-        renderBarras();
-        salvar();
-      },
-    }, `↺ Máximo pelo nível (${maximoPadrao(ficha, chave)})`);
+    atual.addEventListener('change', () => {
+      b.atual = limitar(numero(atual.value), 0, b.max);
+      atualizar();
+      salvar();
+    });
+    valores = [atual, el('span', { className: 'valor-barra' }, '/ ', maximoTexto), porcentagem];
+    const campos = () => [
+      campoFormula(chave, rotulo, 'base', 'Base', atualizar),
+      campoFormula(chave, rotulo, 'nivel', 'Por nível', atualizar),
+      el('button', {
+        type: 'button',
+        className: 'automatico',
+        onclick: () => {
+          Object.assign(b, FORMULAS[chave]);
+          recalcular(ficha);
+          renderBarras();
+          salvar();
+        },
+      }, '↺ Fórmula padrão'),
+    ];
+    formulas = el('div', { className: 'formulas' }, ...campos());
   }
 
   const passos = [-5, -1, 1, 5].map((d) => el('button', {
@@ -413,7 +525,7 @@ function barra(chave, rotulo, emEdicao) {
     el('div', { className: 'barra-topo' }, el('strong', {}, rotulo), ...valores),
     el('div', { className: 'trilho' }, preenchimento),
     el('div', { className: 'passos' }, ...passos),
-    automatico);
+    formulas);
 }
 
 /* ---------- Lateral ---------- */
@@ -430,7 +542,49 @@ function renderPares(tipo) {
 }
 
 function renderBarras() {
-  $('#barras').replaceChildren(...BARRAS.map(([chave, rotulo]) => barra(chave, rotulo, editando.has('status'))));
+  const emEdicao = editando.has('status');
+  const dica = emEdicao
+    ? [el('p', { className: 'dica' }, `Fórmulas aceitam números, + - * / ( ) e: ${ATRIBUTOS.join(', ')}.`)]
+    : [];
+  $('#barras').replaceChildren(...dica, ...BARRAS.map(([chave, rotulo]) => barra(chave, rotulo, emEdicao)));
+  renderPanico();
+}
+
+/* Moral baixa: metade da Sanidade ou menos. Pânico: Sanidade zerada. */
+function estadoSanidade({ atual, max }) {
+  if (!max) return '';
+  if (atual <= 0) return 'panico';
+  return atual <= max / 2 ? 'moral' : '';
+}
+
+function renderPanico() {
+  const { panico } = ficha;
+  const situacao = estadoSanidade(ficha.barras.sanidade);
+  const selo = situacao === 'panico' ? 'Pânico!' : situacao === 'moral' ? 'Moral baixa' : 'Estável';
+  const partes = [el('div', { className: 'situacao ' + situacao, role: 'status' },
+    el('img', { src: 'ui/Sanity.webp', alt: '' }), selo)];
+  if (editando.has('panico')) {
+    const campo = (chave, rotulo) => {
+      const area = el('textarea', { value: panico[chave], maxLength: 5000, ariaLabel: rotulo });
+      area.addEventListener('input', () => { panico[chave] = area.value; salvar(); });
+      return el('div', { className: 'campo' }, rotulo, editor(area));
+    };
+    partes.push(
+      rotulado('Nome', el('input', {
+        value: panico.nome, maxLength: 80, oninput: (e) => { panico.nome = e.target.value; salvar(); },
+      })),
+      campo('moral', 'Descrição de moral baixa'),
+      campo('panico', 'Descrição de pânico'));
+  } else {
+    const bloco = (chave, titulo) => el('div', { className: 'bloco-panico' + (situacao === chave ? ' ativo ' + chave : '') },
+      el('h3', {}, titulo),
+      el('p', {}, ...(panico[chave] ? formatar(panico[chave]) : ['Sem descrição.'])));
+    partes.push(
+      el('strong', { className: 'nome-panico' }, panico.nome || 'Sem nome'),
+      bloco('moral', 'Moral baixa (≤ 50%)'),
+      bloco('panico', 'Pânico (0)'));
+  }
+  $('#panico').replaceChildren(...partes);
 }
 
 /* Quanto maior a Humanitas em relação à máxima, mais perigo. */
@@ -498,7 +652,7 @@ document.querySelectorAll('[data-editar]').forEach((botao) => {
   botao.addEventListener('click', () => alternarEdicao(botao.dataset.editar));
   botao.closest('section').addEventListener('keydown', (e) => {
     const painel = botao.dataset.editar;
-    if (e.key === 'Enter' && e.target.closest('#' + (painel === 'status' ? 'barras' : painel))) {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.closest('#' + (painel === 'status' ? 'barras' : painel))) {
       alternarEdicao(painel);
     }
   });
@@ -539,6 +693,7 @@ function renderLateral() {
 const rolar = (lados) => 1 + Math.floor(Math.random() * lados);
 
 function mostrarRolagem(titulo, dados, escolhido, resumo) {
+  if (dados.length) tocar('engrenagem');
   $('#rolagemTitulo').textContent = titulo;
   $('#rolagemDados').replaceChildren(...dados.map((d, i) =>
     el('span', { className: i === escolhido ? 'escolhido' : '' }, String(d))));
@@ -629,6 +784,7 @@ $('#btnMoeda').addEventListener('click', () => {
   const resultado = $('#moedaResultado');
   botao.disabled = true;
   resultado.textContent = 'Girando…';
+  tocar('engrenagem');
   imagem.src = 'icones/MoedaCoroa.webp';
   imagem.classList.add('girando');
   const idFicha = ficha.id;
@@ -637,6 +793,7 @@ $('#btnMoeda').addEventListener('click', () => {
     botao.disabled = false;
     if (idFicha !== ficha.id) return;
     imagem.src = `icones/Moeda${cara ? 'Cara' : 'Coroa'}.webp`;
+    tocar(cara ? 'cara' : 'coroa');
     resultado.textContent = cara ? 'Cara!' : 'Coroa';
     resultado.className = cara ? 'cara' : '';
   }, 800);
@@ -692,33 +849,39 @@ function renderLimites() {
 /* ---------- Efeitos de status (definidos em efeitos.txt) ---------- */
 
 const efeitos = new Map(); // nome sem acentos e minúsculo -> efeito
-const chaveEfeito = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+const CAMPOS_EFEITO = ['icone', 'descricao', 'contador', 'potencia'];
+const nomeDoCampo = (linha) => {
+  const par = linha.match(/^([^:]+):/);
+  return par && CAMPOS_EFEITO.includes(chaveEfeito(par[1])) ? chaveEfeito(par[1]) : '';
+};
 
 /* Blocos "[Nome]" seguidos de linhas "campo: valor". */
 function lerEfeitos(conteudo) {
+  const linhas = conteudo.split(/\r?\n/).map((l) => l.trim()).filter((l) => !l.startsWith('#'));
   const encontrados = [];
   let atual = null;
   let campo = '';
-  for (const bruta of conteudo.split(/\r?\n/)) {
-    const linha = bruta.trim();
-    if (linha.startsWith('#')) continue;
+  linhas.forEach((linha, i) => {
     const titulo = linha.match(/^\[([^\[\]]+)\]$/);
     if (titulo) {
-      atual = { nome: titulo[1].trim(), icone: '', descricao: '', contador: '', potencia: '' };
-      encontrados.push(atual);
-      campo = '';
-      continue;
+      // Dentro de uma descrição, "[Nome]" sozinho é uma citação, a não ser que comece um bloco.
+      const seguinte = nomeDoCampo(linhas.slice(i + 1).find(Boolean) || '');
+      if (campo !== 'descricao' || seguinte === 'icone' || seguinte === 'descricao') {
+        atual = { nome: titulo[1].trim(), icone: '', descricao: '', contador: '', potencia: '' };
+        encontrados.push(atual);
+        campo = '';
+        return;
+      }
     }
-    if (!atual) continue;
-    const par = linha.match(/^([^:]+):(.*)$/);
-    const nomeCampo = par ? chaveEfeito(par[1]) : '';
-    if (['icone', 'descricao', 'contador', 'potencia'].includes(nomeCampo)) {
-      campo = nomeCampo;
-      atual[campo] = par[2].trim();
+    if (!atual) return;
+    const nome = nomeDoCampo(linha);
+    if (nome) {
+      campo = nome;
+      atual[campo] = linha.slice(linha.indexOf(':') + 1).trim();
     } else if (campo === 'descricao') {
       atual.descricao += '\n' + linha;
     }
-  }
+  });
   return encontrados;
 }
 
@@ -736,91 +899,252 @@ function iconeEfeito(efeito) {
   return img;
 }
 
+/* Formatação: **negrito**, *itálico*, __sublinhado__, {18:tamanho} e [Efeito]. */
+const MARCACAO = new RegExp([
+  '\\[([^\\[\\]\\n]+)\\]',
+  '\\*\\*([\\s\\S]+?)\\*\\*(?!\\*)',
+  '__([\\s\\S]+?)__(?!_)',
+  '(?<![\\p{L}\\p{N}*])\\*(?![\\s*])((?:[^*]|\\*\\*[^*]+\\*\\*)+?)(?<!\\s)\\*(?![\\p{L}\\p{N}*])',
+  '\\{(\\d{1,2}):([^{}]*)\\}',
+].join('|'), 'u');
+
+/* Converte o texto em elementos. "marca" desenha cada efeito conhecido. */
+function formatar(conteudo, marca = marcaEfeito) {
+  const nos = [];
+  let resto = conteudo;
+  while (resto) {
+    const achado = resto.match(MARCACAO);
+    if (!achado) break;
+    const [tudo, nome, negrito, sublinhado, italico, tamanho, dentro] = achado;
+    nos.push(resto.slice(0, achado.index));
+    resto = resto.slice(achado.index + tudo.length);
+    if (nome !== undefined) {
+      const efeito = efeitos.get(chaveEfeito(nome));
+      nos.push(efeito ? marca(efeito) : tudo);
+    } else if (negrito !== undefined) {
+      nos.push(el('b', {}, ...formatar(negrito, marca)));
+    } else if (sublinhado !== undefined) {
+      nos.push(el('u', {}, ...formatar(sublinhado, marca)));
+    } else if (italico !== undefined) {
+      nos.push(el('i', {}, ...formatar(italico, marca)));
+    } else {
+      const trecho = el('span', {}, ...formatar(dentro, marca));
+      trecho.style.fontSize = limitar(Number(tamanho), 10, 40) + 'px';
+      nos.push(trecho);
+    }
+  }
+  nos.push(resto);
+  return nos.filter((n) => n !== '');
+}
+
+const nomeDeEfeito = (efeito) => el('span', { className: 'efeito' }, iconeEfeito(efeito), el('strong', {}, efeito.nome));
+
+/* Descrição do efeito e, abaixo, a dos efeitos citados nela (e nos citados, sem repetir). */
+function explicacao(principal) {
+  const fila = [principal];
+  const blocos = [];
+  for (let i = 0; i < fila.length && i < 8; i++) {
+    const efeito = fila[i];
+    const limites = [['Contador', efeito.contador], ['Potência', efeito.potencia]]
+      .map(([rotulo, v]) => limiteEfeito(v) && `${rotulo}: ${limiteEfeito(v)}`)
+      .filter(Boolean);
+    const citar = (citado) => {
+      if (!fila.includes(citado)) fila.push(citado);
+      return nomeDeEfeito(citado);
+    };
+    blocos.push(el('div', { className: i ? 'citado' : '' },
+      el('strong', { className: 'titulo-dica' }, iconeEfeito(efeito), efeito.nome),
+      el('p', {}, ...(efeito.descricao.trim() ? formatar(efeito.descricao.trim(), citar) : ['Sem descrição.'])),
+      limites.length ? el('small', {}, limites.join(' · ')) : null));
+  }
+  return blocos;
+}
+
 let efeitoAberto = null;
+let fecharDepois;
 
 function mostrarEfeito(alvo, efeito) {
+  clearTimeout(fecharDepois);
   const dica = $('#dicaEfeito');
-  const limites = [['Contador', efeito.contador], ['Potência', efeito.potencia]]
-    .map(([rotulo, v]) => limiteEfeito(v) && `${rotulo}: ${limiteEfeito(v)}`)
-    .filter(Boolean);
-  dica.replaceChildren(
-    el('strong', {}, iconeEfeito(efeito), efeito.nome),
-    el('p', {}, efeito.descricao.trim() || 'Sem descrição.'),
-    ...(limites.length ? [el('small', {}, limites.join(' · '))] : []));
+  // Janelas abertas ficam acima de tudo; a dica precisa estar dentro delas.
+  (alvo.closest('dialog') || document.body).append(dica);
+  dica.replaceChildren(...explicacao(efeito));
   dica.hidden = false;
+  dica.scrollTop = 0;
   const caixa = alvo.getBoundingClientRect();
-  const abaixo = caixa.bottom + 6;
+  const abaixo = caixa.bottom + 4;
   dica.style.left = limitar(caixa.left, 8, Math.max(8, window.innerWidth - dica.offsetWidth - 8)) + 'px';
   dica.style.top = (abaixo + dica.offsetHeight > window.innerHeight
-    ? Math.max(8, caixa.top - dica.offsetHeight - 6) : abaixo) + 'px';
+    ? Math.max(8, caixa.top - dica.offsetHeight - 4) : abaixo) + 'px';
   efeitoAberto = alvo;
 }
 
 function esconderEfeito() {
+  clearTimeout(fecharDepois);
   $('#dicaEfeito').hidden = true;
   efeitoAberto = null;
 }
 
+/* Dá tempo de levar o mouse até a dica (para rolar descrições longas). */
+function esconderEmBreve() {
+  clearTimeout(fecharDepois);
+  fecharDepois = setTimeout(esconderEfeito, 200);
+}
+
 function marcaEfeito(efeito) {
-  const marca = el('span', { className: 'efeito', tabIndex: 0, role: 'button' },
-    iconeEfeito(efeito), el('strong', {}, efeito.nome));
+  const marca = nomeDeEfeito(efeito);
+  marca.tabIndex = 0;
+  marca.setAttribute('role', 'button');
   const abrir = () => mostrarEfeito(marca, efeito);
   marca.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') abrir(); });
-  marca.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') esconderEfeito(); });
+  marca.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') esconderEmBreve(); });
   marca.addEventListener('click', abrir);
   marca.addEventListener('focus', abrir);
   marca.addEventListener('blur', esconderEfeito);
   return marca;
 }
 
-/* Troca cada [Nome] conhecido pela marca do efeito. O resto continua como texto. */
-function comEfeitos(conteudo) {
-  return conteudo.split(/(\[[^\[\]\n]+\])/).map((parte) => {
-    const efeito = parte.startsWith('[') && efeitos.get(chaveEfeito(parte.slice(1, -1)));
-    return efeito ? marcaEfeito(efeito) : parte;
-  });
-}
-
+$('#dicaEfeito').addEventListener('pointerenter', () => clearTimeout(fecharDepois));
+$('#dicaEfeito').addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') esconderEmBreve(); });
+$('#dicaEfeito').addEventListener('mousedown', (e) => e.preventDefault()); // mantém o foco na marca
 document.addEventListener('pointerdown', (e) => {
-  if (efeitoAberto && !efeitoAberto.contains(e.target)) esconderEfeito();
+  if (efeitoAberto && !efeitoAberto.contains(e.target) && !$('#dicaEfeito').contains(e.target)) esconderEfeito();
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') esconderEfeito(); });
-window.addEventListener('scroll', esconderEfeito, true);
+window.addEventListener('scroll', (e) => { if (e.target !== $('#dicaEfeito')) esconderEfeito(); }, true);
 
-/* Lista "Inserir efeito": escreve [Nome] onde o cursor estava por último. */
-function ligarInsercao(seletor, area) {
-  let ultima = null;
-  area.addEventListener('focusin', (e) => { if (e.target.tagName === 'TEXTAREA') ultima = e.target; });
-  seletor.addEventListener('change', () => {
-    const nome = seletor.value;
-    seletor.value = '';
-    const visiveis = [...area.querySelectorAll('textarea')].filter((t) => t.offsetParent);
-    const destino = visiveis.includes(ultima) ? ultima : visiveis[0];
-    if (!nome || !destino) return;
-    const marca = `[${nome}]`;
-    if (destino.maxLength > 0 && destino.value.length + marca.length > destino.maxLength) return;
-    destino.setRangeText(marca, destino.selectionStart, destino.selectionEnd, 'end');
-    destino.dispatchEvent(new Event('input', { bubbles: true }));
-    destino.focus();
+/* Envolve o trecho selecionado com as marcas de formatação. */
+function envolver(area, antes, depois = antes) {
+  const [inicio, fim] = [area.selectionStart, area.selectionEnd];
+  if (area.maxLength > 0 && area.value.length + antes.length + depois.length > area.maxLength) return;
+  area.setRangeText(antes + area.value.slice(inicio, fim) + depois, inicio, fim);
+  area.focus();
+  area.setSelectionRange(inicio + antes.length, fim + antes.length);
+  area.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+const ESTILOS = [['b', 'N', 'Negrito', '**'], ['i', 'I', 'Itálico', '*'], ['u', 'S', 'Sublinhado', '__']];
+
+/* Botões de formatação; "alvo" devolve a caixa de texto em que eles agem. */
+function barraFormatacao(alvo) {
+  const botoes = ESTILOS.map(([tag, letra, nome, marca]) => el('button', {
+    type: 'button', title: `${nome} (Ctrl+${tag.toUpperCase()})`, ariaLabel: nome,
+    onmousedown: (e) => e.preventDefault(),
+    onclick: () => envolver(alvo(), marca),
+  }, el(tag, {}, letra)));
+  const tamanho = el('select', { ariaLabel: 'Tamanho da fonte' },
+    el('option', { value: '' }, 'Tamanho'),
+    ...[['12', 'Pequeno'], ['18', 'Grande'], ['22', 'Maior'], ['28', 'Enorme']]
+      .map(([v, nome]) => el('option', { value: v }, `${nome} (${v})`)));
+  tamanho.addEventListener('change', () => {
+    if (tamanho.value) envolver(alvo(), `{${tamanho.value}:`, '}');
+    tamanho.value = '';
+  });
+  return el('div', { className: 'formatacao' }, ...botoes, tamanho);
+}
+
+function atalhos(area) {
+  area.addEventListener('keydown', (e) => {
+    const estilo = (e.ctrlKey || e.metaKey) && ESTILOS.find(([tag]) => tag === e.key.toLowerCase());
+    if (!estilo) return;
+    e.preventDefault();
+    envolver(area, estilo[3]);
   });
 }
 
-function preencherSeletores() {
-  document.querySelectorAll('.inserir-efeito').forEach((s) => {
-    s.replaceChildren(el('option', { value: '' }, '✦ Inserir efeito no texto…'),
-      ...[...efeitos.values()].map((f) => el('option', { value: f.nome }, f.nome)));
-    s.hidden = !efeitos.size;
-  });
+const temMarcacao = (nos) => nos.some((n) => typeof n !== 'string');
+
+/* Caixa de texto com botões de formatação e prévia do resultado. */
+function editor(area) {
+  const previa = el('div', { className: 'previa-texto' });
+  const desenhar = () => {
+    const nos = formatar(area.value);
+    previa.hidden = !temMarcacao(nos);
+    previa.replaceChildren(...(previa.hidden ? [] : nos));
+  };
+  area.addEventListener('input', desenhar);
+  atalhos(area);
+  desenhar();
+  return el('div', { className: 'editor' }, barraFormatacao(() => area), area, previa);
 }
 
-/* As anotações são caixas sempre editáveis, então os efeitos aparecem numa prévia. */
+/* As anotações são caixas sempre editáveis, então o resultado aparece numa prévia. */
 function previaNota() {
   const nota = [...document.querySelectorAll('.nota')].find((t) => !t.hidden);
-  const partes = nota ? comEfeitos(nota.value) : [];
-  const temEfeito = partes.some((p) => typeof p !== 'string');
-  $('#previaNota').hidden = !temEfeito;
-  $('#previaNota').replaceChildren(...(temEfeito ? partes : []));
+  const nos = nota ? formatar(nota.value) : [];
+  $('#previaNota').hidden = !temMarcacao(nos);
+  $('#previaNota').replaceChildren(...(temMarcacao(nos) ? nos : []));
 }
+
+/* ---------- Efeitos no personagem ---------- */
+
+/* Valor máximo definido no efeitos.txt (0 = o efeito não usa este número). */
+function maximoEfeito(definicao, chave) {
+  if (!definicao) return Infinity;
+  if (!limiteEfeito(definicao[chave])) return 0;
+  return Number(definicao[chave]) || Infinity;
+}
+
+function ajusteEfeito(ativo, chave, rotulo, max) {
+  const input = el('input', { type: 'number', min: 0, step: 1, value: ativo[chave], ariaLabel: `${rotulo} de ${ativo.nome}` });
+  const aplicar = (v) => {
+    ativo[chave] = limitar(Math.trunc(v), 0, max);
+    input.value = ativo[chave];
+    salvar();
+  };
+  input.addEventListener('change', () => aplicar(numero(input.value)));
+  const passo = (d, sinal) => el('button', {
+    type: 'button', ariaLabel: `${rotulo} de ${ativo.nome} ${sinal}1`, 'data-som': 'passo',
+    onclick: () => aplicar(ativo[chave] + d),
+  }, sinal);
+  return el('div', { className: 'ajuste' },
+    el('span', {}, rotulo + (max === Infinity ? '' : ` (máx. ${max})`)),
+    el('div', {}, passo(-1, '−'), input, passo(1, '+')));
+}
+
+function renderAtivos() {
+  const escolha = $('#novoEfeito');
+  const usados = new Set(ficha.efeitos.map((e) => chaveEfeito(e.nome)));
+  const livres = [...efeitos].filter(([chave]) => !usados.has(chave)).map(([, f]) => f)
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  escolha.replaceChildren(...livres.map((f) => el('option', { value: f.nome }, f.nome)));
+  escolha.disabled = $('#btnAddEfeito').disabled = !livres.length;
+
+  preencher('ativos', ficha.efeitos.map((ativo) => {
+    const definicao = efeitos.get(chaveEfeito(ativo.nome));
+    const ajustes = [['contador', 'Contador'], ['potencia', 'Potência']]
+      .map(([chave, rotulo]) => {
+        const max = maximoEfeito(definicao, chave);
+        return max ? ajusteEfeito(ativo, chave, rotulo, max) : null;
+      });
+    return el('article', { className: 'cartao ativo-efeito' },
+      el('div', { className: 'cabecalho' },
+        el('div', { className: 'titulo' }, definicao ? marcaEfeito(definicao) : el('strong', {}, ativo.nome)),
+        el('button', {
+          type: 'button', className: 'perigo', ariaLabel: 'Remover ' + ativo.nome,
+          onclick: () => {
+            ficha.efeitos = ficha.efeitos.filter((x) => x !== ativo);
+            renderAtivos();
+            salvar();
+          },
+        }, 'Remover')),
+      el('div', { className: 'ajustes' }, ...ajustes),
+      definicao?.descricao.trim() ? el('p', {}, ...formatar(definicao.descricao.trim())) : null);
+  }), efeitos.size ? 'Nenhum efeito no personagem.' : 'Nenhum efeito cadastrado no efeitos.txt.');
+}
+
+$('#btnAddEfeito').addEventListener('click', () => {
+  const definicao = efeitos.get(chaveEfeito($('#novoEfeito').value));
+  if (!definicao) return;
+  ficha.efeitos.push({
+    id: novoId(),
+    nome: definicao.nome,
+    contador: Math.min(1, maximoEfeito(definicao, 'contador')),
+    potencia: Math.min(1, maximoEfeito(definicao, 'potencia')),
+  });
+  renderAtivos();
+  salvar();
+});
 
 async function carregarEfeitos() {
   try {
@@ -831,8 +1155,8 @@ async function carregarEfeitos() {
     console.warn('Não foi possível ler efeitos.txt:', erro.message);
     return;
   }
-  preencherSeletores();
-  ['itens', 'egos', 'presentes', 'habilidades', 'ataques'].forEach((tipo) => RENDER[tipo]());
+  ['itens', 'egos', 'presentes', 'habilidades', 'ataques', 'efeitos'].forEach((tipo) => RENDER[tipo]());
+  renderPanico();
   previaNota();
 }
 
@@ -864,7 +1188,7 @@ function cartao(tipo, item, { etiqueta, extra = [], corpo, classe = '', icone = 
         ...extra,
         el('button', { type: 'button', onclick: () => abrirModal(tipo, item) }, 'Editar'),
         el('button', { type: 'button', className: 'perigo', onclick: () => remover(tipo, item) }, 'Excluir'))),
-    corpo ? el('p', {}, ...comEfeitos(corpo)) : null,
+    corpo ? el('p', {}, ...formatar(corpo)) : null,
     rodape);
 }
 
@@ -890,7 +1214,14 @@ function renderEgos() {
   preencher('egos', ordenar(ficha.egos, CLASSES_EGO, 'classe').map((e) => {
     const alternar = e.classe === 'Base' ? [] : [el('button', {
       type: 'button',
-      onclick: () => { e.emCorrosao = !e.emCorrosao; renderEgos(); salvar(); },
+      'data-som': 'nenhum',
+      onclick: () => {
+        e.emCorrosao = !e.emCorrosao;
+        if (!e.emCorrosao) tocar('overclock');
+        else tocar(e.afinidade ? 'corrosao-' + chaveEfeito(e.afinidade) : 'clique');
+        renderEgos();
+        salvar();
+      },
     }, e.emCorrosao ? 'Ver normal' : 'Ver corrosão')];
     return cartao('egos', e, {
       etiqueta: [e.classe === 'Base' && 'Base', e.afinidade, e.classe !== 'Base' && (e.emCorrosao ? 'Corrosão' : 'Normal')]
@@ -900,7 +1231,7 @@ function renderEgos() {
       extra: alternar,
       corpo: e.emCorrosao ? e.corrosao : e.normal,
       classe: e.emCorrosao ? 'corrosao' : '',
-      rodape: el('div', {}, listaCustos(e.custos), listaMoedas(e.emCorrosao ? e.moedasCorrosao : e.moedas)),
+      rodape: el('div', {}, listaCustos(e.custos, e.custoSanidade), listaMoedas(e.emCorrosao ? e.moedasCorrosao : e.moedas)),
     });
   }), 'Nenhum E.G.O. criado.');
 }
@@ -918,15 +1249,17 @@ function renderHabilidades() {
 function listaMoedas(moedas) {
   if (!moedas.length) return null;
   return el('ul', { className: 'moedas' }, ...moedas.map((m, i) =>
-    el('li', {}, iconeMoeda(i), el('span', {}, ...comEfeitos(m.descricao)))));
+    el('li', {}, iconeMoeda(i), el('span', {}, ...formatar(m.descricao)))));
 }
 
-function listaCustos(custos) {
+function listaCustos(custos, sanidade) {
   const usados = Object.entries(AFINIDADES).filter(([nome]) => custos[nome] > 0);
-  if (!usados.length) return null;
+  if (!usados.length && !sanidade) return null;
   return el('div', { className: 'custos' }, el('span', {}, 'Custo:'), ...usados.map(([nome, arquivo]) =>
     el('span', { className: 'custo', title: nome },
-      el('img', { src: arquivoIcone('Sin' + arquivo), alt: nome }), '×' + custos[nome])));
+      el('img', { src: arquivoIcone('Sin' + arquivo), alt: nome }), '×' + custos[nome])),
+    sanidade ? el('span', { className: 'custo custo-sanidade', title: 'Sanidade' },
+      el('img', { src: 'ui/Sanity.webp', alt: 'Sanidade' }), '×' + sanidade) : null);
 }
 
 const resumoGolpe = (g) =>
@@ -963,7 +1296,7 @@ function blocoVariante(ataque, v) {
             salvar();
           },
         }, 'Excluir'))),
-    v.descricao ? el('p', {}, ...comEfeitos(v.descricao)) : null,
+    v.descricao ? el('p', {}, ...formatar(v.descricao)) : null,
     listaMoedas(v.moedas));
 }
 
@@ -1061,6 +1394,9 @@ function mostrarNota(nome) {
   previaNota();
 }
 document.querySelectorAll('[data-nota]').forEach((b) => b.addEventListener('click', () => mostrarNota(b.dataset.nota)));
+const notaVisivel = () => [...document.querySelectorAll('.nota')].find((t) => !t.hidden);
+$('#formatacaoNotas').append(barraFormatacao(notaVisivel));
+document.querySelectorAll('.nota').forEach(atalhos);
 document.querySelectorAll('.nota').forEach((t) => t.addEventListener('input', () => {
   ficha.notas[t.dataset.campo] = t.value;
   previaNota();
@@ -1081,6 +1417,7 @@ const RENDER = {
   recursos: renderRecursos,
   notas: renderNotas,
   moeda: renderMoeda,
+  efeitos: renderAtivos,
 };
 
 function remover(tipo, item) {
@@ -1123,6 +1460,7 @@ const FORMULARIOS = {
       { chave: 'afinidade', rotulo: 'Afinidade', opcoes: Object.keys(AFINIDADES) },
       { chave: 'imagem', rotulo: 'Imagem de fundo', tipo: 'imagem' },
       { chave: 'custos', rotulo: 'Custo em Recursos de Pecado', tipo: 'custos' },
+      { chave: 'custoSanidade', rotulo: 'Custo de Sanidade', tipo: 'number', padrao: 0 },
       { chave: 'normal', rotulo: 'Variação normal', tipo: 'textarea' },
       { chave: 'moedas', rotulo: 'Moedas (normal)', tipo: 'moedas' },
       { chave: 'corrosao', rotulo: 'Variação corrosão', tipo: 'textarea' },
@@ -1186,10 +1524,10 @@ function campoMoedas(rotulo, iniciais) {
   const desenhar = () => {
     linhas.replaceChildren(...itens.map((m, i) => el('div', { className: 'moeda-linha' },
       iconeMoeda(i),
-      el('textarea', {
+      editor(el('textarea', {
         value: m.descricao, ariaLabel: `${rotulo} ${i + 1}`,
         oninput: (e) => { m.descricao = e.target.value; },
-      }),
+      })),
       el('button', {
         type: 'button', className: 'perigo', ariaLabel: `Remover moeda ${i + 1}`,
         onclick: () => { itens.splice(i, 1); desenhar(); },
@@ -1254,7 +1592,8 @@ function campoImagem(campo, original, foto, controles) {
     $('#modalConfirmar').disabled = true;
     $('#modalErro').textContent = '';
     try {
-      foto.nova = await prepararImagem(arquivo.files[0]);
+      // Itens ficam com a imagem inteira; foto e E.G.O. são recortados.
+      foto.nova = await prepararImagem(arquivo.files[0], { recortar: campo.chave === 'foto' || !!controles.afinidade });
       foto.desenhar();
     } catch (erro) {
       console.error(erro);
@@ -1298,7 +1637,13 @@ function abrirModal(tipo, original = null, { destino = null, base = null } = {})
     const valor = (original || base)?.[campo.chave] ?? campo.padrao;
     if (valor !== undefined && valor !== '') controle.value = valor;
     controles[campo.chave] = controle;
-    rotulos[campo.chave] = rotulado(campo.rotulo, controle);
+    if (campo.tipo === 'textarea') {
+      // Sem <label>: nela, um clique no texto acionaria o primeiro botão de formatação.
+      controle.ariaLabel = campo.rotulo;
+      rotulos[campo.chave] = el('div', { className: 'campo' }, campo.rotulo, editor(controle));
+    } else {
+      rotulos[campo.chave] = rotulado(campo.rotulo, controle);
+    }
     return rotulos[campo.chave];
   }));
 
@@ -1323,8 +1668,6 @@ function abrirModal(tipo, original = null, { destino = null, base = null } = {})
   if (tipo === 'egos') controles.afinidade.addEventListener('change', foto.desenhar);
   foto.desenhar();
 
-  $('#modalEfeito').hidden = !efeitos.size || !$('#modalCampos').querySelector('textarea, fieldset');
-  if (tipo === 'aparencia') $('#modalEfeito').hidden = true;
   edicao = { tipo, original, controles, foto, destino };
   $('#modal').showModal();
 }
@@ -1353,6 +1696,7 @@ $('#modalForm').addEventListener('submit', (evento) => {
   if (erro) { $('#modalErro').textContent = erro; return; }
 
   if ('peso' in dados) dados.peso = Math.max(0, numero(dados.peso));
+  if ('custoSanidade' in dados) dados.custoSanidade = Math.max(0, Math.trunc(numero(dados.custoSanidade)));
   if (tipo === 'egos' && dados.classe === 'Base') {
     dados.corrosao = '';
     dados.moedasCorrosao = [];
@@ -1381,24 +1725,54 @@ $('#modalCancelar').addEventListener('click', () => $('#modal').close());
 
 const naLista = () => document.body.classList.contains('na-lista');
 
-function renderLista() {
-  $('#listaFichas').replaceChildren(...estado.fichas.map((f) => el('button', {
+function cartaoFicha(f, aoAbrir, origem) {
+  return el('button', {
     type: 'button',
     className: 'item-ficha',
-    onclick: () => mostrarFicha(f.id),
+    onclick: aoAbrir,
   },
-  elementoImagem(f.foto, 'foto'),
+  elementoImagem(f.foto, 'foto', origem),
   el('img', { className: 'fundo', src: `ui/banners/${f.banner}.webp`, alt: '' }),
   el('span', { className: 'info' },
     el('strong', {}, f.nome || 'Ficha sem nome'),
     el('span', {}, f.jogador || 'Sem jogador'),
     el('span', { className: 'nivel' }, 'Nível ' + f.nivel),
     ...BARRAS.map(([chave, rotulo]) =>
-      el('span', { className: chave }, `${rotulo} ${f.barras[chave].atual}/${f.barras[chave].max}`))))));
+      el('span', { className: chave }, `${rotulo} ${f.barras[chave].atual}/${f.barras[chave].max}`))));
+}
+
+function nomeDoDono(uid) {
+  const dono = donos.get(uid);
+  return dono?.nome || dono?.email || `Jogador ${uid.slice(0, 6)}`;
+}
+
+function renderLista() {
+  $('#listaFichas').replaceChildren(...estado.fichas.map((f) => cartaoFicha(f, () => mostrarFicha(f.id), nuvem)));
+  renderAlheias();
+}
+
+/* Só para o administrador: fichas dos outros jogadores, agrupadas por dono. */
+function renderAlheias() {
+  $('#painelAlheias').hidden = !admin;
+  const grupos = new Map();
+  for (const entrada of alheias.values()) {
+    if (!grupos.has(entrada.uid)) grupos.set(entrada.uid, []);
+    grupos.get(entrada.uid).push(entrada);
+  }
+  const blocos = [...grupos].sort(([a], [b]) => nomeDoDono(a).localeCompare(nomeDoDono(b), 'pt-BR'))
+    .map(([uid, entradas]) => {
+      const email = donos.get(uid)?.email;
+      return el('div', { className: 'grupo-jogador' },
+        el('h3', {}, nomeDoDono(uid), email && email !== nomeDoDono(uid) ? el('small', {}, ' ' + email) : null),
+        el('div', { className: 'grade-fichas' }, ...entradas.map((a) =>
+          cartaoFicha(a.ficha, () => mostrarAlheia(a), a.adaptador))));
+    });
+  $('#listaAlheias').replaceChildren(...(blocos.length ? blocos : [vazio('Nenhuma ficha de outro jogador ainda.')]));
 }
 
 function mostrarLista() {
   gravarPendente();
+  if (visitada) abrirFicha(estado.atual); // volta para as próprias fichas
   renderLista();
   $('#rolagem').hidden = true;
   document.body.classList.add('na-lista');
@@ -1413,13 +1787,37 @@ function mostrarFicha(id) {
 }
 
 function abrirFicha(id) {
-  if (ficha?.id !== id) editando.clear();
+  gravarPendente();
+  if (visitada || ficha?.id !== id) editando.clear();
+  visitada = null;
   ficha = estado.fichas.find((f) => f.id === id) || estado.fichas[0];
   estado.atual = ficha.id;
+  exibirFicha();
+}
+
+function exibirFicha() {
+  document.body.classList.toggle('visitando', !!visitada);
+  $('#avisoVisita').textContent = visitada
+    ? `Você está editando a ficha de ${nomeDoDono(visitada.uid)}. As alterações valem para o jogador.`
+    : '';
   $('#rolagem').hidden = true;
   renderLista();
   renderLateral();
   Object.values(RENDER).forEach((render) => render());
+}
+
+function abrirAlheia(entrada) {
+  gravarPendente();
+  if (visitada !== entrada) editando.clear();
+  visitada = entrada;
+  ficha = entrada.ficha;
+  exibirFicha();
+}
+
+function mostrarAlheia(entrada) {
+  abrirAlheia(entrada);
+  document.body.classList.remove('na-lista');
+  window.scrollTo(0, 0);
 }
 
 function adicionarFicha(nova) {
@@ -1432,7 +1830,7 @@ $('#btnMenu').addEventListener('click', () => $('#menu').showModal());
 $('#menu').addEventListener('click', (e) => {
   // fecha ao escolher uma opção ou clicar fora
   const foraDoMenu = e.target === $('#menu') && e.offsetX > $('#menu').offsetWidth;
-  if (foraDoMenu || e.target.closest('button')) $('#menu').close();
+  if (foraDoMenu || e.target.closest('button:not(#btnSom)')) $('#menu').close();
 });
 $('#btnFichas').addEventListener('click', mostrarLista);
 $('#btnNovaLista').addEventListener('click', () => adicionarFicha(normalizar()));
@@ -1545,6 +1943,34 @@ function mostrarAba(nome) {
 }
 document.querySelectorAll('[data-aba]').forEach((b) => b.addEventListener('click', () => mostrarAba(b.dataset.aba)));
 
+/* Sons de interface. data-som escolhe outro som; "nenhum" quando o botão já toca o seu. */
+document.addEventListener('click', (e) => {
+  const botao = e.target.closest('button');
+  if (!botao || botao.disabled || botao.id === 'btnSom') return;
+  const nome = botao.dataset.som
+    || (botao.matches('[data-aba], [data-nota], #btnMenu') ? 'abrir'
+      : botao.matches('#modalCancelar, #fecharMenu, #fecharRolagem') ? 'fechar'
+        : botao.closest('.passos, .recurso-passos, .ajuste') ? 'passo' : 'clique');
+  if (nome !== 'nenhum') tocar(nome);
+}, true);
+document.addEventListener('pointerover', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const alvo = e.target.closest('.abas button, .item-ficha');
+  if (alvo && !alvo.contains(e.relatedTarget)) tocar('passar', 0.25);
+});
+
+function rotuloSom() {
+  $('#btnSom').textContent = somLigado ? '🔊 Som: ligado' : '🔇 Som: desligado';
+  $('#btnSom').setAttribute('aria-pressed', somLigado);
+}
+$('#btnSom').addEventListener('click', () => {
+  somLigado = !somLigado;
+  try { localStorage.setItem(CHAVE_SOM, somLigado ? 'sim' : 'nao'); } catch { /* sem armazenamento */ }
+  rotuloSom();
+  tocar('clique');
+});
+rotuloSom();
+
 $('#fecharRolagem').addEventListener('click', () => { $('#rolagem').hidden = true; });
 window.addEventListener('pagehide', () => { if (temporizador) gravar(); });
 
@@ -1594,9 +2020,11 @@ window.App = {
     return carregar().fichas.filter((f) => !emBranco(f));
   },
 
-  entrarNuvem(adaptador, fichas) {
+  entrarNuvem(adaptador, fichas, ehAdmin = false) {
     gravarPendente();
     $('#modal').close();
+    visitada = null;
+    admin = ehAdmin;
     nuvem = adaptador;
     estado = { fichas, atual: fichas[0].id };
     abrirFicha(estado.atual);
@@ -1605,8 +2033,15 @@ window.App = {
 
   sairNuvem() {
     $('#menu').close();
+    if (nuvem) gravarPendente();
+    // Dados de outros jogadores não podem sobrar para a próxima conta.
+    admin = false;
+    visitada = null;
+    alheias.clear();
+    donos = new Map();
+    $('#listaAlheias').replaceChildren();
+    $('#avisoAlheias').textContent = '';
     if (!nuvem) return;
-    gravarPendente();
     $('#modal').close();
     nuvem = null;
     imagens.clear();
@@ -1614,8 +2049,62 @@ window.App = {
     abrirFicha(estado.atual);
   },
 
+  /* Fichas dos outros jogadores (administrador). */
+  aplicarAlheias(alteradas, removidas) {
+    for (const { uid, id } of removidas) {
+      const chave = `${uid}/${id}`;
+      if (visitada && alheias.get(chave) === visitada) {
+        clearTimeout(temporizador); // não recria a ficha que o jogador apagou
+        temporizador = null;
+        visitada = null;
+        $('#modal').close();
+        abrirFicha(estado.atual);
+        mostrarLista();
+        alert('O jogador excluiu a ficha que estava aberta.');
+      }
+      alheias.delete(chave);
+    }
+    for (const { uid, ficha: nova, adaptador } of alteradas) {
+      const chave = `${uid}/${nova.id}`;
+      const entrada = alheias.get(chave);
+      if (!entrada) {
+        alheias.set(chave, { uid, ficha: nova, adaptador });
+        continue;
+      }
+      entrada.ficha = nova;
+      if (entrada === visitada) {
+        $('#modal').close();
+        const rolagemAberta = !$('#rolagem').hidden;
+        ficha = nova;
+        exibirFicha();
+        $('#rolagem').hidden = !rolagemAberta;
+      }
+    }
+    renderAlheias();
+  },
+
+  definirDonos(novos) {
+    donos = novos;
+    renderAlheias();
+  },
+
+  avisoAlheias(mensagem) { $('#avisoAlheias').textContent = mensagem; },
+
   /* Alterações feitas em outro aparelho. */
   aplicarRemoto(alteradas, removidas) {
+    if (visitada) {
+      // Atualiza as próprias fichas sem tirar o administrador da ficha visitada.
+      estado.fichas = estado.fichas.filter((f) => !removidas.includes(f.id));
+      for (const nova of alteradas) {
+        const i = estado.fichas.findIndex((f) => f.id === nova.id);
+        if (i < 0) estado.fichas.push(nova);
+        else estado.fichas[i] = nova;
+      }
+      if (!estado.fichas.length) estado.fichas.push(normalizar());
+      if (!estado.fichas.some((f) => f.id === estado.atual)) estado.atual = estado.fichas[0].id;
+      renderLista();
+      return;
+    }
     const perdeuAtual = removidas.includes(ficha.id);
     let reabrir = perdeuAtual;
     estado.fichas = estado.fichas.filter((f) => !removidas.includes(f.id));
@@ -1646,9 +2135,6 @@ new MutationObserver(() => {
   aviso.hidden = false;
   if (/^(Salvo|Conectado)/.test(aviso.textContent)) esconderStatus = setTimeout(() => { aviso.hidden = true; }, 3000);
 }).observe($('#status'), { childList: true });
-
-ligarInsercao($('#modalEfeito'), $('#modalCampos'));
-ligarInsercao($('#notaEfeito'), $('#aba-notas'));
 
 estado = carregar();
 mostrarAba('pericias');

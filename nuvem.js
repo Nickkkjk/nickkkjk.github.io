@@ -117,7 +117,10 @@ async function iniciar() {
         return;
       }
       $('#usuario').textContent = usuario.displayName || email;
-      cancelar = sincronizar(usuario.uid);
+      // Perfil usado pelo administrador para saber de quem é cada ficha.
+      db.setDoc(db.doc(banco, 'usuarios', usuario.uid), { email, nome: (usuario.displayName || '').slice(0, 100) })
+        .catch((erro) => console.warn('Perfil não salvo:', erro.code));
+      cancelar = sincronizar(usuario.uid, permissao.data()?.admin === true);
     } catch (erro) {
       console.error(erro);
       if (esta === tentativa) {
@@ -128,22 +131,15 @@ async function iniciar() {
 
   authSdk.onAuthStateChanged(auth, conferir);
 
-  /* Liga a coleção de fichas do usuário ao site. Retorna a função que desliga. */
-  function sincronizar(uid) {
+  /* Operações de nuvem sobre as fichas e imagens de um usuário. */
+  function adaptadorDe(uid, vivo, falhou) {
     const colecao = db.collection(banco, 'usuarios', uid, 'fichas');
     const fotos = db.collection(banco, 'usuarios', uid, 'imagens');
     const enviados = new Map(); // id -> último conteúdo conhecido na nuvem
-    let ligado = false;
-    let ativo = true;
 
-    const falhou = (erro) => {
-      console.error(erro);
-      if (!ativo) return;
-      App.carregando(false);
-      aviso('Erro na nuvem (' + erro.code + '). Exporte a ficha para não perder alterações.');
-    };
-
-    const adaptador = {
+    return {
+      colecao,
+      enviados,
       async lerImagem(id) {
         const documento = await db.getDoc(db.doc(fotos, id));
         return documento.exists() ? documento.data().dados : '';
@@ -164,7 +160,7 @@ async function iniciar() {
           enviados.set(f.id, dados);
           App.status('Salvando na nuvem…');
           db.setDoc(db.doc(colecao, f.id), { dados, atualizadoEm: Date.now() })
-            .then(() => { if (ativo) App.status('Salvo na nuvem às ' + new Date().toLocaleTimeString('pt-BR')); })
+            .then(() => { if (vivo()) App.status('Salvo na nuvem às ' + new Date().toLocaleTimeString('pt-BR')); })
             .catch((erro) => { enviados.delete(f.id); falhou(erro); });
         }
       },
@@ -172,21 +168,78 @@ async function iniciar() {
         enviados.delete(id);
         db.deleteDoc(db.doc(colecao, id)).catch(falhou);
       },
+      ler(documento) {
+        try {
+          const ficha = App.normalizar({ ...JSON.parse(documento.data().dados), id: documento.id });
+          enviados.set(ficha.id, JSON.stringify(ficha));
+          return ficha;
+        } catch (erro) {
+          console.error('Ficha ilegível na nuvem:', documento.id, erro);
+          return null;
+        }
+      },
     };
+  }
 
-    const ler = (documento) => {
-      try {
-        const ficha = App.normalizar({ ...JSON.parse(documento.data().dados), id: documento.id });
-        enviados.set(ficha.id, JSON.stringify(ficha));
-        return ficha;
-      } catch (erro) {
-        console.error('Ficha ilegível na nuvem:', documento.id, erro);
-        return null;
+  /* Administrador: acompanha as fichas de todos os outros usuários. */
+  function acompanharTodos(meuUid, vivo, falhou) {
+    const adaptadores = new Map(); // uid -> adaptador
+    const recusado = (erro) => {
+      console.error(erro);
+      if (vivo()) {
+        App.avisoAlheias(`Não foi possível ler as fichas dos jogadores (${erro.code}). ` +
+          'Publique o firestore.rules atualizado e recarregue a página.');
       }
     };
 
+    const pararPerfis = db.onSnapshot(db.collection(banco, 'usuarios'), (foto) => {
+      App.definirDonos(new Map(foto.docs.map((d) => [d.id, d.data()])));
+    }, recusado);
+
+    const pararFichas = db.onSnapshot(db.collectionGroup(banco, 'fichas'), (foto) => {
+      const alteradas = [];
+      const removidas = [];
+      for (const mudanca of foto.docChanges()) {
+        const { doc } = mudanca;
+        const uid = doc.ref.parent.parent.id;
+        if (uid === meuUid) continue;
+        if (!adaptadores.has(uid)) adaptadores.set(uid, adaptadorDe(uid, vivo, falhou));
+        const adaptador = adaptadores.get(uid);
+        if (mudanca.type === 'removed') {
+          adaptador.enviados.delete(doc.id);
+          removidas.push({ uid, id: doc.id });
+          continue;
+        }
+        if (doc.metadata.hasPendingWrites && adaptador.enviados.has(doc.id)) continue; // alteração feita aqui
+        if (adaptador.enviados.get(doc.id) === doc.data().dados) continue;
+        const ficha = adaptador.ler(doc);
+        if (ficha) alteradas.push({ uid, ficha, adaptador });
+      }
+      if (alteradas.length || removidas.length) App.aplicarAlheias(alteradas, removidas);
+    }, recusado);
+
+    return () => { pararPerfis(); pararFichas(); };
+  }
+
+  /* Liga a coleção de fichas do usuário ao site. Retorna a função que desliga. */
+  function sincronizar(uid, ehAdmin) {
+    let ligado = false;
+    let ativo = true;
+    let pararTodos = null;
+    const vivo = () => ativo;
+
+    const falhou = (erro) => {
+      console.error(erro);
+      if (!ativo) return;
+      App.carregando(false);
+      aviso('Erro na nuvem (' + erro.code + '). Exporte a ficha para não perder alterações.');
+    };
+
+    const adaptador = adaptadorDe(uid, vivo, falhou);
+    const { enviados } = adaptador;
+
     function primeiraCarga(documentos) {
-      let fichas = documentos.map(ler).filter(Boolean);
+      let fichas = documentos.map(adaptador.ler).filter(Boolean);
       let copiar = false;
       if (!fichas.length) {
         const locais = App.fichasLocais();
@@ -201,15 +254,16 @@ async function iniciar() {
           fichas = [nova];
         }
       }
-      App.entrarNuvem(adaptador, fichas);
+      App.entrarNuvem(adaptador, fichas, ehAdmin);
       document.body.classList.remove('trancado');
       App.carregando(false);
       App.status('Conectado. Fichas sincronizadas.');
       if (copiar) adaptador.enviar(fichas);
+      if (ehAdmin) pararTodos = acompanharTodos(uid, vivo, falhou);
     }
 
     aviso('Carregando fichas da nuvem…');
-    const desligar = db.onSnapshot(colecao, { includeMetadataChanges: true }, (foto) => {
+    const desligar = db.onSnapshot(adaptador.colecao, { includeMetadataChanges: true }, (foto) => {
       if (!ligado) {
         // Um cache vazio não significa conta vazia: espera a resposta do servidor.
         if (foto.empty && foto.metadata.fromCache) return;
@@ -226,13 +280,13 @@ async function iniciar() {
           enviados.delete(doc.id);
           removidas.push(doc.id);
         } else if (enviados.get(doc.id) !== doc.data().dados) {
-          const ficha = ler(doc);
+          const ficha = adaptador.ler(doc);
           if (ficha) alteradas.push(ficha);
         }
       }
       if (alteradas.length || removidas.length) App.aplicarRemoto(alteradas, removidas);
     }, falhou);
 
-    return () => { ativo = false; desligar(); };
+    return () => { ativo = false; desligar(); pararTodos?.(); };
   }
 }
