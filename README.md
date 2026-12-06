@@ -48,7 +48,7 @@ A pasta `icones/` precisa ir junto para o repositório. Os nomes diferenciam mai
 ## Visual, imagens e sons
 Envie também as pastas `ui/` e `sons/`. Foto do personagem e E.G.O.s são recortados em quadrado; imagens de
 itens ficam inteiras. Todas são reduzidas para até 480 px e salvas em `usuarios/{id}/imagens`.
-Os sons podem ser desligados no menu.
+Ao enviar uma imagem, um controle deslizante ajusta o tamanho (96 a 480 px). Os sons podem ser desligados no menu.
 
 ## Efeitos de status
 Edite o `efeitos.txt` (as instruções estão no topo do arquivo). Ícones próprios podem ficar em uma pasta
@@ -81,6 +81,8 @@ Cada ficha tem a aba **Combate** com os combates em que está.
 - Fichas dos jogadores aparecem completas para os participantes, exceto as **Anotações**, que nunca são compartilhadas.
 - Fichas do administrador entram ocultas (só a iniciativa aparece). Libere item por item em **O que os jogadores veem**.
 - A cópia mostrada no combate é atualizada quando o dono da ficha (ou o administrador) a salva com o site aberto.
+- Cada combate tem **Rodada** e **Turno**; **Próximo turno** avança na ordem de iniciativa. Com a caixa marcada, ao fim de cada rodada todos rolam a iniciativa de novo (só quem tem as Perícias visíveis).
+- Em **O que os jogadores veem** dá para liberar ataques um a um.
 - Para vários inimigos iguais, duplique a ficha: cada uma tem a própria Vida.
 
 ## Humanitas e Chance de Corrosão

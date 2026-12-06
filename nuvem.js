@@ -253,13 +253,13 @@ async function iniciar() {
     };
     const entregar = () => App.definirCombates([...combates.values()]
       .sort((a, b) => a.criadoEm - b.criadoEm)
-      .map(({ id, nome, criadoEm, membros }) => ({ id, nome, criadoEm, membros: membros.map((m) => ({ ...m })) })));
+      .map(({ parar, membros, ...resto }) => ({ ...resto, membros: membros.map((m) => ({ ...m })) })));
 
     App.entrarCombates({
       meuUid,
       ehAdmin,
       criar(nome) {
-        db.setDoc(db.doc(raiz), { nome: nome.slice(0, 80), criadoEm: Date.now(), participantes: [] }).catch(falhou);
+        db.setDoc(db.doc(raiz), { nome: nome.slice(0, 80), criadoEm: Date.now(), participantes: [], rodada: 1, turno: 0, autoRolar: false }).catch(falhou);
       },
       apagar(id, membros) {
         const lote = db.writeBatch(banco);
@@ -278,6 +278,9 @@ async function iniciar() {
         lote.delete(membro(id, idMembro));
         lote.update(referencia(id), { participantes });
         lote.commit().catch(falhou);
+      },
+      atualizarCombate(id, campos) {
+        db.updateDoc(referencia(id), campos).catch(falhou);
       },
       atualizar(id, idMembro, campos) {
         db.updateDoc(membro(id, idMembro), campos).catch(falhou);
@@ -305,12 +308,18 @@ async function iniciar() {
         if (!presentes.has(id)) { c.parar(); combates.delete(id); }
       }
       for (const d of foto.docs) {
-        const { nome, criadoEm } = d.data();
+        const dd = d.data();
+        const info = {
+          nome: dd.nome, criadoEm: dd.criadoEm,
+          rodada: Number.isInteger(dd.rodada) ? dd.rodada : 1,
+          turno: Number.isInteger(dd.turno) ? dd.turno : 0,
+          autoRolar: dd.autoRolar === true,
+        };
         if (combates.has(d.id)) {
-          Object.assign(combates.get(d.id), { nome, criadoEm });
+          Object.assign(combates.get(d.id), info);
           continue;
         }
-        const combate = { id: d.id, nome, criadoEm, membros: [], parar: () => {} };
+        const combate = { id: d.id, ...info, membros: [], parar: () => {} };
         combates.set(d.id, combate);
         combate.parar = db.onSnapshot(db.collection(banco, 'combates', d.id, 'membros'), (lista) => {
           combate.membros = lista.docs.map((m) => ({ ...m.data(), id: m.id }));

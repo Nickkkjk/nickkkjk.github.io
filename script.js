@@ -19,7 +19,7 @@ const CAMPOS_COMBATE = [
   ['nome', 'Nome'], ['foto', 'Foto'], ['nivel', 'Nível'], ['vida', 'Vida'], ['sanidade', 'Sanidade'],
   ['energia', 'PE (Energia)'], ['humanitas', 'Humanitas'], ['atributos', 'Atributos'], ['defesa', 'Defesa'],
   ['resistencias', 'Resistências e fraquezas'], ['efeitos', 'Efeitos'], ['pericias', 'Perícias'],
-  ['habilidades', 'Habilidades'], ['ataques', 'Ataques'], ['egos', 'E.G.O.s'], ['presentes', 'Presentes'],
+  ['habilidades', 'Habilidades'], ['ataques', 'Ataques (todos)'], ['egos', 'E.G.O.s'], ['presentes', 'Presentes'],
   ['itens', 'Inventário'], ['panico', 'Tipo de Pânico'],
 ];
 // Fórmulas padrão: máximo no nível 1 (base) e ganho por nível seguinte. Cada ficha pode alterar as suas.
@@ -164,7 +164,7 @@ function elementoImagem(id, classe, origem) {
 
 /* Reduz para no máximo 480 px. Com "recortar", corta o centro em quadrado (sem distorcer);
    sem, mantém a imagem inteira, com a proporção e a transparência originais. */
-async function prepararImagem(arquivo, { recortar = true } = {}) {
+async function prepararImagem(arquivo, { recortar = true, limite = 480 } = {}) {
   const url = URL.createObjectURL(arquivo);
   try {
     const original = new Image();
@@ -172,8 +172,8 @@ async function prepararImagem(arquivo, { recortar = true } = {}) {
     await original.decode();
     let [largura, altura] = [original.naturalWidth, original.naturalHeight];
     if (recortar) largura = altura = Math.min(largura, altura);
-    for (const [limite, qualidade] of [[480, 0.85], [480, 0.7], [480, 0.5], [320, 0.7]]) {
-      const escala = Math.min(1, limite / Math.max(largura, altura));
+    for (const [maximo, qualidade] of [[limite, 0.85], [limite, 0.7], [limite, 0.5], [Math.min(limite, 320), 0.7]]) {
+      const escala = Math.min(1, maximo / Math.max(largura, altura));
       const tela = el('canvas', {
         width: Math.max(1, Math.round(largura * escala)),
         height: Math.max(1, Math.round(altura * escala)),
@@ -699,8 +699,8 @@ function renderRetrato() {
   $('#retrato').replaceChildren(molduraFoto(ficha.foto));
 }
 
-function molduraFoto(id, dados) {
-  const img = dados === undefined ? elementoImagem(id, 'foto') : el('img', { className: 'foto', alt: '' });
+function molduraFoto(id, dados, origem) {
+  const img = dados === undefined ? elementoImagem(id, 'foto', origem) : el('img', { className: 'foto', alt: '' });
   if (dados) img.src = dados;
   else if (dados === '') img.hidden = true;
   return el('div', { className: 'retrato' }, img);
@@ -1216,12 +1216,12 @@ function iconeAtaque({ afinidade, poder, tipo }) {
     el('img', { className: 'simbolo', src: arquivoIcone(TIPOS[tipo]), alt: '' }));
 }
 
-function cartao(tipo, item, { etiqueta, extra = [], corpo, classe = '', icone = null, selo = null, rodape = null }) {
+function cartao(tipo, item, { etiqueta, extra = [], corpo, classe = '', icone = null, selo = null, rodape = null, leitura = false }) {
   return el('article', { className: 'cartao ' + classe },
     el('div', { className: 'cabecalho' },
       el('div', { className: 'titulo' }, icone, selo,
         etiqueta ? el('span', { className: 'etiqueta' }, etiqueta) : null, el('strong', {}, item.nome)),
-      el('div', { className: 'acoes' },
+      leitura ? null : el('div', { className: 'acoes' },
         ...extra,
         el('button', { type: 'button', onclick: () => abrirModal(tipo, item) }, 'Editar'),
         el('button', { type: 'button', className: 'perigo', onclick: () => remover(tipo, item) }, 'Excluir'))),
@@ -1624,24 +1624,40 @@ function campoImagem(campo, original, foto, controles) {
     retirar.hidden = !dados;
   };
   obterImagem(original?.[campo.chave]).then((dados) => { foto.atual = dados; foto.desenhar(); });
-  arquivo.addEventListener('change', async () => {
+  const tamanho = el('input', { type: 'range', min: 96, max: 480, step: 16, value: 480, ariaLabel: 'Tamanho máximo da imagem' });
+  const medida = el('span', {});
+  const ajuste = rotulado('Tamanho da imagem', tamanho);
+  ajuste.append(medida);
+  ajuste.hidden = true;
+  const recortar = campo.chave === 'foto' || !!controles.afinidade; // itens ficam inteiros
+  let versao = 0;
+  const gerar = async () => {
     if (!arquivo.files[0]) return;
+    const minha = ++versao;
     foto.ocupada = true;
     $('#modalConfirmar').disabled = true;
     $('#modalErro').textContent = '';
     try {
-      // Itens ficam com a imagem inteira; foto e E.G.O. são recortados.
-      foto.nova = await prepararImagem(arquivo.files[0], { recortar: campo.chave === 'foto' || !!controles.afinidade });
+      const dados = await prepararImagem(arquivo.files[0], { recortar, limite: Number(tamanho.value) });
+      if (minha !== versao) return;
+      foto.nova = dados;
+      medida.textContent = `até ${tamanho.value} px · cerca de ${Math.max(1, Math.round(dados.length * 0.75 / 1024))} KB`;
+      ajuste.hidden = false;
       foto.desenhar();
     } catch (erro) {
       console.error(erro);
       $('#modalErro').textContent = 'Não foi possível ler essa imagem. Tente PNG, JPG ou WebP.';
     }
-    foto.ocupada = false;
-    $('#modalConfirmar').disabled = false;
-  });
-  retirar.addEventListener('click', () => { foto.nova = ''; arquivo.value = ''; foto.desenhar(); });
-  return el('div', {}, previa, rotulado(campo.rotulo, arquivo), retirar);
+    if (minha === versao) {
+      foto.ocupada = false;
+      $('#modalConfirmar').disabled = false;
+    }
+  };
+  arquivo.addEventListener('change', gerar);
+  tamanho.addEventListener('input', () => { medida.textContent = `até ${tamanho.value} px…`; });
+  tamanho.addEventListener('change', gerar);
+  retirar.addEventListener('click', () => { versao++; foto.ocupada = false; $('#modalConfirmar').disabled = false; foto.nova = ''; arquivo.value = ''; ajuste.hidden = true; foto.desenhar(); });
+  return el('div', {}, previa, rotulado(campo.rotulo, arquivo), ajuste, retirar);
 }
 
 function abrirModal(tipo, original = null, { destino = null, base = null } = {}) {
@@ -2047,15 +2063,19 @@ function instantaneo(f, visivel) {
   const ve = (chave) => !visivel || visivel[chave] === true;
   const dados = {};
   if (ve('nome')) Object.assign(dados, { nome: f.nome, jogador: f.jogador });
-  if (ve('foto')) dados.foto = f.foto;
+  if (ve('foto')) Object.assign(dados, { foto: f.foto, banner: f.banner });
   if (ve('nivel')) dados.nivel = f.nivel;
   dados.barras = Object.fromEntries(BARRAS.filter(([c]) => ve(c))
     .map(([c]) => [c, { atual: f.barras[c].atual, max: f.barras[c].max }]));
   if (ve('defesa')) Object.assign(dados, { defesa: f.defesa, esquiva: f.esquiva, bloqueio: f.bloqueio });
   if (ve('resistencias')) Object.assign(dados, { resistencias: f.resistencias, fraquezas: f.fraquezas });
-  for (const chave of ['humanitas', 'atributos', 'efeitos', 'pericias', 'habilidades', 'ataques', 'presentes', 'itens', 'panico']) {
+  for (const chave of ['humanitas', 'atributos', 'efeitos', 'pericias', 'habilidades', 'presentes', 'itens', 'panico']) {
     if (ve(chave)) dados[chave] = f[chave];
   }
+  // Ataques: todos de uma vez ou só os marcados um a um.
+  const alguns = visivel ? f.ataques.filter((a) => visivel['ataque_' + a.id] === true) : [];
+  if (ve('ataques')) dados.ataques = f.ataques;
+  else if (alguns.length) dados.ataques = alguns;
   if (ve('egos')) {
     // Só a variação em uso vai junto, para não revelar a outra.
     dados.egos = f.egos.map((e) => ({
@@ -2106,15 +2126,56 @@ function dadosMembro(m) {
   return { dados, f: normalizar(dados), nome: ('nome' in dados) ? (texto(dados.nome) || 'Sem nome') : '???' };
 }
 
-function rolarIniciativa(combate, m) {
+/* Rola a perícia Iniciativa de um membro, se a ficha dele mostrar as perícias. */
+function iniciativaDe(m) {
   const { dados, f, nome } = dadosMembro(m);
   const pericia = dados.pericias && f.pericias.find((p) => p.nome === 'Iniciativa');
-  if (!pericia) return;
+  if (!pericia) return null;
   const rolagens = Array.from({ length: pericia.dados }, () => rolar(20));
   const maior = Math.max(...rolagens);
-  const total = maior + totalFixo(pericia);
-  mostrarRolagem('Iniciativa de ' + nome, rolagens, rolagens.indexOf(maior), `${maior} ${comSinal(totalFixo(pericia))} = ${total}`);
-  mudarMembro(combate, m, { iniciativa: total });
+  return { nome, rolagens, maior, bonus: totalFixo(pericia), total: maior + totalFixo(pericia) };
+}
+
+function rolarIniciativa(combate, m) {
+  const r = iniciativaDe(m);
+  if (!r) return;
+  mostrarRolagem('Iniciativa de ' + r.nome, r.rolagens, r.rolagens.indexOf(r.maior), `${r.maior} ${comSinal(r.bonus)} = ${r.total}`);
+  mudarMembro(combate, m, { iniciativa: r.total });
+}
+
+const ordemCombate = (combate) => [...combate.membros].sort((a, b) =>
+  (b.iniciativa ?? -Infinity) - (a.iniciativa ?? -Infinity) || a.id.localeCompare(b.id));
+
+function mudarCombate(combate, campos) {
+  Object.assign(combate, campos);
+  acessoCombate.atualizarCombate(combate.id, campos);
+  renderCombates(true);
+}
+
+/* Fim de rodada: se marcado, todos rolam a iniciativa de novo. */
+function rolarTodos(combate) {
+  const resumo = [];
+  for (const m of combate.membros) {
+    const r = iniciativaDe(m);
+    if (!r) continue;
+    m.iniciativa = r.total;
+    acessoCombate.atualizar(combate.id, m.id, { iniciativa: r.total });
+    resumo.push(`${r.nome}: ${r.total}`);
+  }
+  if (resumo.length) mostrarRolagem('Nova iniciativa', [], -1, resumo.join(' · '));
+}
+
+function proximoTurno(combate) {
+  const total = combate.membros.length;
+  if (!total) return;
+  let turno = Math.min(combate.turno, total - 1) + 1;
+  let rodada = combate.rodada;
+  if (turno >= total) {
+    turno = 0;
+    rodada += 1;
+    if (combate.autoRolar) rolarTodos(combate);
+  }
+  mudarCombate(combate, { turno, rodada });
 }
 
 function mudarMembro(combate, m, campos) {
@@ -2131,7 +2192,7 @@ function mudarVisivel(combate, m, visivel) {
 
 const revelando = new Set(); // membros com o quadro "O que os jogadores veem" aberto
 
-function linhaMembro(combate, m) {
+function linhaMembro(combate, m, atual) {
   const admin = acessoCombate.ehAdmin;
   const { dados, f, nome } = dadosMembro(m);
   const podeIniciativa = admin || meuMembro(m);
@@ -2172,15 +2233,26 @@ function linhaMembro(combate, m) {
     el('div', { className: 'passos dois' },
       el('button', { type: 'button', onclick: () => mudarVisivel(combate, m, todos(true)) }, 'Mostrar tudo'),
       el('button', { type: 'button', onclick: () => mudarVisivel(combate, m, {}) }, 'Ocultar tudo')),
-    el('div', { className: 'opcoes-visiveis' }, ...CAMPOS_COMBATE.map(([campo, rotulo]) => el('label', {},
-      el('input', {
-        type: 'checkbox',
-        checked: visivel[campo] === true,
-        onchange: (e) => mudarVisivel(combate, m, { ...visivel, [campo]: e.target.checked }),
-      }), rotulo))));
+    el('div', { className: 'opcoes-visiveis' }, ...CAMPOS_COMBATE.flatMap(([campo, rotulo]) => {
+      const caixa = el('label', {},
+        el('input', {
+          type: 'checkbox',
+          checked: visivel[campo] === true,
+          onchange: (e) => mudarVisivel(combate, m, { ...visivel, [campo]: e.target.checked }),
+        }), campo === 'ataques' ? 'Todos os ataques' : rotulo);
+      if (campo !== 'ataques') return [caixa];
+      const proprios = fichaLocal(m)?.ataques || [];
+      return [caixa, ...(proprios.length ? [el('div', { className: 'sub-ataques' }, ...proprios.map((a) => el('label', {},
+        el('input', {
+          type: 'checkbox',
+          checked: visivel.ataques === true || visivel['ataque_' + a.id] === true,
+          disabled: visivel.ataques === true,
+          onchange: (e) => mudarVisivel(combate, m, { ...visivel, ['ataque_' + a.id]: e.target.checked }),
+        }), a.nome || 'Ataque sem nome')))] : [])];
+    })));
   }
 
-  return el('li', { className: 'membro' + (meuMembro(m) && !admin ? ' meu' : '') },
+  return el('li', { className: 'membro' + (meuMembro(m) && !admin ? ' meu' : '') + (m === atual ? ' atual' : '') },
     el('label', { className: 'iniciativa' }, el('span', {}, 'Iniciativa'), iniciativa),
     foto,
     el('div', { className: 'membro-info' },
@@ -2269,8 +2341,21 @@ function formParticipante(combate) {
 
 function blocoCombate(combate) {
   const admin = acessoCombate.ehAdmin;
-  const ordem = [...combate.membros].sort((a, b) =>
-    (b.iniciativa ?? -Infinity) - (a.iniciativa ?? -Infinity) || a.id.localeCompare(b.id));
+  const ordem = ordemCombate(combate);
+  const atual = ordem[Math.min(combate.turno, ordem.length - 1)];
+  const nomeAtual = atual ? dadosMembro(atual).nome : '';
+  const marcador = el('div', { className: 'contador-turno', role: 'status' },
+    el('span', {}, 'Rodada ', el('strong', {}, String(combate.rodada))),
+    el('span', {}, 'Turno ', el('strong', {}, atual ? `${ordem.indexOf(atual) + 1}/${ordem.length} · ${nomeAtual}` : '–')),
+    ...(admin ? [
+      el('button', { type: 'button', className: 'primario', disabled: !ordem.length, onclick: () => proximoTurno(combate) }, 'Próximo turno'),
+      el('button', {
+        type: 'button',
+        onclick: () => { if (confirm('Voltar para a rodada 1, turno 1?')) mudarCombate(combate, { rodada: 1, turno: 0 }); },
+      }, 'Reiniciar'),
+      el('label', { className: 'auto-rolar' },
+        el('input', { type: 'checkbox', checked: combate.autoRolar, onchange: (e) => mudarCombate(combate, { autoRolar: e.target.checked }) }),
+        'Rolar a iniciativa de todos ao fim de cada rodada')] : []));
   return el('article', { className: 'combate' },
     el('div', { className: 'cabecalho' },
       el('h3', {}, combate.nome),
@@ -2283,7 +2368,8 @@ function blocoCombate(combate) {
           renderCombates(true);
         },
       }, 'Apagar combate') : null),
-    ordem.length ? el('ol', { className: 'membros' }, ...ordem.map((m) => linhaMembro(combate, m))) : vazio('Ninguém neste combate ainda.'),
+    marcador,
+    ordem.length ? el('ol', { className: 'membros' }, ...ordem.map((m) => linhaMembro(combate, m, atual))) : vazio('Ninguém neste combate ainda.'),
     admin ? formParticipante(combate) : null);
 }
 
@@ -2319,69 +2405,125 @@ $('#formCombate').addEventListener('submit', (e) => {
   campo.value = '';
 });
 
-/* Janela só de leitura com as informações visíveis de um membro. */
+/* Janela só de leitura, no mesmo estilo da ficha, com o que está visível de um membro. */
 function verMembro(m) {
   const { dados, f, nome } = dadosMembro(m);
   const origem = origemDe(m.uid);
-  const blocos = [];
-  const secao = (titulo, ...conteudo) => blocos.push(el('section', {}, el('h3', {}, titulo), ...conteudo));
   const textoRico = (t) => (t ? el('p', {}, ...formatar(t)) : null);
-  const item = (titulo, ...conteudo) => el('div', { className: 'variante' }, el('div', { className: 'titulo' }, ...titulo), ...conteudo);
-  const pares = (l) => (l.length ? l.map((x) => `${x.nome} ${x.valor}`).join(', ') : 'nenhuma');
-  const algum = (l, montar) => (l.length ? l.map(montar) : [vazio('Nada.')]);
+  const secoes = []; // [chave, rótulo, nós]
 
-  if (f.foto) blocos.push(el('div', { className: 'retrato' }, elementoImagem(f.foto, 'foto', origem)));
-  if ('nivel' in dados) blocos.push(el('p', {}, 'Nível ' + f.nivel));
-  const barras = [['vida', 'Vida'], ['sanidade', 'Sanidade'], ['energia', 'PE (Energia)']]
-    .filter(([c]) => dados.barras?.[c])
-    .map(([c, r]) => el('div', {}, `${r}: ${numero(dados.barras[c].atual)}/${numero(dados.barras[c].max)}`));
-  if (barras.length) secao('Status', ...barras);
-  if (dados.humanitas) secao('Humanitas', el('p', {}, `${f.humanitas.atual}/${f.humanitas.max} · ${PERIGOS[nivelPerigo(f.humanitas)]}`));
-  if (dados.atributos) secao('Atributos', el('p', {}, ATRIBUTOS.map((a) => `${a} ${f.atributos[a]}`).join(' · ')));
-  if ('defesa' in dados) secao('Defesa', el('p', {}, `Defesa ${f.defesa} · Esquiva ${f.esquiva} · Bloqueio ${f.bloqueio}`));
-  if (dados.resistencias) {
-    secao('Resistências e fraquezas', el('p', {}, 'Resistências: ' + pares(f.resistencias)),
-      el('p', {}, 'Fraquezas: ' + pares(f.fraquezas || [])));
+  // Resumo
+  const situacao = dados.barras?.sanidade ? estadoSanidade(dados.barras.sanidade) : '';
+  const cabecalho = el('header', { className: 'ficha-cab' },
+    f.foto ? molduraFoto(f.foto, undefined, origem) : el('div', { className: 'retrato' }),
+    el('div', {},
+      el('h2', {}, nome),
+      'jogador' in dados && f.jogador ? el('div', { className: 'dica' }, 'Jogador: ' + f.jogador) : null,
+      el('div', {},
+        'nivel' in dados ? el('span', { className: 'etiqueta' }, 'Nível ' + f.nivel) : null,
+        situacao ? el('span', { className: 'etiqueta ' + situacao }, situacao === 'panico' ? 'Pânico' : 'Moral baixa') : null)));
+  if (BANNERS[dados.banner]) cabecalho.style.setProperty('--banner', `url("ui/banners/${dados.banner}.webp")`);
+
+  const barras = BARRAS.map(([chave, rotulo]) => {
+    const b = dados.barras?.[chave];
+    const [atual, max] = [numero(b?.atual), numero(b?.max)];
+    const enchimento = el('div', { className: 'preenchimento' });
+    enchimento.style.width = (b && max ? limitar((atual / max) * 100, 0, 100) : 0) + '%';
+    enchimento.style.background = `var(--${chave})`;
+    return el('div', { className: 'barra' },
+      el('div', { className: 'barra-topo' }, el('strong', {}, rotulo),
+        el('span', { className: 'valor-barra' }, b ? `${atual} / ${max}` : '???'),
+        b ? el('span', { className: 'porcentagem' }, (max ? Math.round((atual / max) * 100) : 0) + '%') : null),
+      el('div', { className: 'trilho' }, enchimento));
+  });
+  const resumo = [cabecalho, ...barras];
+  const quadros = (pares) => pares.map(([r, v]) => el('div', { className: 'quadro' }, el('strong', {}, String(v)), el('span', {}, r)));
+  if (dados.humanitas) {
+    const nivel = nivelPerigo(f.humanitas);
+    const enchimento = el('div', { className: 'preenchimento' });
+    enchimento.style.width = (f.humanitas.max ? Math.min(100, (f.humanitas.atual / (3 * f.humanitas.max)) * 100) : 0) + '%';
+    enchimento.style.background = CORES_PERIGO[nivel];
+    const bloco = el('div', { className: 'humanitas' },
+      el('div', { className: 'fracao' }, el('strong', {}, String(f.humanitas.atual)), el('span', {}, '/'), el('strong', {}, String(f.humanitas.max))),
+      el('div', { className: 'trilho' }, enchimento),
+      el('div', { className: 'perigo-texto' }, PERIGOS[nivel]));
+    bloco.style.setProperty('--cor', CORES_PERIGO[nivel]);
+    resumo.push(el('h3', {}, 'Humanitas'), bloco);
   }
+  if (dados.atributos) resumo.push(el('h3', {}, 'Atributos'), el('div', { className: 'atributos' }, ...quadros(ATRIBUTOS.map((a) => [a, f.atributos[a]]))));
+  if ('defesa' in dados) resumo.push(el('h3', {}, 'Defesa'), el('div', { className: 'grade-defesa' }, ...quadros([['Defesa', f.defesa], ['Esquiva', f.esquiva], ['Bloqueio', f.bloqueio]])));
+  if (dados.resistencias) {
+    const lista_ = (l) => (l.length ? l.map((x) => el('span', { className: 'etiqueta' }, `${x.nome} ${x.valor}`)) : [el('span', { className: 'dica' }, 'nenhuma')]);
+    resumo.push(el('h3', {}, 'Resistências'), el('div', { className: 'etiquetas' }, ...lista_(f.resistencias)),
+      el('h3', {}, 'Fraquezas'), el('div', { className: 'etiquetas' }, ...lista_(f.fraquezas)));
+  }
+  if (dados.panico) {
+    resumo.push(el('h3', {}, 'Tipo de Pânico'), el('strong', { className: 'nome-panico' }, f.panico.nome || 'Sem nome'),
+      el('div', { className: 'bloco-panico' + (situacao === 'moral' ? ' ativo moral' : '') }, el('h3', {}, 'Moral baixa (≤ 50%)'), el('p', {}, ...formatar(f.panico.moral || 'Sem descrição.'))),
+      el('div', { className: 'bloco-panico' + (situacao === 'panico' ? ' ativo panico' : '') }, el('h3', {}, 'Pânico (0)'), el('p', {}, ...formatar(f.panico.panico || 'Sem descrição.'))));
+  }
+  secoes.push(['resumo', 'Resumo', resumo]);
+
+  const cartoes = (lista_, montar, vazioMsg) => (lista_.length ? [el('div', { className: 'cartoes' }, ...lista_.map(montar))] : [vazio(vazioMsg)]);
   if (dados.efeitos) {
-    secao('Efeitos', ...algum(f.efeitos, (e) => {
+    secoes.push(['efeitos', 'Efeitos', cartoes(f.efeitos, (e) => {
       const def = efeitos.get(chaveEfeito(e.nome));
       const numeros = [['contador', 'Contador'], ['potencia', 'Potência']]
         .filter(([c]) => maximoEfeito(def, c)).map(([c, r]) => `${r} ${e[c]}`).join(' · ');
-      return el('div', {}, def ? marcaEfeito(def) : e.nome, ' ', numeros);
-    }));
+      return el('article', { className: 'cartao ativo-efeito' },
+        el('div', { className: 'titulo' }, def ? marcaEfeito(def) : el('strong', {}, e.nome),
+          numeros ? el('span', { className: 'etiqueta' }, numeros) : null),
+        def?.descricao.trim() ? el('p', {}, ...formatar(def.descricao.trim())) : null);
+    }, 'Nenhum efeito.')]);
   }
   if (dados.pericias) {
-    secao('Perícias', ...algum(f.pericias, (p) => el('div', {},
-      `${p.nome}: ${p.dados}d20 ${comSinal(totalFixo(p))}`)));
+    secoes.push(['pericias', 'Perícias', f.pericias.map((p) => el('div', { className: 'pericia-leitura' },
+      el('strong', {}, p.nome), el('span', {}, `${p.dados}d20 · treino ${p.treino}`),
+      el('b', {}, (totalFixo(p) < 0 ? '' : '+') + totalFixo(p))))]);
   }
-  if (dados.habilidades) secao('Habilidades', ...algum(f.habilidades, (h) => item([el('strong', {}, h.nome)], textoRico(h.descricao))));
   if (dados.ataques) {
-    const golpeLido = (g) => item([iconeAtaque(g), el('strong', {}, g.nome), el('span', { className: 'etiqueta' }, resumoGolpe(g) || 'Ataque')],
-      textoRico(g.descricao), listaMoedas(g.moedas));
-    secao('Ataques', ...algum(f.ataques.flatMap((a) => [a, ...a.variantes]), golpeLido));
+    secoes.push(['ataques', 'Ataques', cartoes(f.ataques, (a) => cartao('ataques', a, {
+      leitura: true,
+      etiqueta: resumoGolpe(a),
+      icone: iconeAtaque(a),
+      corpo: a.descricao,
+      rodape: el('div', {}, listaMoedas(a.moedas), a.variantes.length ? el('div', { className: 'variantes' }, ...a.variantes.map((v) => el('div', { className: 'variante' },
+        el('div', { className: 'titulo' }, iconeAtaque(v), el('span', { className: 'etiqueta' }, resumoGolpe(v) || 'Variante'), el('strong', {}, v.nome)),
+        v.descricao ? el('p', {}, ...formatar(v.descricao)) : null, listaMoedas(v.moedas)))) : null),
+    }), 'Nenhum ataque visível.')]);
   }
+  if (dados.habilidades) secoes.push(['habilidades', 'Habilidades', cartoes(f.habilidades, (h) => cartao('habilidades', h, { leitura: true, corpo: h.descricao }), 'Nenhuma habilidade.')]);
   if (dados.egos) {
-    secao('E.G.O.s', ...algum(f.egos, (e) => item(
-      [molduraEgo(e, undefined, origem), seloRisco(e.classe), el('strong', {}, e.nome),
-        e.emCorrosao ? el('span', { className: 'etiqueta' }, 'Corrosão') : null],
-      textoRico(e.emCorrosao ? e.corrosao : e.normal),
-      listaCustos(e.custos, e.custoSanidade),
-      listaMoedas(e.emCorrosao ? e.moedasCorrosao : e.moedas))));
+    secoes.push(['egos', 'E.G.O.s', cartoes(f.egos, (e) => cartao('egos', e, {
+      leitura: true,
+      etiqueta: [e.classe === 'Base' && 'Base', e.afinidade, e.classe !== 'Base' && (e.emCorrosao ? 'Corrosão' : 'Normal')].filter(Boolean).join(' · '),
+      selo: seloRisco(e.classe),
+      icone: molduraEgo(e, undefined, origem),
+      corpo: e.emCorrosao ? e.corrosao : e.normal,
+      classe: e.emCorrosao ? 'corrosao' : '',
+      rodape: el('div', {}, listaCustos(e.custos, e.custoSanidade), listaMoedas(e.emCorrosao ? e.moedasCorrosao : e.moedas)),
+    }), 'Nenhum E.G.O.')]);
   }
-  if (dados.presentes) secao('Presentes', ...algum(f.presentes, (p) => item([seloRisco(p.classe), el('strong', {}, p.nome)], textoRico(p.descricao))));
+  if (dados.presentes) secoes.push(['presentes', 'Presentes', cartoes(ordenar(f.presentes, CLASSES_PRESENTE, 'classe'), (p) => cartao('presentes', p, { leitura: true, selo: seloRisco(p.classe), corpo: p.descricao }), 'Nenhum presente.')]);
   if (dados.itens) {
-    secao('Inventário', ...algum(f.itens, (i) => item(
-      [i.imagem ? molduraItem(i, undefined, origem) : null, el('strong', {}, i.nome)], textoRico(i.descricao))));
-  }
-  if (dados.panico) {
-    secao('Tipo de Pânico', el('strong', {}, f.panico.nome || 'Sem nome'),
-      el('p', {}, el('b', {}, 'Moral baixa: '), ...formatar(f.panico.moral || '—')),
-      el('p', {}, el('b', {}, 'Pânico: '), ...formatar(f.panico.panico || '—')));
+    secoes.push(['itens', 'Inventário', cartoes(ordenar(f.itens, CATEGORIAS, 'categoria'), (i) => cartao('itens', i, {
+      leitura: true, etiqueta: `Categoria ${i.categoria} · Peso ${i.peso}`, corpo: i.descricao, icone: molduraItem(i, undefined, origem),
+    }), 'Inventário vazio.')]);
   }
 
-  $('#membroNome').textContent = nome;
-  $('#membroDados').replaceChildren(...(blocos.length ? blocos : [vazio('As informações desta ficha estão ocultas.')]));
+  const paineis = secoes.map(([chave, , nos]) => el('div', { className: 'secao-ficha', 'data-sec': chave }, ...nos));
+  const abas = secoes.map(([chave, rotulo]) => el('button', {
+    type: 'button', 'data-sec': chave, 'data-som': 'abrir',
+    onclick: () => mostrar(chave),
+  }, rotulo));
+  const mostrar = (escolhida) => {
+    paineis.forEach((x) => { x.hidden = x.dataset.sec !== escolhida; });
+    abas.forEach((b) => b.setAttribute('aria-selected', b.dataset.sec === escolhida));
+  };
+  mostrar('resumo');
+
+  $('#membroNome').textContent = 'Ficha em combate';
+  $('#membroDados').replaceChildren(el('nav', { className: 'abas' }, ...abas), ...paineis);
   $('#membro').showModal();
   $('#membro').scrollTop = 0;
 }

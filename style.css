@@ -396,3 +396,29 @@ dialog#membro { width: min(640px, 96vw); max-height: 90vh; overflow-y: auto; }
   .membro .acoes { grid-column: 1 / -1; flex-direction: row; justify-content: flex-start; }
   .membro .vitais { grid-template-columns: 1fr; }
 }
+
+/* ---------- Turnos, ficha de leitura, tamanho de imagem ---------- */
+.contador-turno { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 8px 0; padding: 8px 10px; background: #0007; border: 1px solid #a87945; font: 700 1rem var(--titulo); text-transform: uppercase; }
+.contador-turno strong { color: var(--destaque); }
+.contador-turno .auto-rolar { display: flex; align-items: center; gap: 6px; font: .8rem system-ui, sans-serif; text-transform: none; color: var(--fraco); }
+.contador-turno .auto-rolar input { width: auto; }
+.membro.atual { border-color: var(--destaque); box-shadow: 0 0 10px #e3b26188; background: linear-gradient(90deg, #3a2a10, var(--campo) 60%); }
+.sub-ataques { grid-column: 1 / -1; display: grid; gap: 2px; margin-left: 22px; }
+.sub-ataques label { display: flex; align-items: center; gap: 6px; }
+.sub-ataques input { width: auto; }
+.ficha-cab { display: flex; align-items: center; gap: 14px; padding: 12px; margin-bottom: 10px; background: linear-gradient(90deg, #000d, #0005), var(--banner, none) center / cover; border: 1px solid #a87945; }
+.ficha-cab .retrato { margin: 0; flex: none; width: 96px; height: 96px; }
+.ficha-cab h2 { margin: 0 0 4px; padding: 0; background: none; font-size: 1.5rem; }
+.ficha-cab .etiqueta { margin-bottom: 0; }
+.grade-defesa { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.grade-defesa .quadro { border-color: #8a653f; background: linear-gradient(#2b1f18, #150f0c); }
+.etiquetas { display: flex; flex-wrap: wrap; gap: 6px; }
+.etiquetas .etiqueta { margin: 0; }
+#membro .abas { margin-top: 0; }
+#membro h3 { text-transform: uppercase; font-family: var(--titulo); letter-spacing: .04em; }
+.pericia-leitura { display: grid; grid-template-columns: 1fr auto 52px; gap: 10px; align-items: center; padding: 6px 4px; border-top: 1px solid var(--borda); }
+.pericia-leitura span { color: var(--fraco); font-size: .85rem; }
+.pericia-leitura b { text-align: center; color: var(--destaque); font: 700 1.2rem var(--titulo); }
+dialog#membro { width: min(780px, 96vw); }
+dialog#membro > .cabecalho { justify-content: flex-end; margin-bottom: 6px; }
+#membroNome { display: none; }
