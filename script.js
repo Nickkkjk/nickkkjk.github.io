@@ -281,6 +281,7 @@ function golpe(a) {
     nome: texto(a.nome),
     descricao: texto(a.descricao),
     dano: texto(a.dano),
+    atributo: ATRIBUTOS.includes(a.atributo) ? a.atributo : '',
     critico: criticoValido(a.critico),
     multiplicador: multiplicadorValido(a.multiplicador),
     afinidade: Object.hasOwn(AFINIDADES, a.afinidade) ? a.afinidade : '',
@@ -396,6 +397,7 @@ let contaAberta = null;
 let contaCarregando = false;
 let acessoCombate = null; // operações de combate na nuvem
 let combates = []; // [{ id, nome, criadoEm, membros: [...] }]
+const rolagensVistas = new Map(); // "combate/membro" -> última rolagem de jogador já tratada
 let overlayInfo = null; // { token, combate } do link do OBS (administrador)
 let overlayUltimo = '';
 let overlayTimer = null;
@@ -758,18 +760,46 @@ function mostrarRolagem(titulo, dados, escolhido, resumo) {
   $('#rolagem').hidden = false;
 }
 
+/* Envia a rolagem ao overlay do OBS: o administrador publica direto; jogadores avisam pelos próprios membros do combate. */
+let overlayEvento = null;
+function anunciar(ev) {
+  if (!acessoCombate) return;
+  const e = {
+    id: novoId(),
+    quem: String(ficha.nome || 'Personagem').slice(0, 40),
+    titulo: String(ev.titulo || '').slice(0, 60),
+    dados: (ev.dados || []).slice(0, 60),
+    esc: Number.isInteger(ev.esc) ? ev.esc : -1,
+    resumo: String(ev.resumo || '').slice(0, 120),
+  };
+  if (ev.moeda) e.moeda = ev.moeda;
+  if (ev.golpe) e.golpe = ev.golpe;
+  if (acessoCombate.ehAdmin) {
+    overlayEvento = e;
+    agendarOverlay();
+    return;
+  }
+  const json = JSON.stringify(e);
+  for (const combate of combates) {
+    for (const m of combate.membros) {
+      if (m.uid === acessoCombate.meuUid && m.fichaId === ficha.id) acessoCombate.atualizar(combate.id, m.id, { rolagem: json });
+    }
+  }
+}
+
 const totalFixo = (p) => p.treino * 3 + p.bonus;
 const comSinal = (n) => (n < 0 ? '− ' : '+ ') + Math.abs(n);
 
 function rolarPericia(p) {
   const dados = Array.from({ length: p.dados }, () => rolar(20));
   const maior = Math.max(...dados);
-  mostrarRolagem(p.nome || 'Perícia', dados, dados.indexOf(maior),
-    `${maior} ${comSinal(totalFixo(p))} = ${maior + totalFixo(p)}`);
+  const resumo = `${maior} ${comSinal(totalFixo(p))} = ${maior + totalFixo(p)}`;
+  mostrarRolagem(p.nome || 'Perícia', dados, dados.indexOf(maior), resumo);
+  anunciar({ titulo: p.nome || 'Perícia', dados, esc: dados.indexOf(maior), resumo });
 }
 
 /* Aceita fórmulas como "2d6+3" ou "1d8 + 1d4 - 1". Retorna null se inválida. */
-function rolarDano(formula) {
+function rolarDano(formula, mult = 1) {
   const limpa = formula.replace(/\s+/g, '').toLowerCase();
   if (!/^[+-]?(\d*d\d+|\d+)([+-](\d*d\d+|\d+))*$/.test(limpa)) return null;
   const dados = [];
@@ -780,13 +810,14 @@ function rolarDano(formula) {
     if (corpo.includes('d')) {
       const [qtd, lados] = corpo.split('d').map((n, i) => (i === 0 && n === '' ? 1 : Number(n)));
       if (qtd > 100 || lados < 1) return null;
-      for (let i = 0; i < qtd; i++) {
+      const vezes = Math.min(Math.round(qtd * mult), 500);
+      for (let i = 0; i < vezes; i++) {
         const r = rolar(lados);
         dados.push(r);
         total += sinal * r;
       }
     } else {
-      total += sinal * Number(corpo);
+      total += sinal * Math.round(Number(corpo) * mult);
     }
   }
   return { dados, total };
@@ -852,6 +883,7 @@ $('#btnMoeda').addEventListener('click', () => {
     imagem.src = `icones/Moeda${cara ? 'Cara' : 'Coroa'}.webp`;
     tocar(cara ? 'cara' : 'coroa');
     resultado.textContent = cara ? 'Cara!' : 'Coroa';
+    anunciar({ titulo: 'Teste de moeda', moeda: cara ? 'cara' : 'coroa', resumo: cara ? 'Cara!' : 'Coroa' });
     resultado.className = cara ? 'cara' : '';
   }, 800);
 });
@@ -865,7 +897,10 @@ $('#formDado').addEventListener('submit', (e) => {
   e.preventDefault();
   const formula = e.target.elements.formula.value.trim();
   const r = rolarDano(formula);
-  if (r) mostrarRolagem(formula, r.dados, -1, 'Total: ' + r.total);
+  if (r) {
+    mostrarRolagem(formula, r.dados, -1, 'Total: ' + r.total);
+    anunciar({ titulo: 'Dados ' + formula, dados: r.dados, resumo: 'Total: ' + r.total });
+  }
   else mostrarRolagem('Dado inválido', [], -1, 'Digite algo como d6+6 ou 2d10-1.');
 });
 
@@ -1345,22 +1380,32 @@ const resumoGolpe = (g) =>
   [g.afinidade, g.poder && 'Poder ' + g.poder, g.tipo, g.dano].filter(Boolean).join(' · ');
 
 const subtituloGolpe = (g) => [
-  g.dano && 'Dano ' + g.dano,
+  g.dano && 'Dano ' + g.dano + (g.atributo ? ' + ' + g.atributo : ''),
   g.critico !== '' && g.critico != null && 'Crítico ' + g.critico,
   g.multiplicador !== '' && g.multiplicador != null && 'Mult. ×' + g.multiplicador,
 ].filter(Boolean).join(' · ');
 
-function botaoDano(g) {
-  if (!g.dano) return null;
-  return el('button', {
-    type: 'button',
-    className: 'primario',
-    onclick: () => {
-      const r = rolarDano(g.dano);
-      if (r) mostrarRolagem(g.nome + ' (dano)', r.dados, -1, 'Total: ' + r.total);
-      else mostrarRolagem(g.nome, [], -1, 'Fórmula inválida. Use algo como 2d6+3.');
-    },
-  }, 'Rolar dano');
+function rolarGolpe(g, critico) {
+  const mult = critico ? Number(g.multiplicador) : 1;
+  const r = rolarDano(g.dano, mult);
+  if (!r) { mostrarRolagem(g.nome, [], -1, 'Fórmula inválida. Use algo como 2d6+3.'); return; }
+  const bonus = g.atributo ? Math.round((ficha.atributos[g.atributo] || 0) * mult) : 0;
+  const titulo = g.nome + (critico ? ` (crítico ×${mult})` : ' (dano)');
+  const resumo = 'Total: ' + (r.total + bonus) + (g.atributo ? ` (inclui ${g.atributo}: ${bonus})` : '');
+  mostrarRolagem(titulo, r.dados, -1, resumo);
+  anunciar({ titulo, dados: r.dados, resumo, golpe: { afinidade: g.afinidade, poder: g.poder, tipo: g.tipo } });
+}
+
+function botoesDano(g) {
+  if (!g.dano) return [];
+  const botoes = [el('button', { type: 'button', className: 'primario', onclick: () => rolarGolpe(g, false) }, 'Rolar dano')];
+  if (Number(g.multiplicador) > 0) {
+    botoes.push(el('button', {
+      type: 'button', className: 'primario', title: 'Dados e valores somados × ' + g.multiplicador,
+      onclick: () => rolarGolpe(g, true),
+    }, 'Rolar crítico'));
+  }
+  return botoes;
 }
 
 function blocoVariante(ataque, v) {
@@ -1370,7 +1415,7 @@ function blocoVariante(ataque, v) {
         el('div', { className: 'nome-cartao' }, el('strong', {}, v.nome),
           subtituloGolpe(v) ? el('span', { className: 'etiqueta' }, subtituloGolpe(v)) : null)),
       el('div', { className: 'acoes' },
-        botaoDano(v),
+        ...botoesDano(v),
         el('button', { type: 'button', onclick: () => abrirModal('variantes', v) }, 'Editar'))),
     v.descricao ? el('p', {}, ...formatar(v.descricao)) : null,
     listaMoedas(v.moedas));
@@ -1382,7 +1427,7 @@ function renderAtaques() {
     icone: iconeAtaque(a),
     corpo: a.descricao,
     extra: [
-      botaoDano(a),
+      ...botoesDano(a),
       el('button', {
         type: 'button',
         onclick: () => abrirModal('variantes', null, { destino: a.variantes, base: { ...a, nome: '', descricao: '', moedas: [] } }),
@@ -1564,6 +1609,7 @@ const FORMULARIOS = {
       { chave: 'poder', rotulo: 'Poder', opcoes: PODERES },
       { chave: 'tipo', rotulo: 'Tipo', opcoes: Object.keys(TIPOS) },
       { chave: 'dano', rotulo: 'Dano (ex.: 2d6+3)' },
+      { chave: 'atributo', rotulo: 'Somar atributo ao dano', opcoes: [['', 'Nenhum'], ...ATRIBUTOS] },
       { chave: 'critico', rotulo: 'Crítico (1 a 20)', tipo: 'number', min: 1, max: 20, passo: 1 },
       { chave: 'multiplicador', rotulo: 'Multiplicador', tipo: 'number', min: 0, passo: 'any' },
       CAMPO_DESCRICAO,
@@ -2373,6 +2419,19 @@ function proximoTurno(combate) {
   mudarCombate(combate, { turno, rodada });
 }
 
+function turnoAnterior(combate) {
+  const total = combate.membros.length;
+  if (!total) return;
+  let turno = Math.min(combate.turno, total - 1) - 1;
+  let rodada = combate.rodada;
+  if (turno < 0) {
+    if (rodada <= 1) return;
+    turno = total - 1;
+    rodada -= 1;
+  }
+  mudarCombate(combate, { turno, rodada });
+}
+
 function mudarMembro(combate, m, campos) {
   Object.assign(m, campos);
   acessoCombate.atualizar(combate.id, m.id, campos);
@@ -2550,6 +2609,10 @@ function blocoCombate(combate) {
     el('span', {}, 'Rodada ', el('strong', {}, String(combate.rodada))),
     el('span', {}, 'Turno ', el('strong', {}, atual ? `${ordem.indexOf(atual) + 1}/${ordem.length} · ${nomeAtual}` : '–')),
     ...(admin ? [
+      el('button', {
+        type: 'button', disabled: !ordem.length || (combate.rodada <= 1 && combate.turno <= 0),
+        onclick: () => turnoAnterior(combate),
+      }, 'Turno anterior'),
       el('button', { type: 'button', className: 'primario', disabled: !ordem.length, onclick: () => proximoTurno(combate) }, 'Próximo turno'),
       el('button', {
         type: 'button',
@@ -2640,6 +2703,7 @@ function montarOverlay(combate) {
       tag: m === atual ? 'atual' : m === proximo ? 'proximo' : m === anterior ? 'ultimo' : '',
     })),
   };
+  if (overlayEvento) saida.evento = overlayEvento;
   // Mão e recursos só no turno de um jogador (fichas dos jogadores têm cópia completa).
   if (atual.visivel === null) {
     const { dados, f, nome } = dadosMembro(atual);
@@ -2983,6 +3047,22 @@ window.App = {
 
   definirCombates(novos) {
     combates = novos;
+    if (acessoCombate?.ehAdmin) {
+      for (const c of novos) {
+        for (const m of c.membros) {
+          const chave = c.id + '/' + m.id;
+          const bruta = typeof m.rolagem === 'string' ? m.rolagem : '';
+          let e = null;
+          try { e = bruta ? JSON.parse(bruta) : null; } catch { /* ignora */ }
+          const novo = !!bruta && rolagensVistas.has(chave) && rolagensVistas.get(chave) !== bruta;
+          rolagensVistas.set(chave, bruta);
+          if (novo && e && typeof e === 'object' && c.id === overlayInfo?.combate) {
+            overlayEvento = e;
+            agendarOverlay();
+          }
+        }
+      }
+    }
     publicarCombates();
     renderCombates();
   },

@@ -72,10 +72,11 @@ service cloud.firestore {
         }
         allow read: if admin() || participa();
         allow create, delete: if admin();
-        // O jogador só atualiza a iniciativa e a cópia da própria ficha.
+        // O jogador só atualiza a iniciativa, a cópia da própria ficha e a última rolagem (mostrada no overlay).
         allow update: if admin() || (participa()
           && resource.data.uid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['iniciativa', 'publico'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['iniciativa', 'publico', 'rolagem'])
+          && (!('rolagem' in request.resource.data) || (request.resource.data.rolagem is string && request.resource.data.rolagem.size() < 3000))
           && (request.resource.data.iniciativa == null || request.resource.data.iniciativa is number)
           && request.resource.data.publico is string
           && request.resource.data.publico.size() < 500000);

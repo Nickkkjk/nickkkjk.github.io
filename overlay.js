@@ -34,7 +34,55 @@ function iconeAtaque({ afinidade, poder, tipo }) {
     el('img', { className: 'simbolo', src: icone(TIPOS[tipo]), alt: '' }));
 }
 
+let temporizadorEvento = 0, temporizadorRodada = 0;
+let inicio = true, eventoVisto = null, rodadaVista = null, combateVisto = null;
+
+function mostrarEvento(e) {
+  const dados = Array.isArray(e.dados) ? e.dados.slice(0, 60).map(Number).filter(Number.isFinite) : [];
+  const esc = Number.isInteger(e.esc) ? e.esc : -1;
+  const moeda = e.moeda === 'cara' || e.moeda === 'coroa' ? e.moeda : '';
+  $('#evento').replaceChildren(...[
+    el('small', {}, texto(e.quem, 40)),
+    el('h2', {}, e.golpe && typeof e.golpe === 'object' ? iconeAtaque(e.golpe) : null, el('span', {}, texto(e.titulo, 60))),
+    moeda ? el('img', { className: 'moeda', src: icone(moeda === 'cara' ? 'MoedaCara' : 'MoedaCoroa'), alt: '' }) : null,
+    dados.length ? el('div', { className: 'dados' }, ...dados.map((n, i) => el('span', { className: i === esc ? 'escolhido' : '' }, String(n)))) : null,
+    el('strong', {}, texto(e.resumo, 120))].filter(Boolean));
+  const caixa = $('#evento');
+  caixa.hidden = false;
+  caixa.classList.remove('entrando');
+  void caixa.offsetWidth; // reinicia a animação
+  caixa.classList.add('entrando');
+  clearTimeout(temporizadorEvento);
+  temporizadorEvento = setTimeout(() => { caixa.hidden = true; }, 7000);
+}
+
+function mostrarRodada(n) {
+  const caixa = $('#rodada');
+  caixa.replaceChildren(el('small', {}, 'Nova rodada'), el('strong', {}, 'Rodada ' + n));
+  caixa.hidden = false;
+  caixa.classList.remove('entrando');
+  void caixa.offsetWidth;
+  caixa.classList.add('entrando');
+  clearTimeout(temporizadorRodada);
+  temporizadorRodada = setTimeout(() => { caixa.hidden = true; }, 3500);
+}
+
+/* A primeira leitura só registra o estado: abrir ou recarregar o overlay não repete avisos antigos. */
+function reagir(d) {
+  const e = d?.evento && typeof d.evento === 'object' ? d.evento : null;
+  const rodada = d ? Number(d.rodada) || 1 : null;
+  if (!inicio) {
+    if (e && e.id !== eventoVisto) mostrarEvento(e);
+    if (d && d.combate === combateVisto && rodadaVista !== null && rodada > rodadaVista) mostrarRodada(rodada);
+  }
+  if (e) eventoVisto = e.id;
+  rodadaVista = rodada;
+  combateVisto = d ? d.combate : null;
+  inicio = false;
+}
+
 function desenhar(d) {
+  reagir(d);
   const lista = Array.isArray(d?.membros) ? d.membros.slice(0, 20) : [];
   if (!d || !lista.length) {
     for (const id of ['iniciativa', 'mao', 'pecados']) $('#' + id).hidden = true;
