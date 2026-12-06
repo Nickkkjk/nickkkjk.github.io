@@ -226,3 +226,15 @@ Para cada 8 de contador, você sofre mais 10% de dano;
 Você perde 1 contador por ação (exceto livre) que agir.
 contador: 24
 potencia: nao
+
+[Bala Caída]
+icone: efeitosicons/balacaida.png
+descricao: Cause +3 de dano para cada [Memória Rasgada], ao matar, ganhe +4 de potência e +2 de contador de [Postura].
+contador: nao
+potencia: nao
+
+[Memória Rasgada]
+icone: efeitosicons/memoriarasgada.png
+descricao: [Munição] Única.
+contador: 7
+potencia: 0
