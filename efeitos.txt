@@ -76,7 +76,7 @@ potencia: não
 
 [Munição]
 icone: efeitosicons/municao.webp
-descricao: Usada por certar habilidades.
+descricao: Usada por certas habilidades.
 contador: 99
 potencia: não
 
