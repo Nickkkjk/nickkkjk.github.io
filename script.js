@@ -19,7 +19,7 @@ const CAMPOS_COMBATE = [
   ['nome', 'Nome'], ['foto', 'Foto'], ['nivel', 'Nível'], ['vida', 'Vida'], ['sanidade', 'Sanidade'],
   ['energia', 'PE (Energia)'], ['humanitas', 'Humanitas'], ['atributos', 'Atributos'], ['defesa', 'Defesa'],
   ['resistencias', 'Resistências e fraquezas'], ['efeitos', 'Efeitos'], ['pericias', 'Perícias'],
-  ['habilidades', 'Habilidades'], ['ataques', 'Ataques (todos)'], ['egos', 'E.G.O.s'], ['presentes', 'Presentes'],
+  ['habilidades', 'Habilidades'], ['mao', 'Mão de habilidades (overlay)'], ['ataques', 'Ataques (todos)'], ['egos', 'E.G.O.s'], ['presentes', 'Presentes'],
   ['itens', 'Inventário'], ['panico', 'Tipo de Pânico'],
 ];
 // Fórmulas padrão: máximo no nível 1 (base) e ganho por nível seguinte. Cada ficha pode alterar as suas.
@@ -397,6 +397,7 @@ let contaAberta = null;
 let contaCarregando = false;
 let acessoCombate = null; // operações de combate na nuvem
 let combates = []; // [{ id, nome, criadoEm, membros: [...] }]
+const overlayResultados = new Map(); // id do membro -> { rot, val, rodada } (resultado mostrado ao lado do nome)
 const rolagensVistas = new Map(); // "combate/membro" -> última rolagem de jogador já tratada
 let overlayInfo = null; // { token, combate } do link do OBS (administrador)
 let overlayUltimo = '';
@@ -774,8 +775,12 @@ function anunciar(ev) {
   };
   if (ev.moeda) e.moeda = ev.moeda;
   if (ev.golpe) e.golpe = ev.golpe;
+  if (ev.res) e.res = { rot: String(ev.res.rot ?? '').slice(0, 30), val: String(ev.res.val ?? '').slice(0, 12) };
   if (acessoCombate.ehAdmin) {
     overlayEvento = e;
+    const c = combates.find((x) => x.id === overlayInfo?.combate);
+    const m = c?.membros.find((x) => x.fichaId === ficha.id);
+    if (m && e.res) overlayResultados.set(m.id, { ...e.res, rodada: c.rodada });
     agendarOverlay();
     return;
   }
@@ -795,7 +800,8 @@ function rolarPericia(p) {
   const maior = Math.max(...dados);
   const resumo = `${maior} ${comSinal(totalFixo(p))} = ${maior + totalFixo(p)}`;
   mostrarRolagem(p.nome || 'Perícia', dados, dados.indexOf(maior), resumo);
-  anunciar({ titulo: p.nome || 'Perícia', dados, esc: dados.indexOf(maior), resumo });
+  anunciar({ titulo: p.nome || 'Perícia', dados, esc: dados.indexOf(maior), resumo,
+    res: { rot: p.nome || 'Perícia', val: maior + totalFixo(p) } });
 }
 
 /* Aceita fórmulas como "2d6+3" ou "1d8 + 1d4 - 1". Retorna null se inválida. */
@@ -883,7 +889,8 @@ $('#btnMoeda').addEventListener('click', () => {
     imagem.src = `icones/Moeda${cara ? 'Cara' : 'Coroa'}.webp`;
     tocar(cara ? 'cara' : 'coroa');
     resultado.textContent = cara ? 'Cara!' : 'Coroa';
-    anunciar({ titulo: 'Teste de moeda', moeda: cara ? 'cara' : 'coroa', resumo: cara ? 'Cara!' : 'Coroa' });
+    anunciar({ titulo: 'Teste de moeda', moeda: cara ? 'cara' : 'coroa', resumo: cara ? 'Cara!' : 'Coroa',
+      res: { rot: 'Moeda', val: cara ? 'Cara' : 'Coroa' } });
     resultado.className = cara ? 'cara' : '';
   }, 800);
 });
@@ -1393,7 +1400,8 @@ function rolarGolpe(g, critico) {
   const titulo = g.nome + (critico ? ` (crítico ×${mult})` : ' (dano)');
   const resumo = 'Total: ' + (r.total + bonus) + (g.atributo ? ` (inclui ${g.atributo}: ${bonus})` : '');
   mostrarRolagem(titulo, r.dados, -1, resumo);
-  anunciar({ titulo, dados: r.dados, resumo, golpe: { afinidade: g.afinidade, poder: g.poder, tipo: g.tipo } });
+  anunciar({ titulo, dados: r.dados, resumo, golpe: { afinidade: g.afinidade, poder: g.poder, tipo: g.tipo },
+    res: { rot: critico ? 'Crítico' : 'Dano', val: r.total + bonus } });
 }
 
 function botoesDano(g) {
@@ -2686,7 +2694,14 @@ $('#formCombate').addEventListener('submit', (e) => {
 
 /* ---------- Overlay do OBS ---------- */
 
-/* Resumo do combate escolhido, só com o que o overlay mostra. Nomes ocultos viram "???". */
+/* Tira a marcação do texto ([Efeito], **negrito**, {18:tamanho}...) e limita o tamanho. */
+const limparTexto = (t, max) => String(t || '')
+  .replace(/\{\d+:([^}]*)\}/g, '$1').replace(/\[([^\]]*)\]/g, '$1').replace(/\*\*|__|\*/g, '').trim().slice(0, max);
+
+/* Nome que o público pode ver: ficha do administrador com o nome oculto vira "???". */
+const nomeOverlay = (m) => (m.visivel && typeof m.visivel === 'object' && m.visivel.nome !== true ? '???' : dadosMembro(m).nome);
+
+/* Resumo do combate escolhido, só com o que o overlay mostra. */
 function montarOverlay(combate) {
   const ordem = ordemCombate(combate);
   if (!ordem.length) return null;
@@ -2697,24 +2712,50 @@ function montarOverlay(combate) {
   const saida = {
     combate: combate.nome,
     rodada: combate.rodada,
-    membros: ordem.map((m) => ({
-      nome: dadosMembro(m).nome,
-      ini: m.iniciativa,
-      tag: m === atual ? 'atual' : m === proximo ? 'proximo' : m === anterior ? 'ultimo' : '',
-    })),
+    membros: ordem.map((m) => {
+      const r = overlayResultados.get(m.id);
+      return {
+        nome: nomeOverlay(m),
+        ini: m.iniciativa,
+        tag: m === atual ? 'atual' : m === proximo ? 'proximo' : m === anterior ? 'ultimo' : '',
+        ...(r && r.rodada === combate.rodada ? { res: { rot: r.rot, val: r.val } } : {}),
+      };
+    }),
   };
   if (overlayEvento) saida.evento = overlayEvento;
-  // Mão e recursos só no turno de um jogador (fichas dos jogadores têm cópia completa).
-  if (atual.visivel === null) {
-    const { dados, f, nome } = dadosMembro(atual);
-    if (dados.mao) {
-      saida.jogador = nome;
-      saida.mao = f.mao.cartas.filter(Boolean).map((n) => ({
+  // Mão no turno de qualquer ficha em que ela exista. Ficha do administrador: só o que ele liberou.
+  const { dados, f } = dadosMembro(atual);
+  const vis = atual.visivel && typeof atual.visivel === 'object' ? atual.visivel : null;
+  if (dados.mao && (atual.visivel === null || vis)) {
+    const maoVisivel = !vis || vis.mao === true;
+    const permitido = (a) => !vis || vis.ataques === true || vis['ataque_' + a.id] === true;
+    saida.jogador = nomeOverlay(atual);
+    const cartas = f.mao.cartas.filter(Boolean);
+    saida.mao = cartas.map((n) => (maoVisivel
+      ? {
         n,
-        ataques: f.ataques.filter((a) => a.habilidade === n)
+        ataques: f.ataques.filter((a) => a.habilidade === n && permitido(a))
           .map((a) => ({ nome: a.nome, afinidade: a.afinidade, poder: a.poder, tipo: a.tipo })),
-      }));
-      saida.recursos = f.recursos;
+      }
+      : { n: '?', ataques: [] }));
+    if (!vis) saida.recursos = f.recursos;
+    if (maoVisivel) {
+      const vistos = new Set();
+      saida.amostras = [];
+      for (const n of cartas) {
+        for (const a of f.ataques) {
+          if (a.habilidade !== n || !permitido(a) || vistos.has(a.id)) continue;
+          vistos.add(a.id);
+          saida.amostras.push({
+            nome: limparTexto(a.nome, 40), afinidade: a.afinidade, poder: a.poder, tipo: a.tipo,
+            descricao: limparTexto(a.descricao, 350),
+            moedas: a.moedas.slice(0, 5).map((c) => limparTexto(c.descricao, 200)),
+          });
+        }
+      }
+      saida.amostras = saida.amostras.slice(0, 8);
+      // O documento do overlay tem limite de tamanho: tira amostras do fim até caber.
+      while (saida.amostras.length > 1 && JSON.stringify(saida).length > 17000) saida.amostras.pop();
     }
   }
   return saida;
@@ -3058,6 +3099,9 @@ window.App = {
           rolagensVistas.set(chave, bruta);
           if (novo && e && typeof e === 'object' && c.id === overlayInfo?.combate) {
             overlayEvento = e;
+            if (e.res && typeof e.res === 'object') {
+              overlayResultados.set(m.id, { rot: String(e.res.rot ?? '').slice(0, 30), val: String(e.res.val ?? '').slice(0, 12), rodada: c.rodada });
+            }
             agendarOverlay();
           }
         }

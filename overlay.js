@@ -81,11 +81,47 @@ function reagir(d) {
   inicio = false;
 }
 
+/* Amostra dos ataques da mão: um por vez, com as moedas aparecendo uma a uma. */
+let amostraJson = '', cicloAmostra = 0;
+function atualizarAmostras(entrada) {
+  const lista = (Array.isArray(entrada) ? entrada : []).slice(0, 8).filter((a) => a && typeof a === 'object').map((a) => ({
+    nome: texto(a.nome, 40), afinidade: a.afinidade, poder: a.poder, tipo: a.tipo, descricao: texto(a.descricao, 350),
+    moedas: (Array.isArray(a.moedas) ? a.moedas : []).slice(0, 5).map((c) => texto(c, 200)),
+  }));
+  const json = JSON.stringify(lista);
+  if (json === amostraJson) return; // mesma lista: não reinicia a rotação
+  amostraJson = json;
+  clearTimeout(cicloAmostra);
+  const caixa = $('#amostra');
+  if (!lista.length) { caixa.hidden = true; return; }
+  const quadros = lista.reduce((n, a) => n + Math.max(1, a.moedas.length), 0);
+  let indice = 0, moeda = 0;
+  const passo = () => {
+    const a = lista[indice];
+    caixa.replaceChildren(...[
+      el('div', { className: 'cab' }, iconeAtaque(a), el('strong', {}, a.nome)),
+      a.descricao ? el('p', {}, a.descricao) : null,
+      a.moedas.length ? el('div', { className: 'moeda-atual' },
+        el('img', { src: icone('Moeda' + Math.min(moeda + 1, 10)), alt: '' }),
+        el('span', {}, a.moedas[moeda] || 'Moeda ' + (moeda + 1))) : null,
+    ].filter(Boolean));
+    caixa.hidden = false;
+    caixa.classList.remove('entrando');
+    void caixa.offsetWidth;
+    caixa.classList.add('entrando');
+    if (a.moedas.length && moeda < a.moedas.length - 1) moeda += 1;
+    else { moeda = 0; indice = (indice + 1) % lista.length; }
+    if (quadros > 1) cicloAmostra = setTimeout(passo, 4500);
+  };
+  passo();
+}
+
 function desenhar(d) {
   reagir(d);
   const lista = Array.isArray(d?.membros) ? d.membros.slice(0, 20) : [];
   if (!d || !lista.length) {
     for (const id of ['iniciativa', 'mao', 'pecados']) $('#' + id).hidden = true;
+    atualizarAmostras([]);
     return;
   }
   const etiquetas = { atual: 'Atual', proximo: 'Próximo', ultimo: 'Último' };
@@ -95,7 +131,10 @@ function desenhar(d) {
       const marca = ['atual', 'proximo', 'ultimo'].includes(m.tag) ? m.tag : '';
       return el('div', { className: 'linha ' + marca },
         el('span', { className: 'ini' }, Number.isFinite(m.ini) ? String(m.ini) : '–'),
-        el('span', { className: 'nome' }, texto(m.nome, 30)),
+        el('span', { className: 'nome-caixa' },
+          el('span', { className: 'nome' }, texto(m.nome, 30)),
+          m.res && typeof m.res === 'object'
+            ? el('span', { className: 'res' }, el('small', {}, texto(m.res.rot, 30)), el('b', {}, texto(m.res.val, 12))) : null),
         marca ? el('span', { className: 'tag' }, etiquetas[marca]) : null);
     })));
   $('#iniciativa').hidden = false;
@@ -106,13 +145,16 @@ function desenhar(d) {
     $('#mao').replaceChildren(
       el('h2', {}, 'Mão de ' + texto(d.jogador, 30)),
       el('div', { className: 'cartas' }, ...cartas.map((c) => {
+        const oculta = c.n === '?';
         const n = ['1', '2', '3'].includes(String(c.n)) ? String(c.n) : '';
-        return el('div', { className: 'carta h' + n },
-          el('small', {}, 'Habilidade'), el('strong', {}, n),
+        return el('div', { className: 'carta h' + (oculta ? '0 oculta' : n) },
+          el('small', {}, 'Habilidade'), el('strong', {}, oculta ? '???' : n),
           ...(Array.isArray(c.ataques) ? c.ataques.slice(0, 3) : []).map((a) =>
             el('div', { className: 'golpe' }, iconeAtaque(a || {}), el('span', {}, texto(a?.nome, 30)))));
       })));
   }
+
+  atualizarAmostras(d.amostras);
 
   const rec = d.recursos && typeof d.recursos === 'object' ? d.recursos : null;
   $('#pecados').hidden = !rec;
