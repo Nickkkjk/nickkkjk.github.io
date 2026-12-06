@@ -269,6 +269,11 @@ const normalizarMoedas = (v) => lista(v).slice(0, MOEDAS_MAXIMAS)
 const contagemPecados = (v) => Object.fromEntries(
   Object.keys(AFINIDADES).map((a) => [a, Math.max(0, Math.trunc(numero(v?.[a])))]));
 
+const criticoValido = (v) => (String(v ?? '').trim() === '' || !Number.isFinite(Number(v))
+  ? '' : limitar(Math.trunc(Number(v)), 1, 20));
+const multiplicadorValido = (v) => (String(v ?? '').trim() === '' || !Number.isFinite(Number(v))
+  ? '' : Math.max(0, Math.round(Number(v) * 100) / 100));
+
 /* Campos comuns a um ataque e às suas variantes. */
 function golpe(a) {
   return {
@@ -276,6 +281,8 @@ function golpe(a) {
     nome: texto(a.nome),
     descricao: texto(a.descricao),
     dano: texto(a.dano),
+    critico: criticoValido(a.critico),
+    multiplicador: multiplicadorValido(a.multiplicador),
     afinidade: Object.hasOwn(AFINIDADES, a.afinidade) ? a.afinidade : '',
     poder: PODERES.includes(String(a.poder)) ? String(a.poder) : '',
     tipo: Object.hasOwn(TIPOS, a.tipo) ? a.tipo : '',
@@ -560,7 +567,9 @@ function renderPares(tipo) {
       oninput: (e) => { item.nome = e.target.value; salvar(); },
     }),
     campoNumero(item.valor, (v) => { item.valor = v; }, { ariaLabel: 'Valor' }),
-    el('button', { type: 'button', className: 'perigo', ariaLabel: 'Remover', onclick: () => remover(tipo, item) }, '×')));
+    editando.has('defesa')
+      ? el('button', { type: 'button', className: 'perigo', ariaLabel: 'Remover', onclick: () => remover(tipo, item) }, '×')
+      : null));
   $('#' + tipo).replaceChildren(...(linhas.length ? linhas : [vazio('Nada adicionado.')]));
 }
 
@@ -680,6 +689,8 @@ function renderDestaques() {
   renderHumanitas();
   $('#defesa').replaceChildren(...[['defesa', 'Defesa'], ['esquiva', 'Esquiva'], ['bloqueio', 'Bloqueio']].map(
     ([chave, rotulo]) => quadro(rotulo, ficha[chave], (v) => { ficha[chave] = v; }, editando.has('defesa'))));
+  renderPares('resistencias');
+  renderPares('fraquezas');
   document.querySelectorAll('[data-editar]').forEach((botao) => {
     const ativo = editando.has(botao.dataset.editar);
     botao.textContent = ativo ? '✓ Concluir' : '✎ Editar';
@@ -691,13 +702,14 @@ function alternarEdicao(painel) {
   document.activeElement?.blur(); // aplica o valor que estiver sendo digitado
   if (!editando.delete(painel)) editando.add(painel);
   renderDestaques();
+  if (painel === 'pericias') renderPericias();
 }
 
 document.querySelectorAll('[data-editar]').forEach((botao) => {
   botao.addEventListener('click', () => alternarEdicao(botao.dataset.editar));
   botao.closest('section').addEventListener('keydown', (e) => {
     const painel = botao.dataset.editar;
-    if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.closest('#' + (painel === 'status' ? 'barras' : painel))) {
+    if (e.key === 'Enter' && botao.dataset.editar !== 'pericias' && e.target.tagName === 'INPUT' && e.target.closest('#' + (painel === 'status' ? 'barras' : painel))) {
       alternarEdicao(painel);
     }
   });
@@ -808,10 +820,10 @@ function renderPericias() {
       rotulado('Dados (d20)', dados, 'curto'),
       resultado,
       el('button', { type: 'button', className: 'primario', onclick: () => rolarPericia(p) }, 'Rolar'),
-      el('button', {
-        type: 'button', className: 'perigo remover' + (p.fixa ? ' invisivel' : ''), disabled: p.fixa,
+      editando.has('pericias') && !p.fixa ? el('button', {
+        type: 'button', className: 'perigo remover',
         ariaLabel: 'Remover perícia', onclick: () => remover('pericias', p),
-      }, '×'));
+      }, '×') : null);
   });
   $('#pericias').replaceChildren(...(linhas.length ? linhas : [vazio('Nenhuma perícia adicionada.')]));
 }
@@ -1224,17 +1236,39 @@ function iconeAtaque({ afinidade, poder, tipo }) {
     el('img', { className: 'simbolo', src: arquivoIcone(TIPOS[tipo]), alt: '' }));
 }
 
+const abertos = new Set(); // cartões expandidos (tudo começa minimizado)
+
 function cartao(tipo, item, { etiqueta, extra = [], corpo, classe = '', icone = null, selo = null, rodape = null, leitura = false }) {
-  return el('article', { className: 'cartao ' + classe },
-    el('div', { className: 'cabecalho' },
-      el('div', { className: 'titulo' }, icone, selo,
-        etiqueta ? el('span', { className: 'etiqueta' }, etiqueta) : null, el('strong', {}, item.nome)),
-      leitura ? null : el('div', { className: 'acoes' },
-        ...extra,
-        el('button', { type: 'button', onclick: () => abrirModal(tipo, item) }, 'Editar'),
-        el('button', { type: 'button', className: 'perigo', onclick: () => remover(tipo, item) }, 'Excluir'))),
-    corpo ? el('p', {}, ...formatar(corpo)) : null,
-    rodape);
+  const chave = tipo + ':' + item.id;
+  const nome = el('div', { className: 'nome-cartao' },
+    el('strong', {}, item.nome),
+    etiqueta ? el('span', { className: 'etiqueta' }, etiqueta) : null);
+  if (leitura) {
+    return el('article', { className: 'cartao ' + classe },
+      el('div', { className: 'cabecalho' }, el('div', { className: 'titulo' }, icone, selo, nome)),
+      corpo ? el('p', {}, ...formatar(corpo)) : null, rodape);
+  }
+  const cabeca = el('div', {
+    className: 'titulo alternar', role: 'button', tabIndex: 0,
+    ariaExpanded: String(abertos.has(chave)), title: 'Expandir ou minimizar',
+  }, icone, selo, nome, el('span', { className: 'seta', ariaHidden: 'true' }, '▾'));
+  const artigo = el('article', { className: 'cartao ' + classe + (abertos.has(chave) ? '' : ' recolhido') },
+    el('div', { className: 'cabecalho' }, cabeca),
+    el('div', { className: 'detalhe' },
+      el('div', { className: 'acoes' }, ...extra,
+        el('button', { type: 'button', onclick: () => abrirModal(tipo, item) }, 'Editar')),
+      corpo ? el('p', {}, ...formatar(corpo)) : null,
+      rodape));
+  const alternar = () => {
+    const recolhido = artigo.classList.toggle('recolhido');
+    if (recolhido) abertos.delete(chave); else abertos.add(chave);
+    cabeca.setAttribute('aria-expanded', String(!recolhido));
+  };
+  cabeca.addEventListener('click', alternar);
+  cabeca.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar(); }
+  });
+  return artigo;
 }
 
 const ordenar = (itens, ordem, chave) =>
@@ -1310,6 +1344,12 @@ function listaCustos(custos, sanidade) {
 const resumoGolpe = (g) =>
   [g.afinidade, g.poder && 'Poder ' + g.poder, g.tipo, g.dano].filter(Boolean).join(' · ');
 
+const subtituloGolpe = (g) => [
+  g.dano && 'Dano ' + g.dano,
+  g.critico !== '' && g.critico != null && 'Crítico ' + g.critico,
+  g.multiplicador !== '' && g.multiplicador != null && 'Mult. ×' + g.multiplicador,
+].filter(Boolean).join(' · ');
+
 function botaoDano(g) {
   if (!g.dano) return null;
   return el('button', {
@@ -1327,27 +1367,18 @@ function blocoVariante(ataque, v) {
   return el('div', { className: 'variante' },
     el('div', { className: 'cabecalho' },
       el('div', { className: 'titulo' }, iconeAtaque(v),
-        el('span', { className: 'etiqueta' }, resumoGolpe(v) || 'Variante'), el('strong', {}, v.nome)),
+        el('div', { className: 'nome-cartao' }, el('strong', {}, v.nome),
+          subtituloGolpe(v) ? el('span', { className: 'etiqueta' }, subtituloGolpe(v)) : null)),
       el('div', { className: 'acoes' },
         botaoDano(v),
-        el('button', { type: 'button', onclick: () => abrirModal('variantes', v) }, 'Editar'),
-        el('button', {
-          type: 'button',
-          className: 'perigo',
-          onclick: () => {
-            if (!confirm(`Excluir a variante "${v.nome}"?`)) return;
-            ataque.variantes = ataque.variantes.filter((x) => x !== v);
-            renderAtaques();
-            salvar();
-          },
-        }, 'Excluir'))),
+        el('button', { type: 'button', onclick: () => abrirModal('variantes', v) }, 'Editar'))),
     v.descricao ? el('p', {}, ...formatar(v.descricao)) : null,
     listaMoedas(v.moedas));
 }
 
 function renderAtaques() {
   preencher('ataques', ficha.ataques.map((a) => cartao('ataques', a, {
-    etiqueta: [resumoGolpe(a), a.habilidade && 'Habilidade ' + a.habilidade].filter(Boolean).join(' · '),
+    etiqueta: subtituloGolpe(a),
     icone: iconeAtaque(a),
     corpo: a.descricao,
     extra: [
@@ -1357,7 +1388,8 @@ function renderAtaques() {
         onclick: () => abrirModal('variantes', null, { destino: a.variantes, base: { ...a, nome: '', descricao: '', moedas: [] } }),
       }, '+ Variante'),
     ],
-    rodape: el('div', {}, listaMoedas(a.moedas), a.variantes.length
+    rodape: el('div', {}, a.habilidade ? el('span', { className: 'etiqueta' }, 'Habilidade ' + a.habilidade) : null,
+      listaMoedas(a.moedas), a.variantes.length
       ? el('div', { className: 'variantes' }, ...a.variantes.map((v) => blocoVariante(a, v)))
       : null),
   })), 'Nenhum ataque adicionado.');
@@ -1467,11 +1499,12 @@ const RENDER = {
 };
 
 function remover(tipo, item) {
-  if (item.nome && !confirm(`Excluir "${item.nome}"?`)) return;
+  if (item.nome && !confirm(`Excluir "${item.nome}"?`)) return false;
   ficha[tipo] = ficha[tipo].filter((x) => x !== item);
   liberarImagens([item.imagem]);
   RENDER[tipo]();
   salvar();
+  return true;
 }
 
 /* ---------- Modal de criação e edição ---------- */
@@ -1531,10 +1564,19 @@ const FORMULARIOS = {
       { chave: 'poder', rotulo: 'Poder', opcoes: PODERES },
       { chave: 'tipo', rotulo: 'Tipo', opcoes: Object.keys(TIPOS) },
       { chave: 'dano', rotulo: 'Dano (ex.: 2d6+3)' },
+      { chave: 'critico', rotulo: 'Crítico (1 a 20)', tipo: 'number', min: 1, max: 20, passo: 1 },
+      { chave: 'multiplicador', rotulo: 'Multiplicador', tipo: 'number', min: 0, passo: 'any' },
       CAMPO_DESCRICAO,
       { chave: 'moedas', rotulo: 'Moedas', tipo: 'moedas' },
     ],
-    validar: (dados) => (dados.dano.trim() && !rolarDano(dados.dano) ? 'Dano inválido. Use algo como 2d6+3.' : ''),
+    validar(dados) {
+      if (dados.dano.trim() && !rolarDano(dados.dano)) return 'Dano inválido. Use algo como 2d6+3.';
+      const c = String(dados.critico).trim();
+      if (c !== '' && (!Number.isInteger(Number(c)) || Number(c) < 1 || Number(c) > 20)) return 'O crítico deve ser um número inteiro de 1 a 20.';
+      const m = String(dados.multiplicador).trim();
+      if (m !== '' && (!Number.isFinite(Number(m)) || Number(m) < 0)) return 'Multiplicador inválido.';
+      return '';
+    },
   },
 };
 FORMULARIOS.variantes = { ...FORMULARIOS.ataques, titulo: 'variante' };
@@ -1791,7 +1833,11 @@ function abrirModal(tipo, original = null, { destino = null, base = null } = {})
     }
     else if (campo.tipo === 'textarea') controle = el('textarea', {});
     else controle = el('input', { type: campo.tipo || 'text', required: !!campo.obrigatorio });
-    if (campo.tipo === 'number') { controle.min = 0; controle.step = 'any'; }
+    if (campo.tipo === 'number') {
+      controle.min = campo.min ?? 0;
+      if (campo.max !== undefined) controle.max = campo.max;
+      controle.step = campo.passo ?? 'any';
+    }
     controle.name = campo.chave;
     const valor = (original || base)?.[campo.chave] ?? campo.padrao;
     if (valor !== undefined && valor !== '') controle.value = valor;
@@ -1827,9 +1873,27 @@ function abrirModal(tipo, original = null, { destino = null, base = null } = {})
   if (tipo === 'egos') controles.afinidade.addEventListener('change', foto.desenhar);
   foto.desenhar();
 
+  const excluir = $('#modalExcluir');
+  excluir.hidden = !original || tipo === 'aparencia';
   edicao = { tipo, original, controles, foto, destino };
   $('#modal').showModal();
 }
+
+$('#modalExcluir').addEventListener('click', () => {
+  const { tipo, original } = edicao;
+  if (!original) return;
+  let feito = false;
+  if (tipo === 'variantes') {
+    const pai = ficha.ataques.find((a) => a.variantes.includes(original));
+    if (pai && confirm(`Excluir a variante "${original.nome}"?`)) {
+      pai.variantes = pai.variantes.filter((x) => x !== original);
+      renderAtaques();
+      salvar();
+      feito = true;
+    }
+  } else feito = remover(tipo, original);
+  if (feito) $('#modal').close();
+});
 
 $('#modalForm').addEventListener('submit', (evento) => {
   evento.preventDefault();
@@ -1854,6 +1918,8 @@ $('#modalForm').addEventListener('submit', (evento) => {
   const erro = config.validar?.(dados, original);
   if (erro) { $('#modalErro').textContent = erro; return; }
 
+  if ('critico' in dados) dados.critico = criticoValido(dados.critico);
+  if ('multiplicador' in dados) dados.multiplicador = multiplicadorValido(dados.multiplicador);
   if ('peso' in dados) dados.peso = Math.max(0, numero(dados.peso));
   if ('custoSanidade' in dados) dados.custoSanidade = Math.max(0, Math.trunc(numero(dados.custoSanidade)));
   if (tipo === 'egos' && dados.classe === 'Base') {
@@ -2728,11 +2794,11 @@ function verMembro(m) {
   if (dados.ataques) {
     secoes.push(['ataques', 'Ataques', cartoes(f.ataques, (a) => cartao('ataques', a, {
       leitura: true,
-      etiqueta: resumoGolpe(a),
+      etiqueta: subtituloGolpe(a),
       icone: iconeAtaque(a),
       corpo: a.descricao,
       rodape: el('div', {}, listaMoedas(a.moedas), a.variantes.length ? el('div', { className: 'variantes' }, ...a.variantes.map((v) => el('div', { className: 'variante' },
-        el('div', { className: 'titulo' }, iconeAtaque(v), el('span', { className: 'etiqueta' }, resumoGolpe(v) || 'Variante'), el('strong', {}, v.nome)),
+        el('div', { className: 'titulo' }, iconeAtaque(v), el('div', { className: 'nome-cartao' }, el('strong', {}, v.nome), subtituloGolpe(v) ? el('span', { className: 'etiqueta' }, subtituloGolpe(v)) : null)),
         v.descricao ? el('p', {}, ...formatar(v.descricao)) : null, listaMoedas(v.moedas)))) : null),
     }), 'Nenhum ataque visível.')]);
   }

@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -180,7 +180,7 @@
       </nav>
 
       <section class="painel aba" id="aba-pericias">
-        <h2>Perícias</h2>
+        <div class="cabecalho"><h2>Perícias</h2><button type="button" class="editar" data-editar="pericias">✎ Editar</button></div>
         <div class="divisoria testes">
           <div class="teste-moeda">
             <h3>Teste de moeda</h3>
@@ -332,6 +332,7 @@
       <div id="modalCampos"></div>
       <p id="modalErro" class="erro" role="alert"></p>
       <div class="acoes">
+        <button type="button" id="modalExcluir" class="perigo" hidden>Excluir</button>
         <button type="button" id="modalCancelar">Cancelar</button>
         <button type="submit" id="modalConfirmar" class="primario">Confirmar</button>
       </div>
@@ -355,7 +356,7 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=13"></script>
-  <script type="module" src="nuvem.js?v=13"></script>
+  <script src="script.js?v=14"></script>
+  <script type="module" src="nuvem.js?v=14"></script>
 </body>
 </html>

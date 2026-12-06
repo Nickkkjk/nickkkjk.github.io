@@ -460,3 +460,16 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .revelar { background: #0004; padding: 4px 8px; border-left: 3px solid #8a653f; }
 .cortador { padding: 8px; border: 1px solid #8a653f; background: #0005; }
 select { background-image: none; }
+
+/* Cartões minimizáveis */
+.cartao .cabecalho { flex-wrap: nowrap; }
+.nome-cartao { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.nome-cartao .etiqueta { margin: 0; }
+.titulo.alternar { cursor: pointer; flex: 1; flex-wrap: nowrap; user-select: none; }
+.titulo.alternar:focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
+.titulo.alternar .seta { margin-left: auto; padding: 0 6px; color: var(--destaque); transition: transform .15s; }
+.cartao.recolhido .titulo.alternar .seta { transform: rotate(-90deg); }
+.cartao.recolhido .detalhe, .cartao.recolhido .nome-cartao .etiqueta { display: none; }
+.cartao.recolhido .selo, .cartao.recolhido .titulo > .selo-risco { display: none; }
+.detalhe > .acoes { justify-content: flex-start; margin-top: 8px; }
+.detalhe > .acoes:empty { display: none; }

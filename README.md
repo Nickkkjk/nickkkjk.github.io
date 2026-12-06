@@ -105,3 +105,9 @@ Chance de Corrosão (aba E.G.O.s): 2% para cada 1% de Sanidade abaixo de 50%, at
 - Se a mesma ficha for editada em dois aparelhos ao mesmo tempo, vale a última alteração.
 - Em computador compartilhado, uma cópia em cache pode permanecer no navegador mesmo após sair.
 - **Exportar** continua sendo útil como backup.
+
+## Cartões minimizáveis e edição limpa
+
+- Itens, E.G.O.s, Presentes, Habilidades e Ataques começam minimizados (foto e nome); clique no cartão para expandir.
+- "Excluir" fica dentro da janela de **Editar** de cada cartão/variante. Os "×" de Resistências/Fraquezas aparecem só no modo editar da Defesa, e o de Perícias só no novo botão ✎ Editar da aba.
+- Ataques e variantes têm **Crítico** (inteiro de 1 a 20) e **Multiplicador** (número); o subtítulo mostra apenas Dano · Crítico · Mult., abaixo do nome.
