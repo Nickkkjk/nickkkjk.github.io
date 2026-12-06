@@ -214,3 +214,15 @@ icone: efeitosicons/wombocombo.png
 descricao: **???**
 contador: nao
 potencia: nao
+
+[Fumaça]
+icone: efeitosicons/fumaca.png
+descricao: (Apenas para Usuários de Fumaça)
+Para cada 1 de contador, você infringe +1 de dano com ataques;
+para cada 6 de contador, você recebe +1 no acerto.
+(Para todos)
+Para cada 6 de contador, você perde 1 na defesa;
+Para cada 8 de contador, você sofre mais 10% de dano;
+Você perde 1 contador por ação (exceto livre) que agir.
+contador: 24
+potencia: nao
