@@ -34,27 +34,8 @@ function iconeAtaque({ afinidade, poder, tipo }) {
     el('img', { className: 'simbolo', src: icone(TIPOS[tipo]), alt: '' }));
 }
 
-let temporizadorEvento = 0, temporizadorRodada = 0;
-let inicio = true, eventoVisto = null, rodadaVista = null, combateVisto = null;
-
-function mostrarEvento(e) {
-  const dados = Array.isArray(e.dados) ? e.dados.slice(0, 60).map(Number).filter(Number.isFinite) : [];
-  const esc = Number.isInteger(e.esc) ? e.esc : -1;
-  const moeda = e.moeda === 'cara' || e.moeda === 'coroa' ? e.moeda : '';
-  $('#evento').replaceChildren(...[
-    el('small', {}, texto(e.quem, 40)),
-    el('h2', {}, e.golpe && typeof e.golpe === 'object' ? iconeAtaque(e.golpe) : null, el('span', {}, texto(e.titulo, 60))),
-    moeda ? el('img', { className: 'moeda', src: icone(moeda === 'cara' ? 'MoedaCara' : 'MoedaCoroa'), alt: '' }) : null,
-    dados.length ? el('div', { className: 'dados' }, ...dados.map((n, i) => el('span', { className: i === esc ? 'escolhido' : '' }, String(n)))) : null,
-    el('strong', {}, texto(e.resumo, 120))].filter(Boolean));
-  const caixa = $('#evento');
-  caixa.hidden = false;
-  caixa.classList.remove('entrando');
-  void caixa.offsetWidth; // reinicia a animação
-  caixa.classList.add('entrando');
-  clearTimeout(temporizadorEvento);
-  temporizadorEvento = setTimeout(() => { caixa.hidden = true; }, 7000);
-}
+let temporizadorRodada = 0;
+let inicio = true, rodadaVista = null, combateVisto = null;
 
 function mostrarRodada(n) {
   const caixa = $('#rodada');
@@ -67,21 +48,102 @@ function mostrarRodada(n) {
   temporizadorRodada = setTimeout(() => { caixa.hidden = true; }, 3500);
 }
 
-/* A primeira leitura só registra o estado: abrir ou recarregar o overlay não repete avisos antigos. */
+/* A primeira leitura só registra o estado: abrir ou recarregar o overlay não repete o aviso de rodada. */
 function reagir(d) {
-  const e = d?.evento && typeof d.evento === 'object' ? d.evento : null;
   const rodada = d ? Number(d.rodada) || 1 : null;
-  if (!inicio) {
-    if (e && e.id !== eventoVisto) mostrarEvento(e);
-    if (d && d.combate === combateVisto && rodadaVista !== null && rodada > rodadaVista) mostrarRodada(rodada);
-  }
-  if (e) eventoVisto = e.id;
+  if (!inicio && d && d.combate === combateVisto && rodadaVista !== null && rodada > rodadaVista) mostrarRodada(rodada);
   rodadaVista = rodada;
   combateVisto = d ? d.combate : null;
   inicio = false;
 }
 
-/* Amostra dos ataques da mão: um por vez, com as moedas aparecendo uma a uma. */
+/* ---------- Efeitos de status (efeitos.txt) e formatação do texto ---------- */
+
+const efeitos = new Map();
+const chaveEfeito = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+const CAMPOS_EFEITO = ['icone', 'descricao', 'contador', 'potencia'];
+const nomeDoCampo = (linha) => {
+  const par = linha.match(/^([^:]+):/);
+  return par && CAMPOS_EFEITO.includes(chaveEfeito(par[1])) ? chaveEfeito(par[1]) : '';
+};
+
+function lerEfeitos(conteudo) {
+  const linhas = conteudo.split(/\r?\n/).map((l) => l.trim()).filter((l) => !l.startsWith('#'));
+  const encontrados = [];
+  let atual = null;
+  let campo = '';
+  linhas.forEach((linha, i) => {
+    const titulo = linha.match(/^\[([^\[\]]+)\]$/);
+    if (titulo) {
+      const seguinte = nomeDoCampo(linhas.slice(i + 1).find(Boolean) || '');
+      if (campo !== 'descricao' || seguinte === 'icone' || seguinte === 'descricao') {
+        atual = { nome: titulo[1].trim(), icone: '' };
+        encontrados.push(atual);
+        campo = '';
+        return;
+      }
+    }
+    if (!atual) return;
+    const nome = nomeDoCampo(linha);
+    if (nome) {
+      campo = nome;
+      if (nome === 'icone') atual.icone = linha.slice(linha.indexOf(':') + 1).trim();
+    }
+  });
+  return encontrados;
+}
+
+const MARCACAO = new RegExp([
+  '\\[([^\\[\\]\\n]+)\\]',
+  '\\*\\*([\\s\\S]+?)\\*\\*(?!\\*)',
+  '__([\\s\\S]+?)__(?!_)',
+  '(?<![\\p{L}\\p{N}*])\\*(?![\\s*])((?:[^*]|\\*\\*[^*]+\\*\\*)+?)(?<!\\s)\\*(?![\\p{L}\\p{N}*])',
+  '\\{(\\d{1,2}):([^{}]*)\\}',
+].join('|'), 'u');
+
+function marcaEfeito(efeito) {
+  const img = efeito.icone ? el('img', { src: efeito.icone, alt: '' }) : null;
+  if (img) img.addEventListener('error', () => img.remove());
+  return el('span', { className: 'efeito' }, img, el('strong', {}, efeito.nome));
+}
+
+/* **negrito**, *itálico*, __sublinhado__, {18:tamanho} e [Efeito] com ícone. */
+function formatar(conteudo) {
+  const nos = [];
+  let resto = String(conteudo || '');
+  while (resto) {
+    const achado = resto.match(MARCACAO);
+    if (!achado) break;
+    const [tudo, nome, negrito, sublinhado, italico, tamanho, dentro] = achado;
+    nos.push(resto.slice(0, achado.index));
+    resto = resto.slice(achado.index + tudo.length);
+    if (nome !== undefined) {
+      const efeito = efeitos.get(chaveEfeito(nome));
+      nos.push(efeito ? marcaEfeito(efeito) : tudo);
+    } else if (negrito !== undefined) nos.push(el('b', {}, ...formatar(negrito)));
+    else if (sublinhado !== undefined) nos.push(el('u', {}, ...formatar(sublinhado)));
+    else if (italico !== undefined) nos.push(el('i', {}, ...formatar(italico)));
+    else {
+      const trecho = el('span', {}, ...formatar(dentro));
+      trecho.style.fontSize = Math.min(40, Math.max(10, Number(tamanho))) / 16 + 'rem';
+      nos.push(trecho);
+    }
+  }
+  nos.push(resto);
+  return nos.filter((n) => n !== '');
+}
+
+async function carregarEfeitos() {
+  try {
+    const resposta = await fetch('efeitos.txt', { cache: 'no-cache' });
+    if (!resposta.ok) throw new Error('HTTP ' + resposta.status);
+    for (const e of lerEfeitos(await resposta.text())) efeitos.set(chaveEfeito(e.nome), e);
+  } catch (erro) {
+    console.warn('Não foi possível ler efeitos.txt:', erro.message);
+  }
+}
+
+/* Amostra dos ataques da mão: um por vez; só a moeda muda enquanto o ataque continua na tela. */
 let amostraJson = '', cicloAmostra = 0;
 function atualizarAmostras(entrada) {
   const lista = (Array.isArray(entrada) ? entrada : []).slice(0, 8).filter((a) => a && typeof a === 'object').map((a) => ({
@@ -95,20 +157,26 @@ function atualizarAmostras(entrada) {
   const caixa = $('#amostra');
   if (!lista.length) { caixa.hidden = true; return; }
   const quadros = lista.reduce((n, a) => n + Math.max(1, a.moedas.length), 0);
-  let indice = 0, moeda = 0;
+  let indice = 0, moeda = 0, mostrado = -1, linha = null;
+  const reiniciar = (no, classe) => { no.classList.remove(classe); void no.offsetWidth; no.classList.add(classe); };
   const passo = () => {
     const a = lista[indice];
-    caixa.replaceChildren(...[
-      el('div', { className: 'cab' }, iconeAtaque(a), el('strong', {}, a.nome)),
-      a.descricao ? el('p', {}, a.descricao) : null,
-      a.moedas.length ? el('div', { className: 'moeda-atual' },
-        el('img', { src: icone('Moeda' + Math.min(moeda + 1, 10)), alt: '' }),
-        el('span', {}, a.moedas[moeda] || 'Moeda ' + (moeda + 1))) : null,
-    ].filter(Boolean));
-    caixa.hidden = false;
-    caixa.classList.remove('entrando');
-    void caixa.offsetWidth;
-    caixa.classList.add('entrando');
+    if (mostrado !== indice) {
+      mostrado = indice;
+      linha = a.moedas.length ? el('div', { className: 'moeda-atual' }, el('img', { alt: '' }), el('span', {})) : null;
+      caixa.replaceChildren(...[
+        el('div', { className: 'cab' }, iconeAtaque(a), el('strong', {}, a.nome)),
+        a.descricao ? el('p', {}, ...formatar(a.descricao)) : null,
+        linha,
+      ].filter(Boolean));
+      caixa.hidden = false;
+      reiniciar(caixa, 'entrando');
+    }
+    if (linha) {
+      linha.firstChild.src = icone('Moeda' + Math.min(moeda + 1, 10));
+      linha.lastChild.replaceChildren(...formatar(a.moedas[moeda] || 'Moeda ' + (moeda + 1)));
+      reiniciar(linha, 'troca');
+    }
     if (a.moedas.length && moeda < a.moedas.length - 1) moeda += 1;
     else { moeda = 0; indice = (indice + 1) % lista.length; }
     if (quadros > 1) cicloAmostra = setTimeout(passo, 4500);
@@ -172,7 +240,7 @@ async function iniciar() {
   const token = new URLSearchParams(location.search).get('k') || '';
   if (!token) return aviso('Link incompleto: falta o código (?k=...).');
   if (!firebaseConfig.apiKey || !firebaseConfig.projectId) return aviso('firebase-config.js não está preenchido.');
-  const [appSdk, db] = await Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-firestore.js')]);
+  const [appSdk, db] = await Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-firestore.js'), carregarEfeitos()]);
   const banco = db.getFirestore(appSdk.initializeApp(firebaseConfig));
   db.onSnapshot(db.doc(banco, 'overlays', token), (doc) => {
     if (!doc.exists()) {

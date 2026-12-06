@@ -2722,7 +2722,6 @@ function montarOverlay(combate) {
       };
     }),
   };
-  if (overlayEvento) saida.evento = overlayEvento;
   // Mão no turno de qualquer ficha em que ela exista. Ficha do administrador: só o que ele liberou.
   const { dados, f } = dadosMembro(atual);
   const vis = atual.visivel && typeof atual.visivel === 'object' ? atual.visivel : null;
@@ -2748,8 +2747,8 @@ function montarOverlay(combate) {
           vistos.add(a.id);
           saida.amostras.push({
             nome: limparTexto(a.nome, 40), afinidade: a.afinidade, poder: a.poder, tipo: a.tipo,
-            descricao: limparTexto(a.descricao, 350),
-            moedas: a.moedas.slice(0, 5).map((c) => limparTexto(c.descricao, 200)),
+            descricao: String(a.descricao || '').trim().slice(0, 350),
+            moedas: a.moedas.slice(0, 5).map((c) => String(c.descricao || '').trim().slice(0, 200)),
           });
         }
       }

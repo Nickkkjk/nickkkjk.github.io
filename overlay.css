@@ -46,20 +46,10 @@ body { margin: 0; overflow: hidden; background: transparent; color: var(--texto)
 #aviso:empty { display: none; }
 
 /* Centro: rolagens e aviso de rodada */
-#evento { position: fixed; left: 50%; top: 24%; transform: translateX(-50%); min-width: 18rem; max-width: 40rem; display: grid; justify-items: center; gap: .5rem; padding: 1rem 2rem 1.2rem; text-align: center; background: linear-gradient(#120d0bee, #120d0bdd); border: .18rem solid #8a653f; box-shadow: 0 0 2rem #000c; }
-#evento small { font-size: .95rem; letter-spacing: .14em; text-transform: uppercase; color: var(--fraco); }
-#evento h2 { margin: 0; display: flex; align-items: center; gap: .8rem; font-size: 1.7rem; letter-spacing: .05em; text-transform: uppercase; color: #fff1cf; }
-#evento .moeda { width: 7rem; height: 7rem; }
-#evento .dados { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
-#evento .dados span { min-width: 3rem; padding: .3rem .5rem; background: #000a; border: .12rem solid #8a653f; font-size: 1.8rem; font-weight: 700; }
-#evento .dados span.escolhido { border-color: var(--ouro); color: #ffe3a6; box-shadow: 0 0 1rem #e3b26199; }
-#evento strong { font-size: 2.1rem; color: #ffd982; }
-#evento.entrando { animation: entrar .35s ease-out; }
 #rodada { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: .3rem; padding: 1.4rem 5rem; text-align: center; background: linear-gradient(90deg, #0000, #120d0bf0 20%, #120d0bf0 80%, #0000); border-top: .15rem solid var(--ouro); border-bottom: .15rem solid var(--ouro); }
 #rodada small { font-size: 1.1rem; letter-spacing: .3em; text-transform: uppercase; color: var(--fraco); }
 #rodada strong { font-size: 5rem; line-height: 1; letter-spacing: .1em; text-transform: uppercase; color: #ffe3a6; text-shadow: 0 0 1.5rem #e3b261; }
 #rodada.entrando { animation: rodada 3.5s ease-in-out forwards; }
-@keyframes entrar { from { opacity: 0; transform: translateX(-50%) translateY(-1rem); } }
 @keyframes rodada { 0% { opacity: 0; transform: translate(-50%, -50%) scale(.85); } 12%, 80% { opacity: 1; transform: translate(-50%, -50%) scale(1); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(1.05); } }
 
 /* Resultado ao lado do nome */
@@ -80,3 +70,8 @@ body { margin: 0; overflow: hidden; background: transparent; color: var(--texto)
 #amostra .moeda-atual img { width: 2.6rem; height: 2.6rem; }
 #amostra.entrando { animation: entrar-amostra .4s ease-out; }
 @keyframes entrar-amostra { from { opacity: 0; transform: translateY(1rem); } }
+#amostra .efeito { white-space: nowrap; }
+#amostra .efeito img { width: 1.3em; height: 1.3em; object-fit: contain; vertical-align: -.3em; margin-right: .2rem; }
+#amostra .efeito strong { color: #ff9d5c; }
+#amostra .moeda-atual.troca { animation: troca-moeda .35s ease-out; }
+@keyframes troca-moeda { from { opacity: 0; transform: translateX(-.6rem); } }
