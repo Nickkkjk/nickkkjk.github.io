@@ -94,7 +94,8 @@ potencia: não
 
 [Prego]
 icone: efeitosicons/prego.png
-descricao: [Sangrar] Único. Ganhe contador de [Sangrar] equivalente ao contador desse efeito no começo do turno. Reduza o contador desse efeito pela metade no fim do turno.
+descricao: [Sangrar] Único.
+Ganhe contador de [Sangrar] equivalente ao contador desse efeito no começo do turno. Reduza o contador desse efeito pela metade no fim do turno.
 contador: 99
 potencia: não
 
@@ -148,7 +149,8 @@ potencia: não
 
 [Olhar Carmesim]
 icone: efeitosicons/olharcarmesim.png
-descricao: [Carga] Única. Potência Fixa. Aplique +1 de Sangrar com ataques; Se estiver Alerta, aplique +2 ao invés disso. Ao atingir 11+ de contador fique Alerta.
+descricao: [Carga] Única.
+Potência Fixa. Aplique +1 de Sangrar com ataques; Se estiver Alerta, aplique +2 ao invés disso. Ao atingir 11+ de contador fique Alerta.
 contador: 20
 potencia: não
 
