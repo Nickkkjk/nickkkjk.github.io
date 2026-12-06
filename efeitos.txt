@@ -208,6 +208,6 @@ contador: nao
 
 [Wombo-Combo]
 icone: efeitosicons/wombocombo.png
-descricao: ???
+descricao: **???**
 contador: nao
 potencia: nao
