@@ -162,36 +162,41 @@ function elementoImagem(id, classe, origem) {
   return img;
 }
 
-/* Reduz para no máximo 480 px. Com "recortar", corta o centro em quadrado (sem distorcer);
-   sem, mantém a imagem inteira, com a proporção e a transparência originais. */
-async function prepararImagem(arquivo, { recortar = true, limite = 480 } = {}) {
-  const url = URL.createObjectURL(arquivo);
+/* Reduz para no máximo "limite" px. "origem" é um arquivo ou o endereço de uma imagem.
+   "corte" ({ x, y, w, h }, em pixels da imagem original) escolhe o trecho; sem ele, usa a imagem
+   inteira (ou o centro em quadrado, com "recortar"). Mantém a proporção e a transparência. */
+async function prepararImagem(origem, { recortar = false, limite = 480, corte = null } = {}) {
+  const url = typeof origem === 'string' ? origem : URL.createObjectURL(origem);
   try {
     const original = new Image();
     original.src = url;
     await original.decode();
-    let [largura, altura] = [original.naturalWidth, original.naturalHeight];
-    if (recortar) largura = altura = Math.min(largura, altura);
+    const [nl, na] = [original.naturalWidth, original.naturalHeight];
+    let { x, y, w, h } = corte || { x: 0, y: 0, w: nl, h: na };
+    if (!corte && recortar) {
+      w = h = Math.min(nl, na);
+      x = (nl - w) / 2;
+      y = (na - h) / 2;
+    }
+    [x, y] = [limitar(x, 0, nl - 1), limitar(y, 0, na - 1)];
+    [w, h] = [limitar(w, 1, nl - x), limitar(h, 1, na - y)];
     for (const [maximo, qualidade] of [[limite, 0.85], [limite, 0.7], [limite, 0.5], [Math.min(limite, 320), 0.7]]) {
-      const escala = Math.min(1, maximo / Math.max(largura, altura));
+      const escala = Math.min(1, maximo / Math.max(w, h));
       const tela = el('canvas', {
-        width: Math.max(1, Math.round(largura * escala)),
-        height: Math.max(1, Math.round(altura * escala)),
+        width: Math.max(1, Math.round(w * escala)),
+        height: Math.max(1, Math.round(h * escala)),
       });
       const ctx = tela.getContext('2d');
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(original, (original.naturalWidth - largura) / 2, (original.naturalHeight - altura) / 2,
-        largura, altura, 0, 0, tela.width, tela.height);
+      ctx.drawImage(original, x, y, w, h, 0, 0, tela.width, tela.height);
       let dados = tela.toDataURL('image/webp', qualidade);
       // Navegadores sem WebP devolvem PNG: usa-o se couber (guarda transparência), senão JPEG.
-      if (!dados.startsWith('data:image/webp') && (recortar || !imagemValida(dados))) {
-        dados = tela.toDataURL('image/jpeg', qualidade);
-      }
+      if (!dados.startsWith('data:image/webp') && !imagemValida(dados)) dados = tela.toDataURL('image/jpeg', qualidade);
       if (imagemValida(dados)) return dados;
     }
     throw new Error('imagem grande demais');
   } finally {
-    URL.revokeObjectURL(url);
+    if (typeof origem !== 'string') URL.revokeObjectURL(url);
   }
 }
 
@@ -1624,25 +1629,31 @@ function campoImagem(campo, original, foto, controles) {
     retirar.hidden = !dados;
   };
   obterImagem(original?.[campo.chave]).then((dados) => { foto.atual = dados; foto.desenhar(); });
-  const tamanho = el('input', { type: 'range', min: 96, max: 480, step: 16, value: 480, ariaLabel: 'Tamanho máximo da imagem' });
+  const quadrado = campo.chave === 'foto' || !!controles.afinidade; // foto e E.G.O.: moldura redonda
+  const tamanho = el('input', { type: 'range', min: 96, max: 480, step: 16, value: 480, ariaLabel: 'Tamanho final máximo' });
   const medida = el('span', {});
-  const ajuste = rotulado('Tamanho da imagem', tamanho);
+  const ajuste = rotulado('Tamanho final (máximo)', tamanho);
   ajuste.append(medida);
-  ajuste.hidden = true;
-  const recortar = campo.chave === 'foto' || !!controles.afinidade; // itens ficam inteiros
+  const area = el('div', { className: 'cortador' });
+  const reajustar = el('button', { type: 'button' }, 'Recortar a imagem atual');
+  ajuste.hidden = area.hidden = true;
+
+  let fonte = ''; // endereço da imagem aberta no recorte
+  let fonteCriada = false;
   let versao = 0;
+  let corte = null; // { x, y, w, h } em pixels da imagem original
+
   const gerar = async () => {
-    if (!arquivo.files[0]) return;
+    if (!fonte) return;
     const minha = ++versao;
     foto.ocupada = true;
     $('#modalConfirmar').disabled = true;
     $('#modalErro').textContent = '';
     try {
-      const dados = await prepararImagem(arquivo.files[0], { recortar, limite: Number(tamanho.value) });
+      const dados = await prepararImagem(fonte, { limite: Number(tamanho.value), corte });
       if (minha !== versao) return;
       foto.nova = dados;
       medida.textContent = `até ${tamanho.value} px · cerca de ${Math.max(1, Math.round(dados.length * 0.75 / 1024))} KB`;
-      ajuste.hidden = false;
       foto.desenhar();
     } catch (erro) {
       console.error(erro);
@@ -1653,11 +1664,102 @@ function campoImagem(campo, original, foto, controles) {
       $('#modalConfirmar').disabled = false;
     }
   };
-  arquivo.addEventListener('change', gerar);
+
+  /* Editor de recorte: arraste o quadro para reposicionar e as alças para mudar o tamanho. */
+  const abrirCortador = async (origem) => {
+    if (fonteCriada) URL.revokeObjectURL(fonte);
+    fonteCriada = typeof origem !== 'string';
+    fonte = fonteCriada ? URL.createObjectURL(origem) : origem;
+    const imagem = new Image();
+    imagem.src = fonte;
+    try { await imagem.decode(); } catch {
+      fonte = '';
+      $('#modalErro').textContent = 'Não foi possível ler essa imagem. Tente PNG, JPG ou WebP.';
+      return;
+    }
+    const [nl, na] = [imagem.naturalWidth, imagem.naturalHeight];
+    const escala = Math.min(Math.min(440, window.innerWidth - 90) / nl, 320 / na);
+    const [L, A] = [Math.max(1, Math.round(nl * escala)), Math.max(1, Math.round(na * escala))];
+    const lado = Math.min(L, A);
+    const r = quadrado ? { x: (L - lado) / 2, y: (A - lado) / 2, w: lado, h: lado } : { x: 0, y: 0, w: L, h: A };
+    const alcas = [[-1, -1], [1, -1], [-1, 1], [1, 1], ...(quadrado ? [] : [[0, -1], [0, 1], [-1, 0], [1, 0]])];
+    const moldura = el('div', { className: 'corte' },
+      ...alcas.map((a) => el('i', { 'data-h': a.join(',') })));
+    const palco = el('div', { className: 'palco' }, el('img', { src: fonte, alt: '', draggable: false, width: L, height: A }), moldura);
+    palco.style.width = L + 'px';
+    palco.style.height = A + 'px';
+
+    const desenhar = () => {
+      Object.assign(moldura.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
+      corte = { x: r.x / escala, y: r.y / escala, w: r.w / escala, h: r.h / escala };
+    };
+    let toque = null;
+    moldura.addEventListener('pointerdown', (e) => {
+      const alca = e.target.dataset.h;
+      toque = { x: e.clientX, y: e.clientY, r: { ...r }, alca: alca ? alca.split(',').map(Number) : null };
+      moldura.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    moldura.addEventListener('pointermove', (e) => {
+      if (!toque) return;
+      const [dx, dy] = [e.clientX - toque.x, e.clientY - toque.y];
+      const o = toque.r;
+      if (!toque.alca) {
+        r.x = limitar(o.x + dx, 0, L - o.w);
+        r.y = limitar(o.y + dy, 0, A - o.h);
+      } else {
+        const [hx, hy] = toque.alca;
+        let [e1, t1, d1, b1] = [o.x, o.y, o.x + o.w, o.y + o.h];
+        if (hx < 0) e1 = limitar(o.x + dx, 0, d1 - 24);
+        if (hx > 0) d1 = limitar(o.x + o.w + dx, e1 + 24, L);
+        if (hy < 0) t1 = limitar(o.y + dy, 0, b1 - 24);
+        if (hy > 0) b1 = limitar(o.y + o.h + dy, t1 + 24, A);
+        if (quadrado) {
+          // canto oposto fica parado; o quadro continua quadrado
+          const [ax, ay] = [hx < 0 ? o.x + o.w : o.x, hy < 0 ? o.y + o.h : o.y];
+          const lado1 = limitar(Math.max(d1 - e1, b1 - t1), 24, Math.min(hx < 0 ? ax : L - ax, hy < 0 ? ay : A - ay));
+          [e1, d1] = hx < 0 ? [ax - lado1, ax] : [ax, ax + lado1];
+          [t1, b1] = hy < 0 ? [ay - lado1, ay] : [ay, ay + lado1];
+        }
+        Object.assign(r, { x: e1, y: t1, w: d1 - e1, h: b1 - t1 });
+      }
+      desenhar();
+    });
+    const soltar = () => { if (toque) { toque = null; gerar(); } };
+    moldura.addEventListener('pointerup', soltar);
+    moldura.addEventListener('pointercancel', soltar);
+
+    desenhar();
+    area.replaceChildren(
+      el('p', { className: 'dica' }, quadrado
+        ? 'Arraste o quadro para reposicionar e os cantos para ampliar ou reduzir. A moldura é redonda.'
+        : 'Arraste o quadro para reposicionar e as bordas ou cantos para recortar livremente.'),
+      palco);
+    area.hidden = ajuste.hidden = false;
+    foto.desenhar();
+    gerar();
+  };
+
+  const base = foto.desenhar;
+  foto.desenhar = () => {
+    base();
+    reajustar.hidden = !area.hidden || !(foto.nova ?? foto.atual);
+  };
+  arquivo.addEventListener('change', () => { if (arquivo.files[0]) abrirCortador(arquivo.files[0]); });
+  reajustar.addEventListener('click', () => abrirCortador(foto.nova || foto.atual));
   tamanho.addEventListener('input', () => { medida.textContent = `até ${tamanho.value} px…`; });
   tamanho.addEventListener('change', gerar);
-  retirar.addEventListener('click', () => { versao++; foto.ocupada = false; $('#modalConfirmar').disabled = false; foto.nova = ''; arquivo.value = ''; ajuste.hidden = true; foto.desenhar(); });
-  return el('div', {}, previa, rotulado(campo.rotulo, arquivo), ajuste, retirar);
+  retirar.addEventListener('click', () => {
+    versao++;
+    foto.ocupada = false;
+    $('#modalConfirmar').disabled = false;
+    foto.nova = '';
+    arquivo.value = '';
+    fonte = '';
+    ajuste.hidden = area.hidden = true;
+    foto.desenhar();
+  });
+  return el('div', {}, previa, rotulado(campo.rotulo, arquivo), reajustar, area, ajuste, retirar);
 }
 
 function abrirModal(tipo, original = null, { destino = null, base = null } = {}) {

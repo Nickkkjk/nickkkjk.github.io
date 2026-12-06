@@ -422,3 +422,18 @@ dialog#membro { width: min(640px, 96vw); max-height: 90vh; overflow-y: auto; }
 dialog#membro { width: min(780px, 96vw); }
 dialog#membro > .cabecalho { justify-content: flex-end; margin-bottom: 6px; }
 #membroNome { display: none; }
+
+/* ---------- Recorte de imagem ---------- */
+.cortador { display: grid; justify-items: center; gap: 6px; margin: 8px 0; }
+.palco { position: relative; overflow: hidden; touch-action: none; user-select: none; background: repeating-conic-gradient(#222 0 25%, #333 0 50%) 0 0 / 16px 16px; }
+.palco img { display: block; pointer-events: none; }
+.corte { position: absolute; border: 2px solid var(--destaque); box-shadow: 0 0 0 9999px #000a; cursor: move; touch-action: none; }
+.corte i { position: absolute; width: 18px; height: 18px; background: var(--destaque); border: 1px solid #000; }
+.corte i[data-h="-1,-1"] { left: -10px; top: -10px; cursor: nwse-resize; }
+.corte i[data-h="1,1"] { right: -10px; bottom: -10px; cursor: nwse-resize; }
+.corte i[data-h="1,-1"] { right: -10px; top: -10px; cursor: nesw-resize; }
+.corte i[data-h="-1,1"] { left: -10px; bottom: -10px; cursor: nesw-resize; }
+.corte i[data-h="0,-1"] { left: calc(50% - 9px); top: -10px; cursor: ns-resize; }
+.corte i[data-h="0,1"] { left: calc(50% - 9px); bottom: -10px; cursor: ns-resize; }
+.corte i[data-h="-1,0"] { top: calc(50% - 9px); left: -10px; cursor: ew-resize; }
+.corte i[data-h="1,0"] { top: calc(50% - 9px); right: -10px; cursor: ew-resize; }

@@ -48,7 +48,7 @@ A pasta `icones/` precisa ir junto para o repositório. Os nomes diferenciam mai
 ## Visual, imagens e sons
 Envie também as pastas `ui/` e `sons/`. Foto do personagem e E.G.O.s são recortados em quadrado; imagens de
 itens ficam inteiras. Todas são reduzidas para até 480 px e salvas em `usuarios/{id}/imagens`.
-Ao enviar uma imagem, um controle deslizante ajusta o tamanho (96 a 480 px). Os sons podem ser desligados no menu.
+Ao enviar uma imagem, um editor permite arrastar o quadro de recorte, redimensioná-lo (livre nos itens, quadrado em foto e E.G.O.) e escolher o tamanho final (96 a 480 px). Os sons podem ser desligados no menu.
 
 ## Efeitos de status
 Edite o `efeitos.txt` (as instruções estão no topo do arquivo). Ícones próprios podem ficar em uma pasta
