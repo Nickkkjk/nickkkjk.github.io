@@ -51,8 +51,8 @@ itens ficam inteiras. Todas são reduzidas para até 480 px e salvas em `usuario
 Ao enviar uma imagem, um editor permite arrastar o quadro de recorte, redimensioná-lo (livre nos itens, quadrado em foto e E.G.O.) e escolher o tamanho final (96 a 480 px). Os sons podem ser desligados no menu.
 
 ## Efeitos de status
-Edite o `efeitos.txt` (as instruções estão no topo do arquivo). Ícones próprios podem ficar em uma pasta
-`efeitos/`. Nas caixas de texto, e também dentro de `descricao` no próprio arquivo, escreva
+Edite o `efeitos.txt` (as instruções estão no topo do arquivo). Ícones próprios ficam na pasta `efeitos/` (já com 35 ícones;
+`efeitos-novos-modelo.txt` traz um bloco pronto para cada um). Nas caixas de texto, e também dentro de `descricao` no próprio arquivo, escreva
 `[Nome do efeito]`. Na aba **Efeitos** da ficha ficam os efeitos ativos no personagem.
 Ao atualizar o site, não substitua o seu `efeitos.txt` já editado.
 
@@ -84,6 +84,16 @@ Cada ficha tem a aba **Combate** com os combates em que está.
 - Cada combate tem **Rodada** e **Turno**; **Próximo turno** avança na ordem de iniciativa. Com a caixa marcada, ao fim de cada rodada todos rolam a iniciativa de novo (só quem tem as Perícias visíveis).
 - Em **O que os jogadores veem** dá para liberar ataques um a um.
 - Para vários inimigos iguais, duplique a ficha: cada uma tem a própria Vida.
+
+## Overlay para o OBS
+1. Publique o `firestore.rules` atualizado e envie `overlay.html`, `overlay.css` e `overlay.js`.
+2. Entre como administrador. No painel **Combates**, clique em **Criar link do overlay** e copie o link.
+3. No combate desejado, clique em **Mostrar no overlay**.
+4. No OBS: **Fontes > + > Navegador**, cole o link, largura 1920 e altura 1080. O fundo é transparente.
+
+À esquerda aparece a iniciativa (atual, próximo e último); embaixo, a mão do jogador da vez; à direita, os recursos de pecado dele.
+Mão e recursos só aparecem no turno de jogadores. O overlay atualiza enquanto o site estiver aberto na sua conta.
+O link é secreto: quem o tiver vê o overlay (sem login). **Gerar novo link** invalida o anterior.
 
 ## Humanitas e Chance de Corrosão
 Humanitas pode passar do limite: abaixo do limite é Estável; a partir de 1×, Instável; de 2×, Perigo; de 3×, Crítico.

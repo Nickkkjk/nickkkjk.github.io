@@ -101,6 +101,18 @@ service cloud.firestore {
       allow delete: if admin();
     }
 
+    // Overlay do OBS: quem tem o link (código longo e secreto) lê; só o administrador cria e publica.
+    match /overlays/{codigo} {
+      allow get: if codigo.size() >= 24;
+      allow list: if admin();
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['dono', 'combate', 'dados', 'atualizadoEm'])
+        && request.resource.data.dono == request.auth.uid
+        && request.resource.data.dados is string
+        && request.resource.data.dados.size() < 20000;
+      allow delete: if admin();
+    }
+
     // Consulta que reúne as fichas de todos (somente administrador).
     match /{caminho=**}/fichas/{fichaId} {
       allow read: if admin();

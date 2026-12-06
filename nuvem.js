@@ -298,6 +298,17 @@ async function iniciar() {
       atualizar(id, idMembro, campos) {
         db.updateDoc(membro(id, idMembro), campos).catch(falhou);
       },
+      overlay: !ehAdmin ? null : {
+        apagar: (codigo) => db.deleteDoc(db.doc(banco, 'overlays', codigo)).catch(falhou),
+        criar() {
+          const bytes = crypto.getRandomValues(new Uint8Array(24));
+          const codigo = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+          return db.setDoc(db.doc(banco, 'overlays', codigo), { dono: meuUid, combate: '', dados: '', atualizadoEm: Date.now() }).catch(falhou);
+        },
+        atualizar(codigo, campos) {
+          db.updateDoc(db.doc(banco, 'overlays', codigo), { ...campos, atualizadoEm: Date.now() }).catch(falhou);
+        },
+      },
       async lerImagem(uid, id) {
         const documento = await db.getDoc(db.doc(banco, 'usuarios', uid, 'imagens', id));
         return documento.exists() ? documento.data().dados : '';
@@ -352,7 +363,13 @@ async function iniciar() {
       entregar();
     }, falhou);
 
-    return () => { parar(); combates.forEach((c) => c.parar()); combates.clear(); };
+    const pararOverlay = !ehAdmin ? () => {} : db.onSnapshot(
+      db.query(db.collection(banco, 'overlays'), db.where('dono', '==', meuUid)), (foto) => {
+        const d = foto.docs[0];
+        App.definirOverlay(d ? { token: d.id, combate: d.data().combate || '' } : null);
+      }, falhou);
+
+    return () => { parar(); pararOverlay(); combates.forEach((c) => c.parar()); combates.clear(); };
   }
 
   /* Liga a coleção de fichas do usuário ao site. Retorna a função que desliga. */

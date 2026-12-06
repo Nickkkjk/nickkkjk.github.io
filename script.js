@@ -389,6 +389,9 @@ let contaAberta = null;
 let contaCarregando = false;
 let acessoCombate = null; // operações de combate na nuvem
 let combates = []; // [{ id, nome, criadoEm, membros: [...] }]
+let overlayInfo = null; // { token, combate } do link do OBS (administrador)
+let overlayUltimo = '';
+let overlayTimer = null;
 let bloqueado = false; // true se há dados salvos ilegíveis que não podem ser sobrescritos
 
 function carregar() {
@@ -2173,6 +2176,7 @@ function instantaneo(f, visivel, resumo = false) {
   const dados = {};
   if (ve('nome')) Object.assign(dados, { nome: f.nome, jogador: f.jogador });
   if (ve('foto')) Object.assign(dados, { foto: f.foto, banner: f.banner });
+  if (!visivel) Object.assign(dados, { mao: f.mao, recursos: f.recursos }); // só cópias completas (overlay)
   if (ve('nivel')) dados.nivel = f.nivel;
   dados.barras = Object.fromEntries(BARRAS.filter(([c]) => ve(c))
     .map(([c]) => [c, { atual: f.barras[c].atual, max: f.barras[c].max }]));
@@ -2491,6 +2495,18 @@ function blocoCombate(combate) {
   return el('article', { className: 'combate' },
     el('div', { className: 'cabecalho' },
       el('h3', {}, combate.nome),
+      admin && overlayInfo ? el('button', {
+        type: 'button',
+        'aria-pressed': overlayInfo.combate === combate.id,
+        onclick: () => {
+          const novo = overlayInfo.combate === combate.id ? '' : combate.id;
+          overlayInfo.combate = novo;
+          overlayUltimo = '\0';
+          acessoCombate.overlay.atualizar(overlayInfo.token, { combate: novo });
+          renderCombates(true);
+          publicarOverlay();
+        },
+      }, overlayInfo.combate === combate.id ? '✓ No overlay (tirar)' : 'Mostrar no overlay') : null,
       admin ? el('button', {
         type: 'button', className: 'perigo',
         onclick: () => {
@@ -2509,12 +2525,14 @@ let combatePendente = false;
 
 /* Não redesenha enquanto alguém digita ou escolhe numa lista, a não ser que "agora" peça. */
 function renderCombates(agora = false) {
+  agendarOverlay();
   const foco = document.activeElement;
   if (!agora && foco?.closest('#combatesFicha, #combatesMestre') && foco.matches('input[type="number"], input:not([type]), select')) {
     combatePendente = true;
     return;
   }
   combatePendente = false;
+  renderOverlayAdmin();
   const ehAdmin = !!acessoCombate?.ehAdmin;
   $('#painelCombates').hidden = !ehAdmin;
   $('#combatesMestre').replaceChildren(...(!ehAdmin ? []
@@ -2536,6 +2554,99 @@ $('#formCombate').addEventListener('submit', (e) => {
   acessoCombate.criar(nome);
   campo.value = '';
 });
+
+/* ---------- Overlay do OBS ---------- */
+
+/* Resumo do combate escolhido, só com o que o overlay mostra. Nomes ocultos viram "???". */
+function montarOverlay(combate) {
+  const ordem = ordemCombate(combate);
+  if (!ordem.length) return null;
+  const i = Math.min(combate.turno, ordem.length - 1);
+  const atual = ordem[i];
+  const anterior = combate.rodada > 1 || i > 0 ? ordem[(i - 1 + ordem.length) % ordem.length] : null;
+  const proximo = ordem.length > 1 ? ordem[(i + 1) % ordem.length] : null;
+  const saida = {
+    combate: combate.nome,
+    rodada: combate.rodada,
+    membros: ordem.map((m) => ({
+      nome: dadosMembro(m).nome,
+      ini: m.iniciativa,
+      tag: m === atual ? 'atual' : m === proximo ? 'proximo' : m === anterior ? 'ultimo' : '',
+    })),
+  };
+  // Mão e recursos só no turno de um jogador (fichas dos jogadores têm cópia completa).
+  if (atual.visivel === null) {
+    const { dados, f, nome } = dadosMembro(atual);
+    if (dados.mao) {
+      saida.jogador = nome;
+      saida.mao = f.mao.cartas.filter(Boolean).map((n) => ({
+        n,
+        ataques: f.ataques.filter((a) => a.habilidade === n)
+          .map((a) => ({ nome: a.nome, afinidade: a.afinidade, poder: a.poder, tipo: a.tipo })),
+      }));
+      saida.recursos = f.recursos;
+    }
+  }
+  return saida;
+}
+
+function publicarOverlay() {
+  if (!acessoCombate?.overlay || !overlayInfo) return;
+  const combate = combates.find((c) => c.id === overlayInfo.combate);
+  const texto_ = combate ? JSON.stringify(montarOverlay(combate)) : '';
+  const dados = texto_ === 'null' ? '' : texto_;
+  if (dados === overlayUltimo) return;
+  overlayUltimo = dados;
+  acessoCombate.overlay.atualizar(overlayInfo.token, { dados });
+}
+
+function agendarOverlay() {
+  clearTimeout(overlayTimer);
+  if (acessoCombate?.overlay && overlayInfo) overlayTimer = setTimeout(publicarOverlay, 500);
+}
+
+function renderOverlayAdmin() {
+  const caixa = $('#overlayObs');
+  if (!acessoCombate?.overlay) {
+    caixa.replaceChildren();
+    return;
+  }
+  if (!overlayInfo) {
+    caixa.replaceChildren(
+      el('h3', {}, 'Overlay para o OBS'),
+      el('p', { className: 'dica' }, 'Cria um link secreto para usar como Fonte de Navegador no OBS.'),
+      el('button', { type: 'button', className: 'primario', onclick: () => acessoCombate.overlay.criar() }, 'Criar link do overlay'));
+    return;
+  }
+  const endereco = new URL('overlay.html', location.href);
+  endereco.search = '?k=' + overlayInfo.token;
+  endereco.hash = '';
+  const campo = el('input', { type: 'text', readOnly: true, value: endereco.href, ariaLabel: 'Link do overlay' });
+  campo.addEventListener('focus', () => campo.select());
+  const ativo = combates.find((c) => c.id === overlayInfo.combate);
+  caixa.replaceChildren(
+    el('h3', {}, 'Overlay para o OBS'),
+    el('div', { className: 'linha-form' },
+      rotulado('Link (Fonte de Navegador, 1920x1080)', campo, 'cresce'),
+      el('button', {
+        type: 'button',
+        onclick: async () => {
+          try { await navigator.clipboard.writeText(endereco.href); App.status('Link copiado.'); } catch { campo.select(); }
+        },
+      }, 'Copiar'),
+      el('button', {
+        type: 'button', className: 'perigo',
+        onclick: async () => {
+          if (confirm('Gerar um novo link? O link atual deixa de funcionar.')) {
+            await acessoCombate.overlay.apagar(overlayInfo.token);
+            acessoCombate.overlay.criar();
+          }
+        },
+      }, 'Gerar novo link')),
+    el('p', { className: 'dica' }, ativo
+      ? `Mostrando agora: ${ativo.nome}. O overlay atualiza enquanto esta página estiver aberta.`
+      : 'Nenhum combate no overlay. Use "Mostrar no overlay" no combate desejado.'));
+}
 
 /* Janela só de leitura, no mesmo estilo da ficha, com o que está visível de um membro. */
 function verMembro(m) {
@@ -2733,6 +2844,8 @@ window.App = {
     $('#avisoAlheias').textContent = '';
     renderAlheias();
     acessoCombate = null;
+    overlayInfo = null;
+    clearTimeout(overlayTimer);
     combates = [];
     escolhas.clear();
     $('#membro').close();
@@ -2786,6 +2899,15 @@ window.App = {
     donos = novos;
     renderAlheias();
     renderCombates();
+  },
+
+  definirOverlay(info) {
+    // Só republica se o link ou o combate escolhido mudaram; o eco da própria gravação não conta.
+    const mudou = !info || !overlayInfo || info.token !== overlayInfo.token || info.combate !== overlayInfo.combate;
+    overlayInfo = info;
+    if (mudou) overlayUltimo = '\0';
+    renderCombates(true);
+    publicarOverlay();
   },
 
   entrarCombates(acesso) {

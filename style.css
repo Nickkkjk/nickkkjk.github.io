@@ -439,3 +439,24 @@ dialog#membro > .cabecalho { justify-content: flex-end; margin-bottom: 6px; }
 .corte i[data-h="1,0"] { top: calc(50% - 9px); right: -10px; cursor: ew-resize; }
 
 span.nome-membro { font: 700 1.05rem var(--titulo); text-transform: uppercase; color: var(--destaque); overflow-wrap: anywhere; }
+
+/* ---------- Acabamento das funções recentes ---------- */
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--destaque); }
+.membro, .conta, .overlay-obs { border: 10px solid transparent; border-image: url("ui/Frame_UI_2.webp") 34 36 fill / 10px stretch; border-radius: 0; background: transparent; }
+.membro { padding: 4px 6px; }
+.membro.meu { filter: drop-shadow(0 0 4px #e3b26188); }
+.membro.atual { background: none; box-shadow: none; filter: drop-shadow(0 0 7px #e3b261); }
+.membro.atual::before { content: "TURNO"; grid-column: 1 / -1; justify-self: start; margin: -4px 0 -4px; padding: 0 10px; background: var(--destaque); color: #17130a; font: 700 .7rem var(--titulo); letter-spacing: .12em; }
+.conta { padding: 2px 6px; }
+.conta:hover { filter: brightness(1.2); }
+.combate > .cabecalho h3 { padding: 2px 22px; background: url("ui/Label_UI.webp") center / 100% 100% no-repeat; color: #fff1cf; text-shadow: 1px 2px 0 #000; margin: 0; }
+.combate > .cabecalho .perigo, .combate > .cabecalho button[aria-pressed="true"] { align-self: center; }
+.combate > .cabecalho button[aria-pressed="true"] { border-color: var(--destaque); color: var(--destaque); }
+.contador-turno { background: url("ui/Background_UI_3.webp") center / cover; border: 0; border-top: 3px solid #a87945; border-bottom: 3px solid #a87945; box-shadow: 0 3px 12px #000a; }
+.overlay-obs { margin: 12px 0; padding: 4px 8px; }
+.overlay-obs h3 { margin-top: 4px; }
+.overlay-obs input[type="text"] { font-size: .8rem; }
+.ficha-cab { border: 0; border-top: 3px solid #a87945; border-bottom: 3px solid #a87945; }
+.revelar { background: #0004; padding: 4px 8px; border-left: 3px solid #8a653f; }
+.cortador { padding: 8px; border: 1px solid #8a653f; background: #0005; }
+select { background-image: none; }
