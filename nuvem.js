@@ -243,6 +243,8 @@ async function iniciar() {
     const raiz = db.collection(banco, 'combates');
     const referencia = (id) => db.doc(banco, 'combates', id);
     const membro = (id, m) => db.doc(banco, 'combates', id, 'membros', m);
+    // Cópia completa das fichas de jogadores: só o administrador e o próprio dono leem.
+    const detalhe = (id, m) => db.doc(banco, 'combates', id, 'detalhes', m);
     const combates = new Map(); // id -> { id, nome, criadoEm, membros, parar }
 
     const falhou = (erro) => {
@@ -253,7 +255,10 @@ async function iniciar() {
     };
     const entregar = () => App.definirCombates([...combates.values()]
       .sort((a, b) => a.criadoEm - b.criadoEm)
-      .map(({ parar, membros, ...resto }) => ({ ...resto, membros: membros.map((m) => ({ ...m })) })));
+      .map(({ parar, membros, detalhes, ...resto }) => ({
+        ...resto,
+        membros: membros.map((m) => ({ ...m, detalhe: detalhes.get(m.id) })),
+      })));
 
     App.entrarCombates({
       meuUid,
@@ -263,21 +268,29 @@ async function iniciar() {
       },
       apagar(id, membros) {
         const lote = db.writeBatch(banco);
-        membros.forEach((m) => lote.delete(membro(id, m)));
+        membros.forEach((m) => {
+          lote.delete(membro(id, m));
+          lote.delete(detalhe(id, m));
+        });
         lote.delete(referencia(id));
         lote.commit().catch(falhou);
       },
-      adicionar(id, { id: idMembro, ...dados }, participantes) {
+      adicionar(id, { id: idMembro, ...dados }, participantes, completo) {
         const lote = db.writeBatch(banco);
         lote.set(membro(id, idMembro), dados);
+        if (completo) lote.set(detalhe(id, idMembro), { uid: dados.uid, publico: completo });
         lote.update(referencia(id), { participantes });
         lote.commit().catch(falhou);
       },
       remover(id, idMembro, participantes) {
         const lote = db.writeBatch(banco);
         lote.delete(membro(id, idMembro));
+        lote.delete(detalhe(id, idMembro));
         lote.update(referencia(id), { participantes });
         lote.commit().catch(falhou);
+      },
+      atualizarDetalhe(id, idMembro, uid, publico) {
+        db.setDoc(detalhe(id, idMembro), { uid, publico }).catch(falhou);
       },
       atualizarCombate(id, campos) {
         db.updateDoc(referencia(id), campos).catch(falhou);
@@ -319,9 +332,9 @@ async function iniciar() {
           Object.assign(combates.get(d.id), info);
           continue;
         }
-        const combate = { id: d.id, ...info, membros: [], parar: () => {} };
+        const combate = { id: d.id, ...info, membros: [], detalhes: new Map(), parar: () => {} };
         combates.set(d.id, combate);
-        combate.parar = db.onSnapshot(db.collection(banco, 'combates', d.id, 'membros'), (lista) => {
+        const pararMembros = db.onSnapshot(db.collection(banco, 'combates', d.id, 'membros'), (lista) => {
           combate.membros = lista.docs.map((m) => ({ ...m.data(), id: m.id }));
           entregar();
         }, (erro) => {
@@ -330,6 +343,11 @@ async function iniciar() {
           combates.delete(d.id);
           entregar();
         });
+        const pararDetalhes = !ehAdmin ? () => {} : db.onSnapshot(db.collection(banco, 'combates', d.id, 'detalhes'), (lista) => {
+          combate.detalhes = new Map(lista.docs.map((x) => [x.id, x.data().publico]));
+          entregar();
+        }, falhou);
+        combate.parar = () => { pararMembros(); pararDetalhes(); };
       }
       entregar();
     }, falhou);

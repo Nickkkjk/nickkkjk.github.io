@@ -437,3 +437,5 @@ dialog#membro > .cabecalho { justify-content: flex-end; margin-bottom: 6px; }
 .corte i[data-h="0,1"] { left: calc(50% - 9px); bottom: -10px; cursor: ns-resize; }
 .corte i[data-h="-1,0"] { top: calc(50% - 9px); left: -10px; cursor: ew-resize; }
 .corte i[data-h="1,0"] { top: calc(50% - 9px); right: -10px; cursor: ew-resize; }
+
+span.nome-membro { font: 700 1.05rem var(--titulo); text-transform: uppercase; color: var(--destaque); overflow-wrap: anywhere; }

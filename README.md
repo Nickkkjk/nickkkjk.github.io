@@ -78,7 +78,7 @@ Se duas pessoas editarem a mesma ficha ao mesmo tempo, vale a última alteraçã
 ## Combate
 Só o administrador cria e apaga combates (tela de fichas, painel **Combates**) e escolhe quem participa.
 Cada ficha tem a aba **Combate** com os combates em que está.
-- Fichas dos jogadores aparecem completas para os participantes, exceto as **Anotações**, que nunca são compartilhadas.
+- Jogadores veem na lista só nome, foto, nível, Vida, Sanidade e PE dos outros jogadores, e a ficha completa apenas da própria. Só o administrador abre a ficha de qualquer um. As **Anotações** nunca são compartilhadas.
 - Fichas do administrador entram ocultas (só a iniciativa aparece). Libere item por item em **O que os jogadores veem**.
 - A cópia mostrada no combate é atualizada quando o dono da ficha (ou o administrador) a salva com o site aberto.
 - Cada combate tem **Rodada** e **Turno**; **Próximo turno** avança na ordem de iniciativa. Com a caixa marcada, ao fim de cada rodada todos rolam a iniciativa de novo (só quem tem as Perícias visíveis).

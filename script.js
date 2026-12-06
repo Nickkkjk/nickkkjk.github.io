@@ -2161,7 +2161,14 @@ window.addEventListener('pagehide', () => { if (temporizador) gravar(); });
 
 /* Cópia da ficha com apenas o que os outros podem ver. visivel = null mostra tudo.
    O que está oculto nem chega a ser enviado. Anotações nunca são compartilhadas. */
-function instantaneo(f, visivel) {
+function instantaneo(f, visivel, resumo = false) {
+  // Resumo: só o que aparece na lista do combate (nome, foto, nível e barras).
+  if (resumo) {
+    return {
+      nome: f.nome, foto: f.foto, banner: f.banner, nivel: f.nivel,
+      barras: Object.fromEntries(BARRAS.map(([c]) => [c, { atual: f.barras[c].atual, max: f.barras[c].max }])),
+    };
+  }
   const ve = (chave) => !visivel || visivel[chave] === true;
   const dados = {};
   if (ve('nome')) Object.assign(dados, { nome: f.nome, jogador: f.jogador });
@@ -2201,6 +2208,10 @@ function lerPublico(membro) {
 }
 
 const meuMembro = (m) => !!acessoCombate && m.uid === acessoCombate.meuUid;
+/* Jogador vê a ficha completa só da própria; as de outros jogadores são restritas ao administrador.
+   Fichas do administrador (visivel é um objeto) mostram o que ele liberou. */
+const podeVerMembro = (m) => !!acessoCombate?.ehAdmin || meuMembro(m) || (!!m.visivel && typeof m.visivel === 'object');
+const detalheEnviado = new Map(); // "combate/membro" -> última cópia completa enviada
 const fichaLocal = (m) => (meuMembro(m) ? estado.fichas.find((f) => f.id === m.fichaId) : null);
 
 /* Mantém a cópia compartilhada em dia com as fichas deste usuário (e com a visitada, ao salvar). */
@@ -2211,10 +2222,20 @@ function publicarCombates(incluirVisitada = false) {
       let origem = fichaLocal(m);
       if (!origem && incluirVisitada && visitada?.uid === m.uid && visitada.ficha.id === m.fichaId) origem = visitada.ficha;
       if (!origem) continue;
-      const publico = JSON.stringify(instantaneo(origem, m.visivel));
-      if (publico === m.publico) continue;
-      m.publico = publico;
-      acessoCombate.atualizar(combate.id, m.id, { publico });
+      const deJogador = m.visivel === null; // ficha de jogador: a lista só leva o resumo
+      const publico = JSON.stringify(instantaneo(origem, m.visivel, deJogador));
+      if (publico !== m.publico) {
+        m.publico = publico;
+        acessoCombate.atualizar(combate.id, m.id, { publico });
+      }
+      if (deJogador) {
+        const completo = JSON.stringify(instantaneo(origem, null));
+        const chave = `${combate.id}/${m.id}`;
+        if (detalheEnviado.get(chave) !== completo) {
+          detalheEnviado.set(chave, completo);
+          acessoCombate.atualizarDetalhe(combate.id, m.id, m.uid, completo);
+        }
+      }
     }
   }
 }
@@ -2224,7 +2245,9 @@ const origemDe = (uid) => ({ lerImagem: (id) => acessoCombate.lerImagem(uid, id)
 /* O que mostrar de um membro: a própria ficha (completa) ou a cópia compartilhada. */
 function dadosMembro(m) {
   const local = fichaLocal(m);
-  const dados = local ? instantaneo(local, null) : lerPublico(m);
+  // O administrador lê a cópia completa dos jogadores; os demais, só o que a lista mostra.
+  const bruto = acessoCombate?.ehAdmin && m.detalhe ? m.detalhe : m.publico;
+  const dados = local ? instantaneo(local, null) : lerPublico({ publico: bruto });
   return { dados, f: normalizar(dados), nome: ('nome' in dados) ? (texto(dados.nome) || 'Sem nome') : '???' };
 }
 
@@ -2358,14 +2381,16 @@ function linhaMembro(combate, m, atual) {
     el('label', { className: 'iniciativa' }, el('span', {}, 'Iniciativa'), iniciativa),
     foto,
     el('div', { className: 'membro-info' },
-      el('button', { type: 'button', className: 'nome-membro', onclick: () => verMembro(m) }, nome),
+      podeVerMembro(m)
+        ? el('button', { type: 'button', className: 'nome-membro', onclick: () => verMembro(m) }, nome)
+        : el('span', { className: 'nome-membro' }, nome),
       situacao ? el('span', { className: 'etiqueta ' + situacao }, situacao === 'panico' ? 'Pânico' : 'Moral baixa') : null,
       el('div', { className: 'vitais' }, ...vitais)),
     el('div', { className: 'acoes' },
       podeIniciativa && dados.pericias
         ? el('button', { type: 'button', 'data-som': 'nenhum', onclick: () => rolarIniciativa(combate, m) }, 'Rolar iniciativa')
         : null,
-      el('button', { type: 'button', onclick: () => verMembro(m) }, 'Ver ficha'),
+      podeVerMembro(m) ? el('button', { type: 'button', onclick: () => verMembro(m) }, 'Ver ficha') : null,
       admin && meuMembro(m)
         ? el('button', { type: 'button', onclick: () => mostrarFicha(m.fichaId) }, 'Abrir e editar')
         : null,
@@ -2431,11 +2456,16 @@ function formParticipante(combate) {
           fichaId: nova.id,
           iniciativa: null,
           visivel,
-          publico: JSON.stringify(instantaneo(nova, visivel)),
+          publico: JSON.stringify(instantaneo(nova, visivel, !minha)),
         };
         combate.membros.push(membro);
         escolha.fichaId = '';
-        acessoCombate.adicionar(combate.id, membro, [...new Set(combate.membros.map((x) => x.uid))]);
+        let completo = null;
+        if (!minha) {
+          completo = JSON.stringify(instantaneo(nova, null));
+          detalheEnviado.set(`${combate.id}/${membro.id}`, completo);
+        }
+        acessoCombate.adicionar(combate.id, membro, [...new Set(combate.membros.map((x) => x.uid))], completo);
         renderCombates(true);
       },
     }, 'Adicionar ao combate'));
@@ -2509,6 +2539,7 @@ $('#formCombate').addEventListener('submit', (e) => {
 
 /* Janela só de leitura, no mesmo estilo da ficha, com o que está visível de um membro. */
 function verMembro(m) {
+  if (!podeVerMembro(m)) return;
   const { dados, f, nome } = dadosMembro(m);
   const origem = origemDe(m.uid);
   const textoRico = (t) => (t ? el('p', {}, ...formatar(t)) : null);

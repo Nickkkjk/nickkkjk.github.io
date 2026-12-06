@@ -82,6 +82,25 @@ service cloud.firestore {
       }
     }
 
+    // Cópia completa das fichas de jogadores em combate: só o administrador e o dono leem.
+    // Os outros jogadores veem apenas o resumo guardado em "membros".
+    match /combates/{combateId}/detalhes/{membroId} {
+      function participaDoCombate() {
+        return permitido() && request.auth.uid in
+          get(/databases/$(database)/documents/combates/$(combateId)).data.participantes;
+      }
+      function formatoValido() {
+        return request.resource.data.keys().hasOnly(['uid', 'publico'])
+          && request.resource.data.publico is string
+          && request.resource.data.publico.size() < 500000;
+      }
+      allow read: if admin() || (permitido() && resource.data.uid == request.auth.uid);
+      allow create: if admin() || (participaDoCombate() && formatoValido() && request.resource.data.uid == request.auth.uid);
+      allow update: if admin() || (participaDoCombate() && formatoValido()
+        && resource.data.uid == request.auth.uid && request.resource.data.uid == request.auth.uid);
+      allow delete: if admin();
+    }
+
     // Consulta que reúne as fichas de todos (somente administrador).
     match /{caminho=**}/fichas/{fichaId} {
       allow read: if admin();
