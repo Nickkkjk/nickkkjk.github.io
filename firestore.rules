@@ -52,9 +52,34 @@ service cloud.firestore {
     }
 
     // Imagens, uma por documento. O administrador pode trocá-las ao editar uma ficha.
+    // Abrir uma imagem exige saber o código dela (usado para mostrá-las em combate); listar, não é permitido.
     match /usuarios/{uid}/imagens/{imagemId} {
-      allow read, delete: if dono(uid) || admin();
+      allow get: if permitido();
+      allow list, delete: if dono(uid) || admin();
       allow create, update: if (dono(uid) || admin()) && imagemValida();
+    }
+
+    // Combates: só o administrador cria, apaga e escolhe os participantes.
+    match /combates/{combateId} {
+      allow read: if admin() || (permitido() && request.auth.uid in resource.data.participantes);
+      allow create, update, delete: if admin();
+
+      // Cada membro guarda apenas as informações liberadas da ficha.
+      match /membros/{membroId} {
+        function participa() {
+          return permitido() && request.auth.uid in
+            get(/databases/$(database)/documents/combates/$(combateId)).data.participantes;
+        }
+        allow read: if admin() || participa();
+        allow create, delete: if admin();
+        // O jogador só atualiza a iniciativa e a cópia da própria ficha.
+        allow update: if admin() || (participa()
+          && resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['iniciativa', 'publico'])
+          && (request.resource.data.iniciativa == null || request.resource.data.iniciativa is number)
+          && request.resource.data.publico is string
+          && request.resource.data.publico.size() < 500000);
+      }
     }
 
     // Consulta que reúne as fichas de todos (somente administrador).

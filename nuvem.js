@@ -238,11 +238,102 @@ async function iniciar() {
     };
   }
 
+  /* Combates: o administrador cria e apaga; os demais só veem aqueles em que participam. */
+  function acompanharCombates(meuUid, ehAdmin, vivo) {
+    const raiz = db.collection(banco, 'combates');
+    const referencia = (id) => db.doc(banco, 'combates', id);
+    const membro = (id, m) => db.doc(banco, 'combates', id, 'membros', m);
+    const combates = new Map(); // id -> { id, nome, criadoEm, membros, parar }
+
+    const falhou = (erro) => {
+      console.error(erro);
+      if (vivo()) {
+        App.avisoCombates(`Erro no combate (${erro.code}). Confira se o firestore.rules atualizado foi publicado.`);
+      }
+    };
+    const entregar = () => App.definirCombates([...combates.values()]
+      .sort((a, b) => a.criadoEm - b.criadoEm)
+      .map(({ id, nome, criadoEm, membros }) => ({ id, nome, criadoEm, membros: membros.map((m) => ({ ...m })) })));
+
+    App.entrarCombates({
+      meuUid,
+      ehAdmin,
+      criar(nome) {
+        db.setDoc(db.doc(raiz), { nome: nome.slice(0, 80), criadoEm: Date.now(), participantes: [] }).catch(falhou);
+      },
+      apagar(id, membros) {
+        const lote = db.writeBatch(banco);
+        membros.forEach((m) => lote.delete(membro(id, m)));
+        lote.delete(referencia(id));
+        lote.commit().catch(falhou);
+      },
+      adicionar(id, { id: idMembro, ...dados }, participantes) {
+        const lote = db.writeBatch(banco);
+        lote.set(membro(id, idMembro), dados);
+        lote.update(referencia(id), { participantes });
+        lote.commit().catch(falhou);
+      },
+      remover(id, idMembro, participantes) {
+        const lote = db.writeBatch(banco);
+        lote.delete(membro(id, idMembro));
+        lote.update(referencia(id), { participantes });
+        lote.commit().catch(falhou);
+      },
+      atualizar(id, idMembro, campos) {
+        db.updateDoc(membro(id, idMembro), campos).catch(falhou);
+      },
+      async lerImagem(uid, id) {
+        const documento = await db.getDoc(db.doc(banco, 'usuarios', uid, 'imagens', id));
+        return documento.exists() ? documento.data().dados : '';
+      },
+      async listarFichas(uid) {
+        const foto = await db.getDocs(db.collection(banco, 'usuarios', uid, 'fichas'));
+        return foto.docs.map((d) => {
+          try {
+            return App.normalizar({ ...JSON.parse(d.data().dados), id: d.id });
+          } catch {
+            return null;
+          }
+        }).filter(Boolean);
+      },
+    });
+
+    const consulta = ehAdmin ? raiz : db.query(raiz, db.where('participantes', 'array-contains', meuUid));
+    const parar = db.onSnapshot(consulta, (foto) => {
+      const presentes = new Set(foto.docs.map((d) => d.id));
+      for (const [id, c] of combates) {
+        if (!presentes.has(id)) { c.parar(); combates.delete(id); }
+      }
+      for (const d of foto.docs) {
+        const { nome, criadoEm } = d.data();
+        if (combates.has(d.id)) {
+          Object.assign(combates.get(d.id), { nome, criadoEm });
+          continue;
+        }
+        const combate = { id: d.id, nome, criadoEm, membros: [], parar: () => {} };
+        combates.set(d.id, combate);
+        combate.parar = db.onSnapshot(db.collection(banco, 'combates', d.id, 'membros'), (lista) => {
+          combate.membros = lista.docs.map((m) => ({ ...m.data(), id: m.id }));
+          entregar();
+        }, (erro) => {
+          // Ao ser retirado do combate, o acesso é negado antes de a lista atualizar.
+          if (erro.code !== 'permission-denied') falhou(erro);
+          combates.delete(d.id);
+          entregar();
+        });
+      }
+      entregar();
+    }, falhou);
+
+    return () => { parar(); combates.forEach((c) => c.parar()); combates.clear(); };
+  }
+
   /* Liga a coleção de fichas do usuário ao site. Retorna a função que desliga. */
   function sincronizar(uid, ehAdmin) {
     let ligado = false;
     let ativo = true;
     let gestor = null;
+    let pararCombates = null;
     const vivo = () => ativo;
 
     const falhou = (erro) => {
@@ -278,6 +369,7 @@ async function iniciar() {
       App.status('Conectado. Fichas sincronizadas.');
       if (copiar) adaptador.enviar(fichas);
       gestor?.iniciar();
+      pararCombates = acompanharCombates(uid, ehAdmin, vivo);
     }
 
     aviso('Carregando fichas da nuvem…');
@@ -305,6 +397,6 @@ async function iniciar() {
       if (alteradas.length || removidas.length) App.aplicarRemoto(alteradas, removidas);
     }, falhou);
 
-    return () => { ativo = false; desligar(); gestor?.parar(); };
+    return () => { ativo = false; desligar(); gestor?.parar(); pararCombates?.(); };
   }
 }

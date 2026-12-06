@@ -355,3 +355,44 @@ ul.moedas > li > span { white-space: pre-wrap; overflow-wrap: anywhere; padding-
 .aviso-visita { margin: 10px auto 0; width: fit-content; max-width: calc(100% - 20px); padding: 6px 14px; background: #3d2a08; border: 1px solid var(--destaque); color: #ffe3a6; text-align: center; }
 .aviso-visita:empty, body.na-lista .aviso-visita { display: none; }
 body.visitando :is(#btnNova, #btnImportar, #btnDuplicar, #btnExcluir) { display: none; }
+
+/* ---------- Chance de corrosão ---------- */
+.chance-corrosao strong { display: block; text-align: center; font: 700 2rem var(--titulo); color: var(--fraco); }
+.chance-corrosao strong.ativa { color: var(--perigo); }
+.chance-corrosao .preenchimento { background: var(--perigo); }
+
+/* ---------- Combate ---------- */
+#avisoCombates:empty, #avisoCombatesMestre:empty { display: none; }
+.combate { margin-top: 12px; padding-top: 4px; border-top: 3px double #a87945; }
+.combate h3 { font-size: 1.1rem; overflow-wrap: anywhere; }
+.membros { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
+.membro { display: grid; grid-template-columns: 76px 56px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px; background: var(--campo); border: 1px solid var(--borda); }
+.membro.meu { border-color: var(--destaque); }
+.iniciativa { display: grid; justify-items: center; gap: 2px; font-size: .7rem; color: var(--fraco); }
+.iniciativa input, .iniciativa strong { text-align: center; font: 700 1.3rem var(--titulo); color: var(--texto); }
+.foto-membro { width: 56px; height: 56px; border-radius: 50%; border: 2px solid #a87945; background: #0b0807; overflow: hidden; }
+.foto-membro img { width: 100%; height: 100%; object-fit: cover; }
+button.nome-membro:not(.primario) { background: none; border: 0; padding: 0; font: 700 1.05rem var(--titulo); text-transform: uppercase; color: var(--destaque); white-space: normal; text-align: left; overflow-wrap: anywhere; }
+.membro .etiqueta { margin-left: 8px; }
+.etiqueta.moral { color: var(--energia); border-color: var(--energia); }
+.etiqueta.panico { color: var(--perigo); border-color: var(--perigo); }
+.vitais { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 4px; font-size: .8rem; }
+.vital .trilho { height: 8px; margin: 2px 0 0; }
+.membro .acoes { flex-direction: column; }
+.membro .acoes button { font-size: .8rem; padding: 3px 8px; }
+.revelar { grid-column: 1 / -1; }
+.revelar summary { cursor: pointer; color: var(--destaque); font-size: .85rem; }
+.revelar .passos { margin: 6px 0; }
+.opcoes-visiveis { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px; font-size: .85rem; }
+.opcoes-visiveis label { display: flex; align-items: center; gap: 6px; }
+.opcoes-visiveis input { width: auto; }
+dialog#membro { width: min(640px, 96vw); max-height: 90vh; overflow-y: auto; }
+#membroDados p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0; }
+#membroDados .variante { margin-bottom: 6px; }
+#membroDados .moldura-ego { width: 90px; }
+#membroDados .moldura-item { width: 70px; }
+@media (max-width: 640px) {
+  .membro { grid-template-columns: 70px 56px minmax(0, 1fr); }
+  .membro .acoes { grid-column: 1 / -1; flex-direction: row; justify-content: flex-start; }
+  .membro .vitais { grid-template-columns: 1fr; }
+}

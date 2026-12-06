@@ -14,6 +14,14 @@ const BANNERS = {
   pilgrimage: 'Peregrinação da Compaixão', nightsky: 'Céu Noturno Projetado',
 };
 const MOEDAS_MAXIMAS = 10;
+// Informações que podem ser mostradas ou ocultadas em combate.
+const CAMPOS_COMBATE = [
+  ['nome', 'Nome'], ['foto', 'Foto'], ['nivel', 'Nível'], ['vida', 'Vida'], ['sanidade', 'Sanidade'],
+  ['energia', 'PE (Energia)'], ['humanitas', 'Humanitas'], ['atributos', 'Atributos'], ['defesa', 'Defesa'],
+  ['resistencias', 'Resistências e fraquezas'], ['efeitos', 'Efeitos'], ['pericias', 'Perícias'],
+  ['habilidades', 'Habilidades'], ['ataques', 'Ataques'], ['egos', 'E.G.O.s'], ['presentes', 'Presentes'],
+  ['itens', 'Inventário'], ['panico', 'Tipo de Pânico'],
+];
 // Fórmulas padrão: máximo no nível 1 (base) e ganho por nível seguinte. Cada ficha pode alterar as suas.
 const FORMULAS = {
   vida: { base: '16+Vigor', nivel: '3+Vigor' },
@@ -187,16 +195,16 @@ async function prepararImagem(arquivo, { recortar = true } = {}) {
   }
 }
 
-function molduraEgo({ afinidade, imagem }, dados) {
-  const foto = dados === undefined ? elementoImagem(imagem, 'foto') : el('img', { className: 'foto', alt: '' });
+function molduraEgo({ afinidade, imagem }, dados, origem) {
+  const foto = dados === undefined ? elementoImagem(imagem, 'foto', origem) : el('img', { className: 'foto', alt: '' });
   if (dados) foto.src = dados;
   else if (dados === '') foto.hidden = true;
   return el('div', { className: 'moldura-ego' + (afinidade ? '' : ' sem-afinidade') }, foto,
     afinidade ? el('img', { className: 'borda', src: `ui/E.G.O_Border_${AFINIDADES[afinidade]}.webp`, alt: afinidade }) : null);
 }
 
-function molduraItem({ imagem }, dados) {
-  const foto = dados === undefined ? elementoImagem(imagem, 'foto') : el('img', { className: 'foto', alt: '' });
+function molduraItem({ imagem }, dados, origem) {
+  const foto = dados === undefined ? elementoImagem(imagem, 'foto', origem) : el('img', { className: 'foto', alt: '' });
   if (dados) foto.src = dados;
   else if (dados === '') foto.hidden = true;
   return el('div', { className: 'moldura-item' }, el('img', { className: 'borda', src: 'ui/Item_Frame.webp', alt: '' }), foto);
@@ -300,7 +308,7 @@ function normalizar(f = {}) {
     atributos,
     barras,
     nivel,
-    humanitas: { max: humanitasMax, atual: limitar(numero(f.humanitas?.atual), 0, humanitasMax) },
+    humanitas: { max: humanitasMax, atual: Math.max(0, numero(f.humanitas?.atual)) },
     foto: idImagem(f.foto),
     banner: Object.hasOwn(BANNERS, f.banner) ? f.banner : 'limbus',
     defesa: numero(f.defesa, 10),
@@ -374,6 +382,8 @@ let gestor = null; // só o administrador: { verConta(uid) }
 let semPerfil = []; // contas com fichas que ainda não gravaram nome e e-mail
 let contaAberta = null;
 let contaCarregando = false;
+let acessoCombate = null; // operações de combate na nuvem
+let combates = []; // [{ id, nome, criadoEm, membros: [...] }]
 let bloqueado = false; // true se há dados salvos ilegíveis que não podem ser sobrescritos
 
 function carregar() {
@@ -403,6 +413,7 @@ function gravar() {
   if (nuvem) {
     nuvem.enviar(estado.fichas);
     visitada?.adaptador.enviar([visitada.ficha]);
+    publicarCombates(true);
     return;
   }
   try {
@@ -489,6 +500,7 @@ function barra(chave, rotulo, emEdicao) {
       atual.value = b.atual;
       desenhar();
       renderPanico();
+      renderCorrosao();
     };
     atual.addEventListener('change', () => {
       b.atual = limitar(numero(atual.value), 0, b.max);
@@ -551,6 +563,7 @@ function renderBarras() {
     : [];
   $('#barras').replaceChildren(...dica, ...BARRAS.map(([chave, rotulo]) => barra(chave, rotulo, emEdicao)));
   renderPanico();
+  renderCorrosao();
 }
 
 /* Moral baixa: metade da Sanidade ou menos. Pânico: Sanidade zerada. */
@@ -558,6 +571,22 @@ function estadoSanidade({ atual, max }) {
   if (!max) return '';
   if (atual <= 0) return 'panico';
   return atual <= max / 2 ? 'moral' : '';
+}
+
+/* 0% até 50% de Sanidade; abaixo disso, cada 1% a menos soma 2% de chance. */
+function chanceCorrosao({ atual, max }) {
+  if (!max) return 0;
+  return limitar((50 - Math.round((atual / max) * 100)) * 2, 0, 100);
+}
+
+function renderCorrosao() {
+  const chance = chanceCorrosao(ficha.barras.sanidade);
+  const enchimento = el('div', { className: 'preenchimento' });
+  enchimento.style.width = chance + '%';
+  $('#chanceCorrosao').replaceChildren(
+    el('strong', { className: chance ? 'ativa' : '' }, chance + '%'),
+    el('div', { className: 'trilho' }, enchimento),
+    el('p', { className: 'dica' }, 'Cada 1% de Sanidade abaixo de 50% soma 2%.'));
 }
 
 function renderPanico() {
@@ -590,19 +619,23 @@ function renderPanico() {
   $('#panico').replaceChildren(...partes);
 }
 
-/* Quanto maior a Humanitas em relação à máxima, mais perigo. */
+/* A Humanitas pode passar do limite; o perigo sobe um nível a cada limite completo. */
+const PERIGOS = ['Estável', 'Instável', 'Perigo', 'Crítico'];
+const CORES_PERIGO = ['#4fdd5a', '#ffd23f', '#ff8b2b', '#ff3d33'];
+const nivelPerigo = ({ atual, max }) => (max ? Math.min(3, Math.floor(atual / max)) : 0);
+
 function renderHumanitas() {
   const h = ficha.humanitas;
-  const razao = h.max ? h.atual / h.max : 0;
-  const perigo = razao >= 1 ? 'Crítico' : razao >= 0.75 ? 'Perigo' : razao >= 0.5 ? 'Instável' : 'Estável';
-  const cor = `hsl(${Math.round(120 * (1 - razao))} 85% 55%)`;
+  const nivel = nivelPerigo(h);
+  const perigo = PERIGOS[nivel];
+  const cor = CORES_PERIGO[nivel];
   let fracao = [el('strong', {}, String(h.atual)), el('span', {}, '/'), el('strong', {}, String(h.max))];
   if (editando.has('humanitas')) {
     const atual = el('input', { type: 'number', min: 0, value: h.atual, ariaLabel: 'Humanitas atual' });
     const max = el('input', { type: 'number', min: 0, value: h.max, ariaLabel: 'Humanitas máxima' });
     const aplicar = () => {
       h.max = Math.max(0, numero(max.value));
-      h.atual = limitar(numero(atual.value), 0, h.max);
+      h.atual = Math.max(0, numero(atual.value));
       renderHumanitas();
       salvar();
     };
@@ -615,16 +648,17 @@ function renderHumanitas() {
     fracao = [atual, el('span', {}, '/'), max];
   }
   const enchimento = el('div', { className: 'preenchimento' });
-  enchimento.style.width = Math.min(100, razao * 100) + '%';
+  // a barra completa vale três vezes o limite (início do nível Crítico)
+  enchimento.style.width = (h.max ? Math.min(100, (h.atual / (3 * h.max)) * 100) : 0) + '%';
   enchimento.style.background = cor;
-  const bloco = el('div', { className: 'humanitas' + (razao >= 0.75 ? ' alerta' : '') },
+  const bloco = el('div', { className: 'humanitas' + (nivel >= 2 ? ' alerta' : '') },
     el('div', { className: 'fracao' }, ...fracao),
     el('div', { className: 'trilho' }, enchimento),
     el('div', { className: 'perigo-texto' }, perigo),
     el('div', { className: 'passos dois' }, ...[-1, 1].map((d) => el('button', {
       type: 'button',
       ariaLabel: `Humanitas ${d > 0 ? '+1' : '-1'}`,
-      onclick: () => { h.atual = limitar(h.atual + d, 0, h.max); renderHumanitas(); salvar(); },
+      onclick: () => { h.atual = Math.max(0, h.atual + d); renderHumanitas(); salvar(); },
     }, d > 0 ? '+1' : '−1'))));
   bloco.style.setProperty('--cor', cor);
   $('#humanitas').replaceChildren(bloco);
@@ -1421,6 +1455,7 @@ const RENDER = {
   notas: renderNotas,
   moeda: renderMoeda,
   efeitos: renderAtivos,
+  combate: () => renderCombates(),
 };
 
 function remover(tipo, item) {
@@ -2004,6 +2039,355 @@ rotuloSom();
 $('#fecharRolagem').addEventListener('click', () => { $('#rolagem').hidden = true; });
 window.addEventListener('pagehide', () => { if (temporizador) gravar(); });
 
+/* ---------- Combate ---------- */
+
+/* Cópia da ficha com apenas o que os outros podem ver. visivel = null mostra tudo.
+   O que está oculto nem chega a ser enviado. Anotações nunca são compartilhadas. */
+function instantaneo(f, visivel) {
+  const ve = (chave) => !visivel || visivel[chave] === true;
+  const dados = {};
+  if (ve('nome')) Object.assign(dados, { nome: f.nome, jogador: f.jogador });
+  if (ve('foto')) dados.foto = f.foto;
+  if (ve('nivel')) dados.nivel = f.nivel;
+  dados.barras = Object.fromEntries(BARRAS.filter(([c]) => ve(c))
+    .map(([c]) => [c, { atual: f.barras[c].atual, max: f.barras[c].max }]));
+  if (ve('defesa')) Object.assign(dados, { defesa: f.defesa, esquiva: f.esquiva, bloqueio: f.bloqueio });
+  if (ve('resistencias')) Object.assign(dados, { resistencias: f.resistencias, fraquezas: f.fraquezas });
+  for (const chave of ['humanitas', 'atributos', 'efeitos', 'pericias', 'habilidades', 'ataques', 'presentes', 'itens', 'panico']) {
+    if (ve(chave)) dados[chave] = f[chave];
+  }
+  if (ve('egos')) {
+    // Só a variação em uso vai junto, para não revelar a outra.
+    dados.egos = f.egos.map((e) => ({
+      ...e,
+      normal: e.emCorrosao ? '' : e.normal,
+      moedas: e.emCorrosao ? [] : e.moedas,
+      corrosao: e.emCorrosao ? e.corrosao : '',
+      moedasCorrosao: e.emCorrosao ? e.moedasCorrosao : [],
+    }));
+  }
+  return dados;
+}
+
+function lerPublico(membro) {
+  try {
+    const dados = JSON.parse(membro.publico);
+    return dados && typeof dados === 'object' ? dados : {};
+  } catch {
+    return {};
+  }
+}
+
+const meuMembro = (m) => !!acessoCombate && m.uid === acessoCombate.meuUid;
+const fichaLocal = (m) => (meuMembro(m) ? estado.fichas.find((f) => f.id === m.fichaId) : null);
+
+/* Mantém a cópia compartilhada em dia com as fichas deste usuário (e com a visitada, ao salvar). */
+function publicarCombates(incluirVisitada = false) {
+  if (!acessoCombate) return;
+  for (const combate of combates) {
+    for (const m of combate.membros) {
+      let origem = fichaLocal(m);
+      if (!origem && incluirVisitada && visitada?.uid === m.uid && visitada.ficha.id === m.fichaId) origem = visitada.ficha;
+      if (!origem) continue;
+      const publico = JSON.stringify(instantaneo(origem, m.visivel));
+      if (publico === m.publico) continue;
+      m.publico = publico;
+      acessoCombate.atualizar(combate.id, m.id, { publico });
+    }
+  }
+}
+
+const origemDe = (uid) => ({ lerImagem: (id) => acessoCombate.lerImagem(uid, id) });
+
+/* O que mostrar de um membro: a própria ficha (completa) ou a cópia compartilhada. */
+function dadosMembro(m) {
+  const local = fichaLocal(m);
+  const dados = local ? instantaneo(local, null) : lerPublico(m);
+  return { dados, f: normalizar(dados), nome: ('nome' in dados) ? (texto(dados.nome) || 'Sem nome') : '???' };
+}
+
+function rolarIniciativa(combate, m) {
+  const { dados, f, nome } = dadosMembro(m);
+  const pericia = dados.pericias && f.pericias.find((p) => p.nome === 'Iniciativa');
+  if (!pericia) return;
+  const rolagens = Array.from({ length: pericia.dados }, () => rolar(20));
+  const maior = Math.max(...rolagens);
+  const total = maior + totalFixo(pericia);
+  mostrarRolagem('Iniciativa de ' + nome, rolagens, rolagens.indexOf(maior), `${maior} ${comSinal(totalFixo(pericia))} = ${total}`);
+  mudarMembro(combate, m, { iniciativa: total });
+}
+
+function mudarMembro(combate, m, campos) {
+  Object.assign(m, campos);
+  acessoCombate.atualizar(combate.id, m.id, campos);
+  renderCombates(true);
+}
+
+function mudarVisivel(combate, m, visivel) {
+  const origem = fichaLocal(m);
+  if (!origem) return;
+  mudarMembro(combate, m, { visivel, publico: JSON.stringify(instantaneo(origem, visivel)) });
+}
+
+const revelando = new Set(); // membros com o quadro "O que os jogadores veem" aberto
+
+function linhaMembro(combate, m) {
+  const admin = acessoCombate.ehAdmin;
+  const { dados, f, nome } = dadosMembro(m);
+  const podeIniciativa = admin || meuMembro(m);
+
+  let iniciativa = el('strong', {}, m.iniciativa ?? '–');
+  if (podeIniciativa) {
+    iniciativa = el('input', { type: 'number', value: m.iniciativa ?? '', ariaLabel: 'Iniciativa de ' + nome });
+    iniciativa.addEventListener('change', () => {
+      mudarMembro(combate, m, { iniciativa: iniciativa.value === '' ? null : numero(iniciativa.value) });
+    });
+  }
+
+  const vitais = [['vida', 'Vida'], ['sanidade', 'Sanidade'], ['energia', 'PE']].map(([chave, rotulo]) => {
+    const b = dados.barras?.[chave];
+    const [atual, max] = [numero(b?.atual), numero(b?.max)];
+    const enchimento = el('div', { className: 'preenchimento' });
+    enchimento.style.width = (b && max ? limitar((atual / max) * 100, 0, 100) : 0) + '%';
+    enchimento.style.background = `var(--${chave})`;
+    return el('div', { className: 'vital' },
+      el('span', {}, rotulo, ' ', el('b', {}, b ? `${atual}/${max}` : '???')),
+      el('div', { className: 'trilho' }, enchimento));
+  });
+
+  const situacao = dados.barras?.sanidade ? estadoSanidade(dados.barras.sanidade) : '';
+  const foto = el('div', { className: 'foto-membro' }, f.foto ? elementoImagem(f.foto, 'foto', origemDe(m.uid)) : null);
+
+  let controles = null;
+  if (admin && meuMembro(m)) {
+    const visivel = m.visivel || {};
+    const todos = (valor) => Object.fromEntries(CAMPOS_COMBATE.map(([c]) => [c, valor]));
+    const chave = `${combate.id}/${m.id}`;
+    controles = el('details', {
+      className: 'revelar',
+      open: revelando.has(chave),
+      ontoggle: (e) => { revelando[e.target.open ? 'add' : 'delete'](chave); },
+    },
+    el('summary', {}, 'O que os jogadores veem'),
+    el('div', { className: 'passos dois' },
+      el('button', { type: 'button', onclick: () => mudarVisivel(combate, m, todos(true)) }, 'Mostrar tudo'),
+      el('button', { type: 'button', onclick: () => mudarVisivel(combate, m, {}) }, 'Ocultar tudo')),
+    el('div', { className: 'opcoes-visiveis' }, ...CAMPOS_COMBATE.map(([campo, rotulo]) => el('label', {},
+      el('input', {
+        type: 'checkbox',
+        checked: visivel[campo] === true,
+        onchange: (e) => mudarVisivel(combate, m, { ...visivel, [campo]: e.target.checked }),
+      }), rotulo))));
+  }
+
+  return el('li', { className: 'membro' + (meuMembro(m) && !admin ? ' meu' : '') },
+    el('label', { className: 'iniciativa' }, el('span', {}, 'Iniciativa'), iniciativa),
+    foto,
+    el('div', { className: 'membro-info' },
+      el('button', { type: 'button', className: 'nome-membro', onclick: () => verMembro(m) }, nome),
+      situacao ? el('span', { className: 'etiqueta ' + situacao }, situacao === 'panico' ? 'Pânico' : 'Moral baixa') : null,
+      el('div', { className: 'vitais' }, ...vitais)),
+    el('div', { className: 'acoes' },
+      podeIniciativa && dados.pericias
+        ? el('button', { type: 'button', 'data-som': 'nenhum', onclick: () => rolarIniciativa(combate, m) }, 'Rolar iniciativa')
+        : null,
+      el('button', { type: 'button', onclick: () => verMembro(m) }, 'Ver ficha'),
+      admin && meuMembro(m)
+        ? el('button', { type: 'button', onclick: () => mostrarFicha(m.fichaId) }, 'Abrir e editar')
+        : null,
+      admin ? el('button', {
+        type: 'button', className: 'perigo',
+        onclick: () => {
+          if (!confirm(`Tirar ${nome} do combate?`)) return;
+          combate.membros = combate.membros.filter((x) => x !== m);
+          acessoCombate.remover(combate.id, m.id, [...new Set(combate.membros.map((x) => x.uid))]);
+          renderCombates(true);
+        },
+      }, 'Tirar') : null),
+    controles);
+}
+
+/* Administrador: escolhe a conta e a ficha que entram no combate. */
+const escolhas = new Map(); // combate -> { uid, fichaId, fichas }
+
+function formParticipante(combate) {
+  if (!escolhas.has(combate.id)) escolhas.set(combate.id, { uid: '', fichaId: '', fichas: [] });
+  const escolha = escolhas.get(combate.id);
+  const outros = [...new Set([...donos.keys(), ...semPerfil])].filter((uid) => uid !== acessoCombate.meuUid);
+  const conta = el('select', { ariaLabel: 'Conta' },
+    el('option', { value: '' }, 'Escolha a conta…'),
+    el('option', { value: acessoCombate.meuUid }, 'Minhas fichas'),
+    ...outros.map((uid) => el('option', { value: uid }, nomeDoDono(uid))));
+  conta.value = escolha.uid;
+  conta.addEventListener('change', async () => {
+    Object.assign(escolha, { uid: conta.value, fichaId: '', fichas: [] });
+    conta.blur();
+    if (!escolha.uid) return renderCombates(true);
+    const uid = escolha.uid;
+    try {
+      const fichas = uid === acessoCombate.meuUid ? estado.fichas : await acessoCombate.listarFichas(uid);
+      if (escolha.uid === uid) escolha.fichas = fichas;
+    } catch (erro) {
+      console.error(erro);
+      alert('Não foi possível ler as fichas dessa conta.');
+    }
+    renderCombates(true);
+  });
+
+  const livres = escolha.fichas.filter((f) => !combate.membros.some((m) => m.uid === escolha.uid && m.fichaId === f.id));
+  const lista_ = el('select', { ariaLabel: 'Ficha', disabled: !livres.length },
+    el('option', { value: '' }, livres.length ? 'Escolha a ficha…' : 'Sem fichas disponíveis'),
+    ...livres.map((f) => el('option', { value: f.id }, f.nome || 'Ficha sem nome')));
+  lista_.value = livres.some((f) => f.id === escolha.fichaId) ? escolha.fichaId : '';
+  lista_.addEventListener('change', () => { escolha.fichaId = lista_.value; });
+
+  return el('div', { className: 'linha-form' },
+    rotulado('Conta', conta, 'cresce'),
+    rotulado('Ficha', lista_, 'cresce'),
+    el('button', {
+      type: 'button', className: 'primario',
+      onclick: () => {
+        const nova = livres.find((f) => f.id === lista_.value);
+        if (!nova) return;
+        const minha = escolha.uid === acessoCombate.meuUid;
+        const visivel = minha ? {} : null; // as do mestre entram ocultas
+        const membro = {
+          id: `${escolha.uid}_${nova.id}`,
+          uid: escolha.uid,
+          fichaId: nova.id,
+          iniciativa: null,
+          visivel,
+          publico: JSON.stringify(instantaneo(nova, visivel)),
+        };
+        combate.membros.push(membro);
+        escolha.fichaId = '';
+        acessoCombate.adicionar(combate.id, membro, [...new Set(combate.membros.map((x) => x.uid))]);
+        renderCombates(true);
+      },
+    }, 'Adicionar ao combate'));
+}
+
+function blocoCombate(combate) {
+  const admin = acessoCombate.ehAdmin;
+  const ordem = [...combate.membros].sort((a, b) =>
+    (b.iniciativa ?? -Infinity) - (a.iniciativa ?? -Infinity) || a.id.localeCompare(b.id));
+  return el('article', { className: 'combate' },
+    el('div', { className: 'cabecalho' },
+      el('h3', {}, combate.nome),
+      admin ? el('button', {
+        type: 'button', className: 'perigo',
+        onclick: () => {
+          if (!confirm(`Apagar o combate "${combate.nome}"?`)) return;
+          combates = combates.filter((c) => c !== combate);
+          acessoCombate.apagar(combate.id, combate.membros.map((m) => m.id));
+          renderCombates(true);
+        },
+      }, 'Apagar combate') : null),
+    ordem.length ? el('ol', { className: 'membros' }, ...ordem.map((m) => linhaMembro(combate, m))) : vazio('Ninguém neste combate ainda.'),
+    admin ? formParticipante(combate) : null);
+}
+
+let combatePendente = false;
+
+/* Não redesenha enquanto alguém digita ou escolhe numa lista, a não ser que "agora" peça. */
+function renderCombates(agora = false) {
+  const foco = document.activeElement;
+  if (!agora && foco?.closest('#combatesFicha, #combatesMestre') && foco.matches('input[type="number"], input:not([type]), select')) {
+    combatePendente = true;
+    return;
+  }
+  combatePendente = false;
+  const ehAdmin = !!acessoCombate?.ehAdmin;
+  $('#painelCombates').hidden = !ehAdmin;
+  $('#combatesMestre').replaceChildren(...(!ehAdmin ? []
+    : combates.length ? combates.map(blocoCombate) : [vazio('Nenhum combate criado.')]));
+
+  const dono = visitada ? visitada.uid : acessoCombate?.meuUid;
+  const meus = combates.filter((c) => c.membros.some((m) => m.uid === dono && m.fichaId === ficha?.id));
+  $('#combatesFicha').replaceChildren(...(meus.length ? meus.map(blocoCombate)
+    : [vazio('Este personagem não está em nenhum combate.')]));
+}
+
+document.addEventListener('focusout', () => setTimeout(() => { if (combatePendente) renderCombates(); }, 0));
+
+$('#formCombate').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const campo = e.target.elements.nomeCombate;
+  const nome = campo.value.trim();
+  if (!nome || !acessoCombate?.ehAdmin) return;
+  acessoCombate.criar(nome);
+  campo.value = '';
+});
+
+/* Janela só de leitura com as informações visíveis de um membro. */
+function verMembro(m) {
+  const { dados, f, nome } = dadosMembro(m);
+  const origem = origemDe(m.uid);
+  const blocos = [];
+  const secao = (titulo, ...conteudo) => blocos.push(el('section', {}, el('h3', {}, titulo), ...conteudo));
+  const textoRico = (t) => (t ? el('p', {}, ...formatar(t)) : null);
+  const item = (titulo, ...conteudo) => el('div', { className: 'variante' }, el('div', { className: 'titulo' }, ...titulo), ...conteudo);
+  const pares = (l) => (l.length ? l.map((x) => `${x.nome} ${x.valor}`).join(', ') : 'nenhuma');
+  const algum = (l, montar) => (l.length ? l.map(montar) : [vazio('Nada.')]);
+
+  if (f.foto) blocos.push(el('div', { className: 'retrato' }, elementoImagem(f.foto, 'foto', origem)));
+  if ('nivel' in dados) blocos.push(el('p', {}, 'Nível ' + f.nivel));
+  const barras = [['vida', 'Vida'], ['sanidade', 'Sanidade'], ['energia', 'PE (Energia)']]
+    .filter(([c]) => dados.barras?.[c])
+    .map(([c, r]) => el('div', {}, `${r}: ${numero(dados.barras[c].atual)}/${numero(dados.barras[c].max)}`));
+  if (barras.length) secao('Status', ...barras);
+  if (dados.humanitas) secao('Humanitas', el('p', {}, `${f.humanitas.atual}/${f.humanitas.max} · ${PERIGOS[nivelPerigo(f.humanitas)]}`));
+  if (dados.atributos) secao('Atributos', el('p', {}, ATRIBUTOS.map((a) => `${a} ${f.atributos[a]}`).join(' · ')));
+  if ('defesa' in dados) secao('Defesa', el('p', {}, `Defesa ${f.defesa} · Esquiva ${f.esquiva} · Bloqueio ${f.bloqueio}`));
+  if (dados.resistencias) {
+    secao('Resistências e fraquezas', el('p', {}, 'Resistências: ' + pares(f.resistencias)),
+      el('p', {}, 'Fraquezas: ' + pares(f.fraquezas || [])));
+  }
+  if (dados.efeitos) {
+    secao('Efeitos', ...algum(f.efeitos, (e) => {
+      const def = efeitos.get(chaveEfeito(e.nome));
+      const numeros = [['contador', 'Contador'], ['potencia', 'Potência']]
+        .filter(([c]) => maximoEfeito(def, c)).map(([c, r]) => `${r} ${e[c]}`).join(' · ');
+      return el('div', {}, def ? marcaEfeito(def) : e.nome, ' ', numeros);
+    }));
+  }
+  if (dados.pericias) {
+    secao('Perícias', ...algum(f.pericias, (p) => el('div', {},
+      `${p.nome}: ${p.dados}d20 ${comSinal(totalFixo(p))}`)));
+  }
+  if (dados.habilidades) secao('Habilidades', ...algum(f.habilidades, (h) => item([el('strong', {}, h.nome)], textoRico(h.descricao))));
+  if (dados.ataques) {
+    const golpeLido = (g) => item([iconeAtaque(g), el('strong', {}, g.nome), el('span', { className: 'etiqueta' }, resumoGolpe(g) || 'Ataque')],
+      textoRico(g.descricao), listaMoedas(g.moedas));
+    secao('Ataques', ...algum(f.ataques.flatMap((a) => [a, ...a.variantes]), golpeLido));
+  }
+  if (dados.egos) {
+    secao('E.G.O.s', ...algum(f.egos, (e) => item(
+      [molduraEgo(e, undefined, origem), seloRisco(e.classe), el('strong', {}, e.nome),
+        e.emCorrosao ? el('span', { className: 'etiqueta' }, 'Corrosão') : null],
+      textoRico(e.emCorrosao ? e.corrosao : e.normal),
+      listaCustos(e.custos, e.custoSanidade),
+      listaMoedas(e.emCorrosao ? e.moedasCorrosao : e.moedas))));
+  }
+  if (dados.presentes) secao('Presentes', ...algum(f.presentes, (p) => item([seloRisco(p.classe), el('strong', {}, p.nome)], textoRico(p.descricao))));
+  if (dados.itens) {
+    secao('Inventário', ...algum(f.itens, (i) => item(
+      [i.imagem ? molduraItem(i, undefined, origem) : null, el('strong', {}, i.nome)], textoRico(i.descricao))));
+  }
+  if (dados.panico) {
+    secao('Tipo de Pânico', el('strong', {}, f.panico.nome || 'Sem nome'),
+      el('p', {}, el('b', {}, 'Moral baixa: '), ...formatar(f.panico.moral || '—')),
+      el('p', {}, el('b', {}, 'Pânico: '), ...formatar(f.panico.panico || '—')));
+  }
+
+  $('#membroNome').textContent = nome;
+  $('#membroDados').replaceChildren(...(blocos.length ? blocos : [vazio('As informações desta ficha estão ocultas.')]));
+  $('#membro').showModal();
+  $('#membro').scrollTop = 0;
+}
+
+$('#fecharMembro').addEventListener('click', () => $('#membro').close());
+
 /* ---------- Ligação com a nuvem (usada por nuvem.js) ---------- */
 
 const gravarPendente = () => { if (temporizador) gravar(); };
@@ -2073,6 +2457,13 @@ window.App = {
     donos = new Map();
     $('#avisoAlheias').textContent = '';
     renderAlheias();
+    acessoCombate = null;
+    combates = [];
+    escolhas.clear();
+    $('#membro').close();
+    $('#membroDados').replaceChildren();
+    this.avisoCombates('');
+    renderCombates(true);
     if (!nuvem) return;
     $('#modal').close();
     nuvem = null;
@@ -2119,11 +2510,26 @@ window.App = {
   definirDonos(novos) {
     donos = novos;
     renderAlheias();
+    renderCombates();
   },
+
+  entrarCombates(acesso) {
+    acessoCombate = acesso;
+    renderCombates();
+  },
+
+  definirCombates(novos) {
+    combates = novos;
+    publicarCombates();
+    renderCombates();
+  },
+
+  avisoCombates(mensagem) { $('#avisoCombates').textContent = $('#avisoCombatesMestre').textContent = mensagem; },
 
   contasSemPerfil(uids) {
     semPerfil = uids;
     renderAlheias();
+    renderCombates();
   },
 
   avisoAlheias(mensagem) { $('#avisoAlheias').textContent = mensagem; },
@@ -2141,6 +2547,8 @@ window.App = {
       if (!estado.fichas.length) estado.fichas.push(normalizar());
       if (!estado.fichas.some((f) => f.id === estado.atual)) estado.atual = estado.fichas[0].id;
       renderLista();
+      publicarCombates();
+      renderCombates();
       return;
     }
     const perdeuAtual = removidas.includes(ficha.id);
@@ -2162,6 +2570,8 @@ window.App = {
       renderLista();
     }
     if (perdeuAtual && !naLista()) mostrarLista();
+    publicarCombates();
+    renderCombates();
   },
 };
 

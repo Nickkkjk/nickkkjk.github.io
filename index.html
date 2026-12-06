@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -80,6 +80,17 @@
       <h2>Contas registradas</h2>
       <p id="avisoAlheias" class="erro" role="status"></p>
       <div id="listaAlheias"></div>
+    </div>
+    <div class="painel" id="painelCombates" hidden>
+      <h2>Combates</h2>
+      <p id="avisoCombatesMestre" class="erro" role="status"></p>
+      <form id="formCombate" class="linha-form">
+        <label class="campo cresce">Nome do combate
+          <input type="text" name="nomeCombate" maxlength="80" required autocomplete="off">
+        </label>
+        <button class="primario">Criar combate</button>
+      </form>
+      <div id="combatesMestre"></div>
     </div>
   </section>
 
@@ -163,6 +174,7 @@
         <button role="tab" data-aba="presentes">Presentes</button>
         <button role="tab" data-aba="habilidades">Habilidades</button>
         <button role="tab" data-aba="ataques">Ataques</button>
+        <button role="tab" data-aba="combate">Combate</button>
         <button role="tab" data-aba="notas">Anotações</button>
       </nav>
 
@@ -248,6 +260,10 @@
           <h3>Recursos de Pecado</h3>
           <div id="recursos" class="recursos"></div>
         </div>
+        <div class="divisoria">
+          <h3>Chance de Corrosão</h3>
+          <div id="chanceCorrosao" class="chance-corrosao"></div>
+        </div>
         <div id="egos" class="cartoes"></div>
       </section>
 
@@ -287,6 +303,12 @@
         <div id="ataques" class="cartoes"></div>
       </section>
 
+      <section class="painel aba" id="aba-combate">
+        <h2>Combate</h2>
+        <p id="avisoCombates" class="erro" role="status"></p>
+        <div id="combatesFicha"></div>
+      </section>
+
       <section class="painel aba" id="aba-notas">
         <h2>Anotações</h2>
         <nav class="abas sub-abas">
@@ -315,6 +337,14 @@
     </form>
   </dialog>
 
+  <dialog id="membro" aria-labelledby="membroNome">
+    <div class="cabecalho">
+      <h2 id="membroNome"></h2>
+      <button type="button" id="fecharMembro" aria-label="Fechar">×</button>
+    </div>
+    <div id="membroDados"></div>
+  </dialog>
+
   <div id="rolagem" class="rolagem" role="status" hidden>
     <button id="fecharRolagem" aria-label="Fechar">×</button>
     <strong id="rolagemTitulo"></strong>
@@ -324,7 +354,7 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=8"></script>
-  <script type="module" src="nuvem.js?v=8"></script>
+  <script src="script.js?v=9"></script>
+  <script type="module" src="nuvem.js?v=9"></script>
 </body>
 </html>
