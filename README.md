@@ -68,8 +68,10 @@ nomes dos atributos. Resultados quebrados são arredondados para baixo.
 1. Publique o `firestore.rules` atual.
 2. No Firestore, abra o documento do seu e-mail em `permitidos` e adicione o campo `admin`,
    tipo **boolean**, valor **true**.
-3. Recarregue o site. A tela de fichas passa a mostrar **Fichas dos jogadores**.
+3. Recarregue o site. Abaixo de **Minhas fichas** aparece **Contas registradas**: clique em uma conta
+   para ver e editar as fichas dela.
 
+Para conferir, abra o menu ☰: ao lado do seu e-mail deve estar escrito **Administrador**.
 O nome e o e-mail de cada jogador aparecem depois que ele entrar uma vez na versão nova.
 Se duas pessoas editarem a mesma ficha ao mesmo tempo, vale a última alteração.
 

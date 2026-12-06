@@ -346,8 +346,11 @@ ul.moedas > li > span { white-space: pre-wrap; overflow-wrap: anywhere; padding-
 
 /* ---------- Fichas dos jogadores (administrador) ---------- */
 .fichas > .painel + .painel { margin-top: 16px; }
-.grupo-jogador h3 small { font: .75rem system-ui, sans-serif; text-transform: none; color: var(--fraco); }
-.grupo-jogador .grade-fichas { margin-top: 6px; }
+.contas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 8px; margin-top: 10px; }
+.conta { display: grid; gap: 2px; text-align: left; white-space: normal; overflow-wrap: anywhere; padding: 10px 12px; }
+.conta strong { font: 700 1.05rem var(--titulo); text-transform: uppercase; color: var(--destaque); }
+.conta span, #listaAlheias h3 small { font: .8rem system-ui, sans-serif; text-transform: none; color: var(--fraco); }
+#listaAlheias .grade-fichas { margin-top: 8px; }
 #avisoAlheias:empty { display: none; }
 .aviso-visita { margin: 10px auto 0; width: fit-content; max-width: calc(100% - 20px); padding: 6px 14px; background: #3d2a08; border: 1px solid var(--destaque); color: #ffe3a6; text-align: center; }
 .aviso-visita:empty, body.na-lista .aviso-visita { display: none; }

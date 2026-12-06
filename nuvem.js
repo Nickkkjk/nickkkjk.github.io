@@ -116,11 +116,13 @@ async function iniciar() {
         trancar(`O e-mail ${email} não está autorizado. Fale com o responsável pelo site.`, ['btnOutra']);
         return;
       }
-      $('#usuario').textContent = usuario.displayName || email;
+      // Aceita o campo como boolean ou como texto "true", engano comum no Console.
+      const ehAdmin = [true, 'true'].includes(permissao.data()?.admin);
+      $('#usuario').textContent = `${usuario.displayName || email} · ${email} · ${ehAdmin ? 'Administrador' : 'Jogador'}`;
       // Perfil usado pelo administrador para saber de quem é cada ficha.
       db.setDoc(db.doc(banco, 'usuarios', usuario.uid), { email, nome: (usuario.displayName || '').slice(0, 100) })
         .catch((erro) => console.warn('Perfil não salvo:', erro.code));
-      cancelar = sincronizar(usuario.uid, permissao.data()?.admin === true);
+      cancelar = sincronizar(usuario.uid, ehAdmin);
     } catch (erro) {
       console.error(erro);
       if (esta === tentativa) {
@@ -181,51 +183,66 @@ async function iniciar() {
     };
   }
 
-  /* Administrador: acompanha as fichas de todos os outros usuários. */
-  function acompanharTodos(meuUid, vivo, falhou) {
-    const adaptadores = new Map(); // uid -> adaptador
+  /* Administrador: lista as contas e abre as fichas de uma por vez. */
+  function acessoDeAdmin(meuUid, vivo, falhou) {
+    let pararPerfis = null;
+    let pararConta = null;
     const recusado = (erro) => {
       console.error(erro);
       if (vivo()) {
-        App.avisoAlheias(`Não foi possível ler as fichas dos jogadores (${erro.code}). ` +
+        App.avisoAlheias(`Não foi possível ler os dados dos jogadores (${erro.code}). ` +
           'Publique o firestore.rules atualizado e recarregue a página.');
       }
     };
+    const fecharConta = () => { pararConta?.(); pararConta = null; };
 
-    const pararPerfis = db.onSnapshot(db.collection(banco, 'usuarios'), (foto) => {
-      App.definirDonos(new Map(foto.docs.map((d) => [d.id, d.data()])));
-    }, recusado);
-
-    const pararFichas = db.onSnapshot(db.collectionGroup(banco, 'fichas'), (foto) => {
-      const alteradas = [];
-      const removidas = [];
-      for (const mudanca of foto.docChanges()) {
-        const { doc } = mudanca;
-        const uid = doc.ref.parent.parent.id;
-        if (uid === meuUid) continue;
-        if (!adaptadores.has(uid)) adaptadores.set(uid, adaptadorDe(uid, vivo, falhou));
-        const adaptador = adaptadores.get(uid);
-        if (mudanca.type === 'removed') {
-          adaptador.enviados.delete(doc.id);
-          removidas.push({ uid, id: doc.id });
-          continue;
-        }
-        if (doc.metadata.hasPendingWrites && adaptador.enviados.has(doc.id)) continue; // alteração feita aqui
-        if (adaptador.enviados.get(doc.id) === doc.data().dados) continue;
-        const ficha = adaptador.ler(doc);
-        if (ficha) alteradas.push({ uid, ficha, adaptador });
-      }
-      if (alteradas.length || removidas.length) App.aplicarAlheias(alteradas, removidas);
-    }, recusado);
-
-    return () => { pararPerfis(); pararFichas(); };
+    return {
+      meuUid,
+      fecharConta,
+      iniciar() {
+        pararPerfis = db.onSnapshot(db.collection(banco, 'usuarios'), (foto) => {
+          App.definirDonos(new Map(foto.docs.map((d) => [d.id, d.data()])));
+        }, recusado);
+        // Quem tem fichas, mas não entrou desde que o perfil passou a existir, também entra na lista.
+        db.getDocs(db.collectionGroup(banco, 'fichas'))
+          .then((foto) => {
+            if (vivo()) App.contasSemPerfil([...new Set(foto.docs.map((d) => d.ref.parent.parent.id))]);
+          })
+          .catch(recusado);
+      },
+      verConta(uid) {
+        fecharConta();
+        const adaptador = adaptadorDe(uid, vivo, falhou);
+        let respondeu = false;
+        pararConta = db.onSnapshot(adaptador.colecao, { includeMetadataChanges: true }, (foto) => {
+          if (!respondeu && foto.empty && foto.metadata.fromCache) return;
+          const alteradas = [];
+          const removidas = [];
+          for (const mudanca of foto.docChanges()) {
+            const { doc } = mudanca;
+            if (mudanca.type === 'removed') {
+              adaptador.enviados.delete(doc.id);
+              removidas.push({ uid, id: doc.id });
+              continue;
+            }
+            if (doc.metadata.hasPendingWrites && adaptador.enviados.has(doc.id)) continue; // feita aqui
+            if (adaptador.enviados.get(doc.id) === doc.data().dados) continue;
+            const ficha = adaptador.ler(doc);
+            if (ficha) alteradas.push({ uid, ficha, adaptador });
+          }
+          if (!respondeu || alteradas.length || removidas.length) App.aplicarAlheias(alteradas, removidas);
+          respondeu = true;
+        }, recusado);
+      },
+      parar() { fecharConta(); pararPerfis?.(); },
+    };
   }
 
   /* Liga a coleção de fichas do usuário ao site. Retorna a função que desliga. */
   function sincronizar(uid, ehAdmin) {
     let ligado = false;
     let ativo = true;
-    let pararTodos = null;
+    let gestor = null;
     const vivo = () => ativo;
 
     const falhou = (erro) => {
@@ -254,12 +271,13 @@ async function iniciar() {
           fichas = [nova];
         }
       }
-      App.entrarNuvem(adaptador, fichas, ehAdmin);
+      if (ehAdmin) gestor = acessoDeAdmin(uid, vivo, falhou);
+      App.entrarNuvem(adaptador, fichas, gestor);
       document.body.classList.remove('trancado');
       App.carregando(false);
       App.status('Conectado. Fichas sincronizadas.');
       if (copiar) adaptador.enviar(fichas);
-      if (ehAdmin) pararTodos = acompanharTodos(uid, vivo, falhou);
+      gestor?.iniciar();
     }
 
     aviso('Carregando fichas da nuvem…');
@@ -287,6 +305,6 @@ async function iniciar() {
       if (alteradas.length || removidas.length) App.aplicarRemoto(alteradas, removidas);
     }, falhou);
 
-    return () => { ativo = false; desligar(); pararTodos?.(); };
+    return () => { ativo = false; desligar(); gestor?.parar(); };
   }
 }

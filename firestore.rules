@@ -12,7 +12,7 @@ service cloud.firestore {
     }
     // Administrador: documento em "permitidos" com o campo admin (boolean) = true.
     function admin() {
-      return permitido() && get(acesso()).data.get('admin', false) == true;
+      return permitido() && get(acesso()).data.get('admin', false) in [true, 'true'];
     }
     function dono(uid) {
       return permitido() && request.auth.uid == uid;

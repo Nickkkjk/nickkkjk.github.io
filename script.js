@@ -370,7 +370,10 @@ let nuvem = null; // preenchido por nuvem.js quando há login
 let visitada = null; // ficha de outro jogador aberta pelo administrador
 const alheias = new Map(); // "uid/id" -> { uid, ficha, adaptador }
 let donos = new Map(); // uid -> { nome, email }
-let admin = false;
+let gestor = null; // só o administrador: { verConta(uid) }
+let semPerfil = []; // contas com fichas que ainda não gravaram nome e e-mail
+let contaAberta = null;
+let contaCarregando = false;
 let bloqueado = false; // true se há dados salvos ilegíveis que não podem ser sobrescritos
 
 function carregar() {
@@ -1751,23 +1754,50 @@ function renderLista() {
   renderAlheias();
 }
 
-/* Só para o administrador: fichas dos outros jogadores, agrupadas por dono. */
+/* Limpa o que foi carregado de outra conta. */
+function fecharConta() {
+  gravarPendente();
+  contaAberta = null;
+  alheias.clear();
+  gestor?.fecharConta();
+}
+
+function verConta(uid) {
+  fecharConta();
+  contaAberta = uid;
+  contaCarregando = true;
+  $('#avisoAlheias').textContent = '';
+  renderAlheias();
+  gestor.verConta(uid);
+}
+
+/* Só para o administrador: as contas registradas e, ao clicar em uma, as fichas dela. */
 function renderAlheias() {
-  $('#painelAlheias').hidden = !admin;
-  const grupos = new Map();
-  for (const entrada of alheias.values()) {
-    if (!grupos.has(entrada.uid)) grupos.set(entrada.uid, []);
-    grupos.get(entrada.uid).push(entrada);
+  $('#painelAlheias').hidden = !gestor;
+  if (!gestor) {
+    $('#listaAlheias').replaceChildren();
+    return;
   }
-  const blocos = [...grupos].sort(([a], [b]) => nomeDoDono(a).localeCompare(nomeDoDono(b), 'pt-BR'))
-    .map(([uid, entradas]) => {
-      const email = donos.get(uid)?.email;
-      return el('div', { className: 'grupo-jogador' },
-        el('h3', {}, nomeDoDono(uid), email && email !== nomeDoDono(uid) ? el('small', {}, ' ' + email) : null),
-        el('div', { className: 'grade-fichas' }, ...entradas.map((a) =>
-          cartaoFicha(a.ficha, () => mostrarAlheia(a), a.adaptador))));
-    });
-  $('#listaAlheias').replaceChildren(...(blocos.length ? blocos : [vazio('Nenhuma ficha de outro jogador ainda.')]));
+  if (contaAberta) {
+    const fichas = [...alheias.values()];
+    $('#listaAlheias').replaceChildren(
+      el('button', { type: 'button', onclick: () => { fecharConta(); renderAlheias(); } }, '← Todas as contas'),
+      el('h3', {}, nomeDoDono(contaAberta), el('small', {}, ' ' + (donos.get(contaAberta)?.email || ''))),
+      fichas.length
+        ? el('div', { className: 'grade-fichas' }, ...fichas.map((a) =>
+          cartaoFicha(a.ficha, () => mostrarAlheia(a), a.adaptador)))
+        : vazio(contaCarregando ? 'Carregando fichas…' : 'Esta conta ainda não tem fichas salvas.'));
+    return;
+  }
+  const uids = [...new Set([...donos.keys(), ...semPerfil])].filter((uid) => uid !== gestor.meuUid)
+    .sort((a, b) => nomeDoDono(a).localeCompare(nomeDoDono(b), 'pt-BR'));
+  $('#listaAlheias').replaceChildren(uids.length
+    ? el('div', { className: 'contas' }, ...uids.map((uid) => el('button', {
+      type: 'button', className: 'conta', onclick: () => verConta(uid),
+    },
+    el('strong', {}, nomeDoDono(uid)),
+    el('span', {}, donos.get(uid)?.email || 'E-mail aparece quando a pessoa entrar de novo'))))
+    : vazio('Nenhuma outra conta registrada. Cada jogador aparece depois de entrar no site uma vez.'));
 }
 
 function mostrarLista() {
@@ -2020,11 +2050,11 @@ window.App = {
     return carregar().fichas.filter((f) => !emBranco(f));
   },
 
-  entrarNuvem(adaptador, fichas, ehAdmin = false) {
+  entrarNuvem(adaptador, fichas, acessoAdmin = null) {
     gravarPendente();
     $('#modal').close();
     visitada = null;
-    admin = ehAdmin;
+    gestor = acessoAdmin;
     nuvem = adaptador;
     estado = { fichas, atual: fichas[0].id };
     abrirFicha(estado.atual);
@@ -2035,12 +2065,14 @@ window.App = {
     $('#menu').close();
     if (nuvem) gravarPendente();
     // Dados de outros jogadores não podem sobrar para a próxima conta.
-    admin = false;
+    gestor = null;
     visitada = null;
+    contaAberta = null;
+    semPerfil = [];
     alheias.clear();
     donos = new Map();
-    $('#listaAlheias').replaceChildren();
     $('#avisoAlheias').textContent = '';
+    renderAlheias();
     if (!nuvem) return;
     $('#modal').close();
     nuvem = null;
@@ -2049,8 +2081,9 @@ window.App = {
     abrirFicha(estado.atual);
   },
 
-  /* Fichas dos outros jogadores (administrador). */
+  /* Fichas da conta aberta pelo administrador. */
   aplicarAlheias(alteradas, removidas) {
+    contaCarregando = false;
     for (const { uid, id } of removidas) {
       const chave = `${uid}/${id}`;
       if (visitada && alheias.get(chave) === visitada) {
@@ -2085,6 +2118,11 @@ window.App = {
 
   definirDonos(novos) {
     donos = novos;
+    renderAlheias();
+  },
+
+  contasSemPerfil(uids) {
+    semPerfil = uids;
     renderAlheias();
   },
 
