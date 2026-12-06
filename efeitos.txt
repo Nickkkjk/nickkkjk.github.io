@@ -154,7 +154,8 @@ potencia: não
 
 [Chama Negra]
 icone: efeitosicons/chamanegra.png
-descricao: [Queima] Única. No fim da rodada, receba (Potência de [Queima] x Contador de [Chama Negra]) de dano de orgulho e perca esse efeito. Caso não tenha [Queima], receba [Queima] equivalente a [Chama Negra] e metade de [Chama Negra] como contador de [Queima] e perca esse efeito.
+descricao: [Queima] Única. 
+No fim da rodada, receba (Potência de [Queima] x Contador de [Chama Negra]) de dano de orgulho e perca esse efeito. Caso não tenha [Queima], receba [Queima] equivalente a [Chama Negra] e metade de [Chama Negra] como contador de [Queima] e perca esse efeito.
 contador: 7
 potencia: não
 
