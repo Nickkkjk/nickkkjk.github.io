@@ -237,4 +237,4 @@ potencia: nao
 icone: efeitosicons/memoriarasgada.png
 descricao: [Munição] Única.
 contador: 7
-potencia: 0
+potencia: nao
