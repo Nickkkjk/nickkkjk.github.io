@@ -277,7 +277,7 @@ potencia: 15
 
 [Os Vivos e Os Mortos]
 icone: efeitosicons/municaolamento.png
-- [Munição] Única.
+descricao:- [Munição] Única.
 - A Potência e Contador desse efeito é denominada de __"Os Vivos"__ e __"Os Mortos"__ respectivamente.
 - A soma de __Os Vivos__ e __Os Mortos__ não pode passar de 20.
 - Ao recarregar, ganhe um valor aleatório de __Os Vivos__ e __Os Mortos__.
