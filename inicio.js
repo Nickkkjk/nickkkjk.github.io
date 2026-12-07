@@ -69,6 +69,7 @@ const cartaoToken = (f) => JSON.stringify({
   f: f.id, nome: f.nome, jogador: f.jogador, token: f.token, efeitos: f.efeitos.map(abreviar),
 });
 
+const tokensAlheios = new Map(); // uid/id -> cartão publicado pelo administrador
 const tokensEnviados = new Map(); // id da ficha -> cartão já publicado
 let curiosidadesEnviadas = null;
 
@@ -96,7 +97,26 @@ function publicarInicio() {
     curiosidadesEnviadas = fatos;
     acessoCena.publicarCuriosidades(fatos);
   }
-  if (acessoCena.ehAdmin) agendarCena();
+  if (acessoCena.ehAdmin) {
+    // O administrador também mantém o cartão das fichas de outros jogadores que ele abriu.
+    const vivos = new Set();
+    for (const [chave, a] of alheias) {
+      if (!a.ficha.token) continue;
+      vivos.add(chave);
+      const cartao = cartaoToken(a.ficha);
+      if (tokensAlheios.get(chave) !== cartao) {
+        tokensAlheios.set(chave, cartao);
+        acessoCena.publicarTokenDe(a.uid, a.ficha.id, cartao);
+      }
+    }
+    for (const chave of [...tokensAlheios.keys()]) {
+      if (vivos.has(chave) || !alheias.has(chave)) continue;
+      tokensAlheios.delete(chave);
+      const [uid, id] = chave.split('/');
+      acessoCena.apagarTokenDe(uid, id);
+    }
+    agendarCena();
+  }
 }
 
 /* ---------- Administrador: monta a Cena ---------- */
@@ -488,6 +508,7 @@ Object.assign(window.App, {
     cenaCfg.remotos.clear();
     curiosidadesRemotas.clear();
     tokensEnviados.clear();
+    tokensAlheios.clear();
     curiosidadesEnviadas = null;
     sorteioRemoto = true;
     cenaUltima = '';

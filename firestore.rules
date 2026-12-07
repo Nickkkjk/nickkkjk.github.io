@@ -107,9 +107,9 @@ service cloud.firestore {
     match /tokens/{cartaoId} {
       allow read: if permitido();
       allow create, update: if permitido()
-        && cartaoId.matches(request.auth.uid + '_.*')
+        && (request.resource.data.uid == request.auth.uid || admin())
+        && cartaoId.matches(request.resource.data.uid + '_.*')
         && request.resource.data.keys().hasOnly(['uid', 'dados', 'atualizadoEm'])
-        && request.resource.data.uid == request.auth.uid
         && request.resource.data.dados is string
         && request.resource.data.dados.size() < 20000;
       allow delete: if (permitido() && resource.data.uid == request.auth.uid) || admin();

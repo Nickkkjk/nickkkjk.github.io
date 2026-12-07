@@ -384,6 +384,12 @@ async function iniciar() {
       publicarToken(id, dados) {
         db.setDoc(db.doc(banco, 'tokens', meuUid + '_' + id), { uid: meuUid, dados, atualizadoEm: Date.now() }).catch(falhou);
       },
+      publicarTokenDe(uid, id, dados) {
+        db.setDoc(db.doc(banco, 'tokens', uid + '_' + id), { uid, dados, atualizadoEm: Date.now() }).catch(falhou);
+      },
+      apagarTokenDe(uid, id) {
+        db.deleteDoc(db.doc(banco, 'tokens', uid + '_' + id)).catch(falhou);
+      },
       apagarToken(id) {
         db.deleteDoc(db.doc(banco, 'tokens', meuUid + '_' + id)).catch(falhou);
       },

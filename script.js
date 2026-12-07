@@ -3059,6 +3059,7 @@ window.App = {
       }
     }
     renderAlheias();
+    if (typeof publicarInicio === 'function') publicarInicio();
   },
 
   definirDonos(novos) {
