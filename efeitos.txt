@@ -268,7 +268,7 @@ icone: efeitosicons/borboleta.png
 descricao:- [Afundar] Único.
 - A Potência e Contador desse efeito é denominada de __"Os Vivos"__ e __"Os Mortos"__ respectivamente.
 - Ao ser atingindo, o atacante recupera um quarto __Dos Vivos__ como sanidade.
-- Se a sanidade dessa unidade estiver abaixo da metade, todo dano provido de [Afundar] é aumentado em 2% para cada valor __Dos Mortos__. Unidades sem sanidade recebem 10% de todo dano de afundar.
+- Se a sanidade dessa unidade estiver abaixo da metade, todo dano provido de [Afundar] é aumentado em 2% para cada valor __Dos Mortos__. Unidades sem sanidade recebem 1% para cada valor __Dos Mortos__.
 - No fim da rodada, zere o valor __Dos Vivos__ e converta em __Os Mortos__.
 - Esse efeito não pode ser aumentado por efeitos que aumentam a aplicação de [Afundar].
 - Esse efeito apenas expira quando ambos os valores zerarem.
