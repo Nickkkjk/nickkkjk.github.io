@@ -262,3 +262,25 @@ icone: efeitosicons/memoriarasgada.png
 descricao: [Munição] Única.
 contador: 7
 potencia: nao
+
+[Borboleta]
+icone: efeitosicons/borboleta.png
+descricao:- [Afundar] Único.
+- A Potência e Contador desse efeito é denominada de __"Os Vivos"__ e __"Os Mortos"__ respectivamente.
+- Ao ser atingindo, o atacante recupera um quarto __Dos Vivos__ como sanidade.
+- Se a sanidade dessa unidade estiver abaixo da metade, todo dano provido de [Afundar] é aumentado em 2% para cada valor __Dos Mortos__. Unidades sem sanidade recebem 10% de todo dano de afundar.
+- No fim da rodada, zere o valor __Dos Vivos__ e converta em __Os Mortos__.
+- Esse efeito não pode ser aumentado por efeitos que aumentam a aplicação de [Afundar].
+- Esse efeito apenas expira quando ambos os valores zerarem.
+contador: 15
+potencia: 15
+
+[Os Vivos e Os Mortos]
+icone: efeitosicons/municaolamento.png
+- [Munição] Única.
+- A Potência e Contador desse efeito é denominada de __"Os Vivos"__ e __"Os Mortos"__ respectivamente.
+- A soma de __Os Vivos__ e __Os Mortos__ não pode passar de 20.
+- Ao recarregar, ganhe um valor aleatório de __Os Vivos__ e __Os Mortos__.
+- Quando um ataque consumir essa munição, ele consome aleatoriamente entre __Os Vivos__ e __Os Mortos__.
+contador: 20
+potencia: 20
