@@ -137,9 +137,33 @@ potencia: não
 
 [Mão Ensanguentada]
 icone: efeitosicons/maoensanguentada.png
-descricao: (Varia com o nível I/II/III).
+descricao: Não pode ser reduzido para abaixo de 1.
+Caso tenha 10+ suba para [Mão Ensanguentada II].
+Caso tenha 20+ suba para [Mão Ensanguentada III].
+Ataques aplicam 0/1/1 de [Sangrar], Ataques ganham 0/0/1 no acerto
+(Varia conforme a melhoria I/II/III)
 contador: 30
-potencia: não
+potencia: nao
+
+[Mão Ensanguentada II]
+icone: efeitosicons/maosangue2.png
+descricao: Não pode ser reduzido para abaixo de 1.
+Caso tenha 9- reduza para [Mão Ensanguentada].
+Caso 20+ suba para [Mão Ensanguentada III].
+Ataques aplicam 1/2/2 de [Sangrar], Ataques ganham 0/1/2 no acerto
+(Varia conforme a melhoria I/II/III)
+contador: 30
+potencia: nao
+
+[Mão Ensanguentada III]
+icone: efeitosicons/maosangue3.png
+descricao: Não pode ser reduzido para abaixo de 1.
+Caso tenha 9- reduza para [Mão Ensanguentada]
+Caso tenha 19- reduza para [Mão Ensanguentada II]
+Ataques aplicam 3/4/4 de [Sangrar], Ataques ganham 2/2/3 no acerto
+(Varia conforme a melhoria I/II/III)
+contador: 30
+potencia: nao
 
 [Brilho Seduzente]
 icone: efeitosicons/brilhoseduzente.png
