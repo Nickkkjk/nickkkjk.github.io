@@ -528,10 +528,22 @@ select { background-image: none; }
 .doce-botao { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; }
 .doce-botao img { width: 20px; height: 20px; object-fit: contain; }
 .token.doce .dica, .token.doce .exclama { display: none; }
-.token .exclama { position: absolute; left: 0; bottom: 0; display: none; transform: translate(-50%, 0); font: 700 1.5rem var(--titulo); pointer-events: none; z-index: 6; text-shadow: 0 0 4px #000; }
-.token.assustado .exclama, .token.feliz .exclama { display: block; }
-.token.assustado .exclama::before { content: '!'; color: #ffd24a; }
-.token.feliz .exclama::before { content: '♥'; color: #ff5c7a; }
+/* Balões de conversa dos tokens */
+.token .exclama { position: absolute; left: 0; top: 0; width: 0; height: 0; display: none; transform-origin: 0 0; pointer-events: none; z-index: 6; }
+.token .exclama.visivel { display: block; }
+.token .exclama img { position: absolute; left: 0; bottom: 0; height: 52px; width: auto; transform: translateX(-50%); filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .65)); }
+.token .exclama img.pop { animation: balao-pop .3s cubic-bezier(.3, 1.7, .5, 1); }
+@keyframes balao-pop { from { transform: translateX(-50%) scale(.2); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+.token.doce .exclama { display: none; }
+/* Golpes decorativos */
+.golpe { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 95000; }
+.golpe i { position: absolute; display: block; }
+.golpe.g-corte i { left: -70px; top: -4px; width: 140px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, transparent, #fff 45%, #ff3b3b 65%, transparent); box-shadow: 0 0 12px #ff2a2a; animation: golpe-corte .35s ease-out forwards; }
+.golpe.g-contundente i { left: -50px; top: -50px; width: 100px; height: 100px; border-radius: 50%; border: 7px solid #ffd06a; box-shadow: 0 0 16px #ff9a2a; animation: golpe-onda .5s ease-out forwards; }
+.golpe.g-perfurante i { left: -90px; top: -2px; width: 180px; height: 4px; background: linear-gradient(90deg, transparent, #fff 75%, #fff); box-shadow: 0 0 10px #9fd0ff; animation: golpe-furo .32s ease-out forwards; }
+@keyframes golpe-corte { from { transform: scaleX(.1); opacity: 1; } 60% { transform: scaleX(1.1); opacity: 1; } to { transform: scaleX(1.2); opacity: 0; } }
+@keyframes golpe-onda { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+@keyframes golpe-furo { from { transform: translateX(-60px); opacity: 1; } 70% { transform: translateX(20px); opacity: 1; } to { transform: translateX(30px); opacity: 0; } }
 
 .strike { position: absolute; left: 50%; top: 42%; z-index: 20; transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
   font: 900 clamp(2rem, 8vw, 4.5rem) var(--titulo); text-transform: uppercase; color: #ffd24a; -webkit-text-stroke: 2px #6b0000;
@@ -544,3 +556,5 @@ select { background-image: none; }
 .cena-camera { position: absolute; left: 8px; bottom: 8px; z-index: 12; display: flex; gap: 4px; opacity: .75; }
 .cena-camera:hover { opacity: 1; }
 .cena-camera button { width: 30px; height: 30px; padding: 0; font-size: 1rem; line-height: 1; }
+
+.minuscula { text-transform: none; }

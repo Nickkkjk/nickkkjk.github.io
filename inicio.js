@@ -26,7 +26,7 @@ let sorteioRemoto = true; // refaz o sorteio uma vez quando chegam os fatos dos 
 function reunirCuriosidades() {
   const todas = [...DICAS_INICIO, ...DICAS].map((t) => ({ t, f: '' }));
   for (const f of estado?.fichas || []) {
-    for (const c of f.curiosidades || []) todas.push({ t: c.nome, f: f.nome || 'Ficha sem nome' });
+    for (const c of f.curiosidades || []) todas.push({ t: c.nome, f: f.nome || 'ID sem nome' });
   }
   for (const [uid, itens] of curiosidadesRemotas) {
     if (uid !== acessoCena?.meuUid) todas.push(...itens);
@@ -65,8 +65,8 @@ const cenaCfg = { itens: [], remotos: new Map() }; // itens do documento; cartõ
 const abreviar = (e) => ({ n: e.nome, c: e.contador, p: e.potencia });
 
 /* Cartão público de token de uma ficha: tudo o que os outros jogadores podem ver dela. */
-const cartaoToken = (f) => JSON.stringify({
-  f: f.id, nome: f.nome, jogador: f.jogador, token: f.token, efeitos: f.efeitos.map(abreviar),
+const cartaoToken = (f, jogador) => JSON.stringify({
+  f: f.id, nome: f.nome, jogador, token: f.token, efeitos: f.efeitos.map(abreviar),
 });
 
 const tokensAlheios = new Map(); // uid/id -> cartão publicado pelo administrador
@@ -81,7 +81,7 @@ function publicarInicio() {
     for (const f of estado.fichas) {
       if (!f.token) continue;
       vivos.add(f.id);
-      const cartao = cartaoToken(f);
+      const cartao = cartaoToken(f, acessoCena.meuNome);
       if (tokensEnviados.get(f.id) !== cartao) {
         tokensEnviados.set(f.id, cartao);
         acessoCena.publicarToken(f.id, cartao);
@@ -92,7 +92,7 @@ function publicarInicio() {
     }
   }
   const fatos = JSON.stringify(estado.fichas.flatMap((f) => (f.curiosidades || [])
-    .map((c) => ({ t: c.nome, f: f.nome || 'Ficha sem nome' }))).slice(0, 100));
+    .map((c) => ({ t: c.nome, f: f.nome || 'ID sem nome' }))).slice(0, 100));
   if (fatos !== curiosidadesEnviadas) {
     curiosidadesEnviadas = fatos;
     acessoCena.publicarCuriosidades(fatos);
@@ -103,7 +103,7 @@ function publicarInicio() {
     for (const [chave, a] of alheias) {
       if (!a.ficha.token) continue;
       vivos.add(chave);
-      const cartao = cartaoToken(a.ficha);
+      const cartao = cartaoToken(a.ficha, nomeDoDono(a.uid));
       if (tokensAlheios.get(chave) !== cartao) {
         tokensAlheios.set(chave, cartao);
         acessoCena.publicarTokenDe(a.uid, a.ficha.id, cartao);
@@ -157,7 +157,7 @@ async function montarItensCena() {
     const item = { i: it.i, t: 'm', f: f.id, uid: acessoCena.meuUid, rev: !!it.rev, vn: !!it.vn, ve: !!it.ve };
     if (item.rev) item.token = f.token;
     else item.sil = await silhueta(f.token);
-    if (item.vn) { item.nome = f.nome; item.jogador = f.jogador; }
+    if (item.vn) { item.nome = f.nome; item.jogador = acessoCena.meuNome; }
     if (item.ve) item.efeitos = f.efeitos.map(abreviar);
     saida.push(item);
   }
@@ -197,7 +197,7 @@ function renderCenaAdmin() {
       }), rotulo);
     linhas.push(el('div', { className: 'linha-cena' },
       miniatura(f.token, nuvem),
-      el('div', { className: 'quem' }, f.nome || 'Ficha sem nome', el('small', {}, 'Sua ficha')),
+      el('div', { className: 'quem' }, f.nome || 'ID sem nome', el('small', {}, 'Seu ID')),
       el('label', {}, el('input', {
         type: 'checkbox', checked: !!it,
         onchange: (e) => alterar(() => {
@@ -213,7 +213,7 @@ function renderCenaAdmin() {
     const it = noItem((x) => x.t === 'j' && x.uid === c.uid && x.f === c.f);
     linhas.push(el('div', { className: 'linha-cena' },
       miniatura(c.token, { lerImagem: (id) => acessoCena.lerImagem(c.uid, id) }),
-      el('div', { className: 'quem' }, c.nome || 'Ficha sem nome', el('small', {}, nomeDoDono(c.uid))),
+      el('div', { className: 'quem' }, c.nome || 'ID sem nome', el('small', {}, nomeDoDono(c.uid))),
       el('label', {}, el('input', {
         type: 'checkbox', checked: !!it,
         onchange: (e) => alterar(() => {
@@ -223,7 +223,7 @@ function renderCenaAdmin() {
       }), 'Na Cena')));
   }
   $('#listaCena').replaceChildren(...(linhas.length ? linhas
-    : [vazio('Nenhum token enviado ainda. Cada jogador envia o token pela ficha (botão "Token").')]));
+    : [vazio('Nenhum token enviado ainda. Cada jogador envia o token pelo ID (botão "Token").')]));
 }
 
 /* ---------- Cena: tokens que andam sobre a grade ---------- */
@@ -309,12 +309,12 @@ function dadosDoItem(it) {
   if (it.t === 'j') {
     const c = cenaCfg.remotos.get(it.uid + '_' + it.f);
     return c ? {
-      nome: c.nome || 'Ficha sem nome', jogador: c.jogador || '', imagem: { uid: it.uid, id: c.token },
+      nome: c.nome || 'ID sem nome', jogador: c.jogador || '', imagem: { uid: it.uid, id: c.token },
       efeitos: c.efeitos, oculto: false,
     } : null;
   }
   return {
-    nome: it.vn ? it.nome || 'Ficha sem nome' : null,
+    nome: it.vn ? it.nome || 'ID sem nome' : null,
     jogador: it.vn ? it.jogador || '' : null,
     imagem: it.rev ? { uid: it.uid, id: it.token } : { dados: it.sil },
     efeitos: it.ve ? it.efeitos || [] : null,
@@ -349,7 +349,7 @@ function pontoNoChao(e, altura) {
 
 function criarToken(it, ehDoce = false) {
   const dica = el('div', { className: 'dica' });
-  const exclama = el('div', { className: 'exclama' });
+  const exclama = el('div', { className: 'exclama' }, el('img', { alt: '', draggable: false }));
   const sombra = el('div', { className: 'sombra' });
   const img = el('img', { alt: '', draggable: false });
   const corpo = el('div', { className: 'corpo' }, img);
@@ -358,7 +358,7 @@ function criarToken(it, ehDoce = false) {
   const t = {
     id: it.i, raiz, corpo, img, sombra, dica, exclama, doce: ehDoce, dados: null, chaveImagem: '',
     x: alvo.x, y: alvo.y, z: 0, vx: 0, vy: 0, vz: 0, alvo: sortearAlvo(), espera: Math.random() * 2,
-    modo: 'anda', fase: Math.random() * 6.28, giro: 0, altura: 0, toque: null, movimento: 0,
+    modo: 'anda', proxSocial: performance.now() / 1000 + 4 + Math.random() * 8, fase: Math.random() * 6.28, giro: 0, altura: 0, toque: null, movimento: 0,
   };
   setTimeout(() => raiz.classList.remove('entrando'), 600);
 
@@ -409,7 +409,10 @@ function criarToken(it, ehDoce = false) {
     if (veloz) {
       t.modo = 'voa'; t.vz = 0.5; t.z = Math.max(t.z, 0.02);
       t.dirGiro = Math.sign(t.vx) || t.dirGiro || 1;
-      if (!ehDoce) t.lance = { origem: t, strike: false };
+      if (!ehDoce) {
+        t.lance = { origem: t, strike: false };
+        reagirPerto(t, 9, ['atencao', 'confuso', 'pergunta'], 0.35, [t]);
+      }
     } else t.modo = ehDoce ? 'parado' : naGrade(t.x, t.y) ? 'anda' : 'volta';
   };
   raiz.addEventListener('pointerup', soltar);
@@ -474,6 +477,8 @@ function quadroCena(agora) {
   if (doce) moverToken(doce, dt, W, H, relogio);
   colisoes(relogio);
   verDoce(relogio);
+  processarAgenda(relogio);
+  if (relogio - ultimoSocial > 0.25) { ultimoSocial = relogio; tickSocial(relogio); }
 }
 
 /* Tokens arremessados que batem em outros: trocam de velocidade e fazem barulho de pelúcia. */
@@ -500,7 +505,7 @@ function colisoes(relogio) {
       const vx = atq.vx;
       const vy = atq.vy;
       atq.colide = alvo.colide = relogio + 0.25;
-      somPelucia(forca / 1.8);
+      somToken('hit', forca / 1.8);
       if (Math.random() < 0.75) {
         // 75%: o token atingido cai.
         alvo.modo = 'caido';
@@ -510,6 +515,7 @@ function colisoes(relogio) {
         alvo.lance = lance;
         atq.vx *= 0.6;
         atq.vy *= 0.6;
+        reacaoAoGolpe(atq, alvo, relogio, true);
       } else {
         // 25%: ele é jogado com a mesma força com que o outro vinha.
         alvo.modo = 'voa';
@@ -521,6 +527,7 @@ function colisoes(relogio) {
         alvo.lance = lance;
         atq.vx *= 0.35;
         atq.vy *= 0.35;
+        reacaoAoGolpe(atq, alvo, relogio, false);
       }
       verStrike(lance);
     }
@@ -533,6 +540,7 @@ function verStrike(lance) {
   const outros = [...tokensCena.values()].filter((t) => t !== lance.origem);
   if (outros.length < 2 || !outros.every((t) => t.modo === 'caido' && t.lance === lance)) return;
   lance.strike = true;
+  for (const o of tokensCena.values()) depois(Math.random() * 0.6, () => balao(o, sorteia(['estrela', 'alegre']), 3));
   const faixa = el('div', { className: 'strike' }, 'Strike!');
   palco.append(faixa);
   setTimeout(() => faixa.remove(), 2400);
@@ -560,6 +568,14 @@ function comerDoce(t, relogio) {
   doce.raiz.remove();
   doce = null;
   t.feliz = relogio + 6;
+  balao(t, 'estrela', 4);
+  for (const o of tokensCena.values()) {
+    if (o === t || o.modo !== 'corre') continue;
+    o.modo = 'anda';
+    o.espera = 0.5;
+    if (!o.humor && Math.random() < 0.25) definirHumor(o, 'chateado', null, 12 + Math.random() * 8, relogio);
+    else balao(o, sorteia(['preocupado', 'raiva', 'confuso']), 2.2);
+  }
   t.sem = relogio + 30 + Math.random() * 30; // não procura doce por 30 a 60 segundos
   t.modo = 'anda';
   t.espera = 0;
@@ -573,7 +589,9 @@ function verDoce(relogio) {
   if (relogio - doce.pousouEm < 0.5 || relogio - doce.ultima < 0.5) return;
   doce.ultima = relogio;
   for (const t of tokensCena.values()) {
-    if ((t.modo === 'anda' || t.modo === 'volta') && relogio >= (t.sem || 0)) {
+    if (['anda', 'volta', 'conversa', 'isolado', 'vai'].includes(t.modo) && relogio >= (t.sem || 0)) {
+      t.meta = null;
+      balao(t, 'atencao', 1);
       t.modo = 'susto';
       t.sustoDur = 0.5 + Math.random() * 0.25;
       t.sustoAte = relogio + t.sustoDur;
@@ -583,21 +601,299 @@ function verDoce(relogio) {
 
 $('#btnDoce').addEventListener('click', jogarDoce);
 
-/* ---------- Som de pelúcia ---------- */
+/* ---------- Sons ---------- */
 
-const piscinaPelucia = [];
-let proximaPelucia = 0;
-let ultimaPelucia = 0;
-function somPelucia(forca) {
+const piscinasSom = new Map();
+let ultimoHit = 0;
+/* "forca" (0 a 1+) controla o volume. As batidas seguidas são espaçadas para não virar ruído. */
+function somToken(nome, forca = 0.6) {
   if (!somLigado) return;
-  const agora = performance.now();
-  if (agora - ultimaPelucia < 60) return;
-  ultimaPelucia = agora;
-  if (!piscinaPelucia.length) for (let i = 0; i < 4; i++) piscinaPelucia.push(new Audio('sons/pelucia.mp3'));
-  const som = piscinaPelucia[proximaPelucia++ % piscinaPelucia.length];
+  if (nome === 'hit') {
+    const agora = performance.now();
+    if (agora - ultimoHit < 60) return;
+    ultimoHit = agora;
+  }
+  if (!piscinasSom.has(nome)) piscinasSom.set(nome, { i: 0, lista: [0, 1, 2].map(() => new Audio(`sons/${nome}.mp3`)) });
+  const p = piscinasSom.get(nome);
+  const som = p.lista[p.i++ % p.lista.length];
   som.volume = limitar(0.25 + forca * 0.6, 0.2, 0.9);
   som.currentTime = 0;
   som.play()?.catch(() => {});
+}
+
+/* ---------- Balões de conversa ---------- */
+
+const BALOES = ['alegre', 'atencao', 'confuso', 'conversa', 'estrela', 'flor', 'musica', 'preocupado', 'pergunta', 'raiva'];
+BALOES.forEach((n) => { new Image().src = `ui/chat-${n}.webp`; });
+
+function balao(t, nome, duracao = 2.2) {
+  const img = t.exclama.firstChild;
+  const agora = performance.now() / 1000;
+  if (t.balaoNome !== nome || agora > (t.balaoAte || 0)) {
+    img.src = `ui/chat-${nome}.webp`;
+    t.balaoNome = nome;
+    img.classList.remove('pop');
+    void img.offsetWidth;
+    img.classList.add('pop');
+  }
+  t.balaoAte = agora + duracao;
+}
+
+/* ---------- Vida social dos tokens ---------- */
+
+const sorteia = (lista) => lista[Math.floor(Math.random() * lista.length)];
+const entre = (a, b) => a + Math.random() * (b - a);
+const distU = (a, b) => Math.hypot((a.x - b.x) * AW, (a.y - b.y) * AD);
+const ATAQUES = {
+  corte: ['slash', 'slash2'],
+  contundente: ['blunt', 'blunt2'],
+  perfurante: ['pierce', 'pierce2'],
+};
+const CONVERSA = ['conversa', 'alegre', 'musica', 'estrela', 'confuso', 'pergunta'];
+const incomodado = (t) => ['chateado', 'bravo'].includes(t.humor?.tipo);
+let ultimoSocial = 0;
+
+const agenda = [];
+function depois(segundos, fn) { agenda.push({ quando: performance.now() / 1000 + segundos, fn }); }
+function processarAgenda(relogio) {
+  for (let i = agenda.length - 1; i >= 0; i--) {
+    if (agenda[i].quando > relogio) continue;
+    const { fn } = agenda.splice(i, 1)[0];
+    try { fn(relogio); } catch (erro) { console.error(erro); }
+  }
+}
+
+function cantoDistante(t) {
+  const cantos = [[0.08, 0.1], [0.92, 0.1], [0.08, 0.9], [0.92, 0.9]].map(([x, y]) => {
+    const perto = Math.min(9, ...[...tokensCena.values()].filter((o) => o !== t).map((o) => distU(o, { x, y })));
+    return { x, y, nota: perto + Math.random() * 5 };
+  });
+  return cantos.sort((a, b) => b.nota - a.nota)[0];
+}
+
+function irIsolar(t) {
+  t.meta = null;
+  t.alvo = cantoDistante(t);
+  t.modo = 'isolado';
+}
+
+function definirHumor(t, tipo, alvo, duracao, relogio) {
+  t.humor = { tipo, alvo, ate: relogio + duracao };
+  t.proxBalao = relogio + 3;
+  t.proxSocial = relogio + 1.5;
+  if (tipo === 'odeia' || tipo === 'bravo') balao(t, 'raiva', 2);
+  else if (tipo === 'gosta') balao(t, 'flor', 2);
+  else balao(t, 'preocupado', 2.2);
+  if (tipo === 'chateado' && t.modo === 'anda') irIsolar(t);
+}
+
+function fimHumor(t) {
+  t.humor = null;
+  if (t.modo === 'isolado') { t.modo = 'anda'; t.espera = 0.5; }
+}
+
+function voltarAoNormal(t) {
+  if (t.humor?.tipo === 'chateado') irIsolar(t);
+  else { t.modo = 'anda'; t.espera = 0.3; }
+}
+
+/* Quem está por perto reage ao que aconteceu com um balão. */
+function reagirPerto(origem, raio, bolhas, prob, excluir = []) {
+  for (const o of tokensCena.values()) {
+    if (excluir.includes(o) || ['segurado', 'voa'].includes(o.modo)) continue;
+    if (distU(o, origem) > raio || Math.random() > prob) continue;
+    depois(0.15 + Math.random() * 0.5, () => balao(o, sorteia(bolhas), 1.8));
+  }
+}
+
+/* Um token foi derrubado ou lançado por outro que voava. */
+function reacaoAoGolpe(atq, alvo, relogio, caiu) {
+  balao(alvo, 'atencao', 1.3);
+  if (Math.random() < 0.4) balao(atq, sorteia(['alegre', 'preocupado', 'confuso']), 2);
+  reagirPerto(alvo, 9, caiu ? ['atencao', 'preocupado'] : ['atencao', 'alegre'], 0.4, [alvo, atq]);
+  if (caiu && !alvo.humor) {
+    const r = Math.random();
+    if (r < 0.4) definirHumor(alvo, 'chateado', null, entre(12, 20), relogio);
+    else if (r < 0.65) definirHumor(alvo, 'odeia', atq, entre(18, 30), relogio);
+  }
+}
+
+/* ---- conversas ---- */
+
+function conversar(a, b, tema, relogio) {
+  if (!b || b.modo !== 'anda' || a === b) return;
+  if (distU(a, b) < 2.5) { comecarConversa(a, b, tema, relogio); return; }
+  a.modo = 'vai';
+  a.meta = { tok: b, dist: 2.1, ate: relogio + 9, velo: 3, aoChegar: (r) => comecarConversa(a, b, tema, r) };
+}
+
+function comecarConversa(a, b, tema, relogio) {
+  if (tokensCena.get(a.id) !== a || tokensCena.get(b.id) !== b || b.modo !== 'anda' || a.modo !== 'anda') return;
+  const duracao = entre(3.4, 5);
+  for (const t of [a, b]) {
+    t.modo = 'conversa';
+    t.meta = null;
+    t.fimConversa = relogio + duracao;
+  }
+  if (tema === 'gosta') {
+    balao(a, 'flor', 1.6);
+    depois(1, () => balao(b, sorteia(['flor', 'alegre', 'estrela', 'musica', 'confuso', 'pergunta']), 1.6));
+    depois(2.2, () => balao(a, sorteia(['estrela', 'musica', 'flor']), 1.4));
+    depois(3.1, () => balao(b, sorteia(['alegre', 'flor', 'conversa']), 1.4));
+  } else {
+    balao(a, 'conversa', 1.5);
+    depois(1, () => balao(b, sorteia(CONVERSA), 1.5));
+    depois(2.1, () => balao(a, sorteia(CONVERSA), 1.5));
+    depois(3.1, () => balao(b, sorteia(CONVERSA), 1.5));
+  }
+  depois(duracao, (r) => {
+    for (const t of [a, b]) if (t.modo === 'conversa') { t.modo = 'anda'; t.espera = entre(0.6, 2); }
+    if (tema !== 'neutro' || tokensCena.get(a.id) !== a || tokensCena.get(b.id) !== b) return;
+    const x = Math.random();
+    if (x < 0.12 && !a.humor) {
+      definirHumor(a, 'gosta', b, entre(20, 30), r);
+      if (!b.humor && Math.random() < 0.5) definirHumor(b, 'gosta', a, entre(20, 30), r);
+    } else if (x < 0.22 && !a.humor) definirHumor(a, 'odeia', b, entre(18, 30), r);
+  });
+}
+
+/* ---- ajuda a quem está chateado ou bravo: 25% funciona, 50% nada, 25% dá ruim ---- */
+
+function ajudar(t, triste, relogio) {
+  triste.ajudaAte = relogio + 14;
+  balao(t, 'preocupado', 1.8);
+  t.modo = 'vai';
+  t.meta = { tok: triste, dist: 2, ate: relogio + 12, velo: 3.2, aoChegar: (r) => resultadoAjuda(t, triste, r) };
+}
+
+function resultadoAjuda(ajudante, triste, relogio) {
+  triste.ajudaAte = 0;
+  if (!incomodado(triste)) { balao(ajudante, 'pergunta', 1.5); return; }
+  ajudante.modo = 'conversa';
+  ajudante.fimConversa = relogio + 2.2;
+  balao(ajudante, 'conversa', 1.6);
+  const sorte = Math.random();
+  if (sorte < 0.25) {
+    depois(1.1, (r) => {
+      balao(ajudante, 'flor', 3);
+      balao(triste, 'alegre', 3);
+      fimHumor(triste);
+      triste.feliz = r + 3;
+    });
+  } else if (sorte < 0.75) {
+    depois(1.3, () => balao(ajudante, 'confuso', 1.6));
+  } else {
+    depois(1.1, (r) => {
+      if (tokensCena.get(triste.id) !== triste) return;
+      balao(triste, 'raiva', 2.5);
+      fimHumor(triste);
+      definirHumor(triste, 'bravo', null, entre(8, 14), r);
+      if (triste.modo === 'anda' && tokensCena.get(ajudante.id) === ajudante) atacar(triste, ajudante, r);
+    });
+  }
+}
+
+/* ---- ataques decorativos: o alvo é rebatido para longe ---- */
+
+function atacar(a, b, relogio) {
+  const tipo = sorteia(Object.keys(ATAQUES));
+  balao(a, 'raiva', 1.5);
+  a.modo = 'vai';
+  a.meta = { tok: b, dist: 1.5, ate: relogio + 7, velo: 8.5, aoChegar: (r) => golpear(a, b, tipo, r) };
+}
+
+function golpear(a, b, tipo, relogio) {
+  if (tokensCena.get(b.id) !== b || ['voa', 'segurado'].includes(b.modo)) return;
+  golpeVisual(tipo, a, b);
+  somToken(sorteia(ATAQUES[tipo]), 0.8);
+  const dx = (b.x - a.x) * AW;
+  const dy = (b.y - a.y) * AD;
+  const d = Math.hypot(dx, dy) || 1;
+  const forca = entre(22, 30);
+  b.vx = ((dx / d) * forca) / AW;
+  b.vy = ((dy / d) * forca) / AD;
+  b.vz = 0.35;
+  b.z = Math.max(b.z, 0.01);
+  b.dirGiro = Math.sign(b.vx) || 1;
+  b.modo = 'voa';
+  b.meta = null;
+  b.colide = relogio + 0.3;
+  b.lance = { origem: a, strike: false };
+  a.modo = 'anda';
+  a.espera = 1.2;
+  balao(b, 'atencao', 1.3);
+  reagirPerto(b, 9, ['atencao', 'preocupado'], 0.4, [a, b]);
+  if (!b.humor || Math.random() < 0.5) {
+    const x = Math.random();
+    if (x < 0.5) definirHumor(b, 'chateado', null, entre(12, 20), relogio);
+    else if (x < 0.85) definirHumor(b, 'odeia', a, entre(18, 30), relogio);
+    else definirHumor(b, 'bravo', null, entre(8, 14), relogio);
+  }
+}
+
+/* Efeito visual do golpe: corte (risco), contundente (onda) ou perfurante (estocada). */
+function golpeVisual(tipo, a, b) {
+  const v = vistaAtual;
+  const pb = projetar(v, b.x, b.y, 0);
+  const pa = projetar(v, a.x, a.y, 0);
+  const meio = (ALTURA_TOKEN / 2) * pb.s;
+  const angulo = Math.atan2(pb.sy - pa.sy, pb.sx - pa.sx);
+  const rot = tipo === 'perfurante' ? (angulo * 180) / Math.PI : tipo === 'corte' ? (pb.sx >= pa.sx ? -35 : 35) : 0;
+  const k = Math.max(0.5, (pb.s * ALTURA_TOKEN) / 110);
+  const marca = el('div', { className: 'golpe g-' + tipo }, el('i'));
+  marca.style.transform = `translate(${pb.sx.toFixed(0)}px, ${(pb.sy - meio).toFixed(0)}px) rotate(${rot.toFixed(0)}deg) scale(${k.toFixed(2)})`;
+  camada.append(marca);
+  setTimeout(() => marca.remove(), 600);
+}
+
+/* ---- decisões periódicas ---- */
+
+function novaEmocao(t, outros, relogio) {
+  const x = Math.random();
+  if (x < 0.3) definirHumor(t, 'odeia', sorteia(outros), entre(18, 30), relogio);
+  else if (x < 0.6) definirHumor(t, 'gosta', sorteia(outros), entre(20, 30), relogio);
+  else if (x < 0.85) definirHumor(t, 'chateado', null, entre(12, 20), relogio);
+  else definirHumor(t, 'bravo', null, entre(8, 14), relogio);
+}
+
+function decidir(t, lista, relogio) {
+  const outros = lista.filter((o) => o !== t && !o.doce);
+  if (!outros.length) return;
+  const h = t.humor;
+  if (h?.tipo === 'odeia') {
+    if (h.alvo && !['voa', 'segurado'].includes(h.alvo.modo) && Math.random() < 0.5) atacar(t, h.alvo, relogio);
+    else if (Math.random() < 0.5) balao(t, 'raiva', 1.6);
+    return;
+  }
+  if (h?.tipo === 'gosta') { conversar(t, h.alvo, 'gosta', relogio); return; }
+  if (h?.tipo === 'bravo') return;
+  const tristes = outros.filter((o) => incomodado(o) && !(o.ajudaAte > relogio));
+  if (tristes.length && Math.random() < 0.4) { ajudar(t, sorteia(tristes), relogio); return; }
+  const x = Math.random();
+  const livres = outros.filter((o) => o.modo === 'anda');
+  if (x < 0.55 && livres.length) {
+    livres.sort((p, q) => distU(t, p) - distU(t, q));
+    conversar(t, Math.random() < 0.6 ? livres[0] : sorteia(livres), 'neutro', relogio);
+  } else if (x < 0.8) novaEmocao(t, outros, relogio);
+}
+
+function tickSocial(relogio) {
+  const lista = [...tokensCena.values()].filter((t) => !t.doce);
+  for (const t of lista) {
+    if (t.humor?.alvo && tokensCena.get(t.humor.alvo.id) !== t.humor.alvo) fimHumor(t);
+    if (t.humor && relogio > t.humor.ate) fimHumor(t);
+    if (!t.humor && t.modo === 'isolado') { t.modo = 'anda'; t.espera = 0.5; }
+    if (incomodado(t) && relogio >= (t.proxBalao || 0)) {
+      balao(t, t.humor.tipo === 'bravo' ? 'raiva' : 'preocupado', 1.8);
+      t.proxBalao = relogio + entre(3.5, 5.5);
+    }
+  }
+  if (lista.length < 2) return;
+  for (const t of lista) {
+    if (t.modo !== 'anda' || relogio < (t.proxSocial || 0)) continue;
+    t.proxSocial = relogio + (t.humor?.tipo === 'gosta' ? entre(2.5, 4.5) : entre(5, 14));
+    decidir(t, lista, relogio);
+  }
 }
 
 function moverToken(t, dt, W, H, relogio) {
@@ -629,11 +925,54 @@ function moverToken(t, dt, W, H, relogio) {
       pulo = Math.abs(Math.sin(t.fase)) * H * 0.02;
     }
     t.z += (0 - t.z) * Math.min(1, dt * 14);
+  } else if (t.modo === 'vai') {
+    const m = t.meta;
+    if (!m || tokensCena.get(m.tok.id) !== m.tok || relogio > m.ate || ['voa', 'segurado'].includes(m.tok.modo)) {
+      t.meta = null;
+      t.modo = 'anda';
+      t.espera = 0.4;
+    } else {
+      const dx = (m.tok.x - t.x) * AW;
+      const dy = (m.tok.y - t.y) * AD;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= m.dist) {
+        t.meta = null;
+        t.modo = 'anda';
+        t.espera = 0.5;
+        m.aoChegar(relogio);
+      } else {
+        const passo = Math.min(m.velo * dt, dist - m.dist + 0.01);
+        t.x = limitar(t.x + (dx / dist) * (passo / AW), 0.02, 0.98);
+        t.y = limitar(t.y + (dy / dist) * (passo / AD), 0.02, 0.98);
+        t.fase += dt * (m.velo > 6 ? 18 : 10);
+        balanco = Math.sin(t.fase) * (m.velo > 6 ? 11 : 7);
+        pulo = Math.abs(Math.sin(t.fase)) * H * (m.velo > 6 ? 0.02 : 0.014);
+      }
+    }
+    t.z += (0 - t.z) * Math.min(1, dt * 14);
+  } else if (t.modo === 'conversa') {
+    balanco = Math.sin(relogio * 5 + t.fase) * 3.5;
+    pulo = Math.max(0, Math.sin(relogio * 7 + t.fase * 2)) * H * 0.006;
+    if (relogio >= (t.fimConversa || 0)) { t.modo = 'anda'; t.espera = 1; }
+    t.z += (0 - t.z) * Math.min(1, dt * 14);
+  } else if (t.modo === 'isolado') {
+    const dx = (t.alvo.x - t.x) * AW;
+    const dy = (t.alvo.y - t.y) * AD;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 0.15) {
+      const passo = Math.min(1.7 * dt, dist);
+      t.x += (dx / dist) * (passo / AW);
+      t.y += (dy / dist) * (passo / AD);
+      t.fase += dt * 6;
+      balanco = Math.sin(t.fase) * 4;
+      pulo = Math.abs(Math.sin(t.fase)) * H * 0.008;
+    } else balanco = Math.sin(relogio * 1.4 + t.fase) * 2.5;
+    t.z += (0 - t.z) * Math.min(1, dt * 14);
   } else if (t.modo === 'caido') {
     const alvoGiro = Math.round(t.giro / 360) * 360 + 90 * (t.lado || 1);
     t.giro += (alvoGiro - t.giro) * Math.min(1, dt * 9);
     t.z += (0 - t.z) * Math.min(1, dt * 14);
-    if (relogio >= t.caidoAte) { t.modo = 'anda'; t.espera = 0.3; }
+    if (relogio >= t.caidoAte) voltarAoNormal(t);
   } else if (t.modo === 'parado') {
     t.z += (0 - t.z) * Math.min(1, dt * 14);
   } else if (t.modo === 'anda' || t.modo === 'volta') {
@@ -647,7 +986,7 @@ function moverToken(t, dt, W, H, relogio) {
       const dx = (t.alvo.x - t.x) * AW;
       const dy = (t.alvo.y - t.y) * AD;
       const dist = Math.hypot(dx, dy);
-      const passo = (rapido ? 4.5 : 1.1) * dt; // unidades por segundo
+      const passo = (rapido ? 4.5 : t.humor?.tipo === 'bravo' ? 2.6 : 1.1) * dt; // unidades por segundo
       if (dist <= passo) {
         t.x = t.alvo.x;
         t.y = t.alvo.y;
@@ -661,6 +1000,7 @@ function moverToken(t, dt, W, H, relogio) {
         pulo = Math.abs(Math.sin(t.fase)) * H * 0.014;
       }
     }
+    if (t.humor?.tipo === 'bravo') balanco += Math.sin(relogio * 32) * 2.5;
     if (feliz) {
       balanco = Math.sin(relogio * 11 + t.fase) * 10;
       pulo = Math.abs(Math.sin(relogio * 11 + t.fase)) * H * 0.045;
@@ -676,18 +1016,18 @@ function moverToken(t, dt, W, H, relogio) {
     t.vz -= 2.4 * dt;
     if (t.x < 0.02 || t.x > 0.98) {
       t.x = limitar(t.x, 0.02, 0.98);
-      if (!t.doce && Math.abs(t.vx) > 0.08) somPelucia(Math.abs(t.vx) / 1.5);
+      if (!t.doce && Math.abs(t.vx) > 0.08) somToken('hit', Math.abs(t.vx) / 1.5);
       t.vx *= -0.55;
     }
     if (t.y < 0.02 || t.y > 0.98) {
       t.y = limitar(t.y, 0.02, 0.98);
-      if (!t.doce && Math.abs(t.vy) > 0.08) somPelucia(Math.abs(t.vy) / 1.5);
+      if (!t.doce && Math.abs(t.vy) > 0.08) somToken('hit', Math.abs(t.vy) / 1.5);
       t.vy *= -0.55;
     }
     if (t.z <= 0) {
       t.z = 0;
       if (Math.abs(t.vz) > 0.16) {
-        if (!t.doce) somPelucia(Math.abs(t.vz) / 1.1);
+        if (!t.doce) somToken('hit', Math.abs(t.vz) / 1.1);
         t.vz = -t.vz * 0.38;
       } else t.vz = 0;
     }
@@ -727,13 +1067,12 @@ function moverToken(t, dt, W, H, relogio) {
   t.sombra.style.transform = `translate(0, ${(q.sy - p.sy + salto).toFixed(1)}px) scale(${sombra.toFixed(3)}, ${(sombra * 0.55).toFixed(3)})`;
   t.sombra.style.opacity = String(1 - Math.min(0.6, t.z * 2));
   t.dica.style.transform = `translate(-50%, -${(altura * escala + 6).toFixed(0)}px)`;
-  const emocao = t.modo === 'susto' ? 'assustado' : feliz ? 'feliz' : '';
-  if (t.emocao !== emocao) {
-    t.emocao = emocao;
-    t.raiz.classList.toggle('assustado', emocao === 'assustado');
-    t.raiz.classList.toggle('feliz', emocao === 'feliz');
+  const mostra = relogio < (t.balaoAte || 0);
+  if (mostra !== t.balaoVis) {
+    t.balaoVis = mostra;
+    t.exclama.classList.toggle('visivel', mostra);
   }
-  if (emocao) t.exclama.style.transform = `translate(-50%, -${(altura * escala + 10).toFixed(0)}px)`;
+  if (mostra) t.exclama.style.transform = `translate(0px, -${(altura * escala + 8).toFixed(0)}px) scale(${limitar(escala * 1.15, 0.55, 1.3).toFixed(2)})`;
 }
 requestAnimationFrame(quadroCena);
 

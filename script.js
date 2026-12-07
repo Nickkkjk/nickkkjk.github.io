@@ -311,7 +311,6 @@ function normalizar(f = {}) {
   return {
     id: texto(f.id) || novoId(),
     nome: texto(f.nome),
-    jogador: texto(f.jogador),
     atributos,
     barras,
     nivel,
@@ -747,7 +746,6 @@ function renderLateral() {
   $('#nex').value = ficha.nex;
   renderRetrato();
   $('#nome').value = ficha.nome;
-  $('#jogador').value = ficha.jogador;
   renderDestaques();
   renderPares('resistencias');
   renderPares('fraquezas');
@@ -2018,7 +2016,7 @@ function cartaoFicha(f, aoAbrir, origem) {
   return el('button', { type: 'button', className: 'item-ficha', onclick: aoAbrir },
     el('span', { className: 'avatar' }, elementoImagem(f.foto, 'foto', origem)),
     el('span', { className: 'info' },
-      el('strong', {}, f.nome || 'Ficha sem nome'),
+      el('strong', {}, f.nome || 'ID sem nome'),
       el('span', { className: 'nivel' }, 'Nível ' + f.nivel)));
 }
 
@@ -2064,7 +2062,7 @@ function renderAlheias() {
       fichas.length
         ? el('div', { className: 'grade-fichas' }, ...fichas.map((a) =>
           cartaoFicha(a.ficha, () => mostrarAlheia(a), a.adaptador)))
-        : vazio(contaCarregando ? 'Carregando fichas…' : 'Esta conta ainda não tem fichas salvas.'));
+        : vazio(contaCarregando ? 'Carregando IDs…' : 'Esta conta ainda não tem IDs salvos.'));
     return;
   }
   const uids = [...new Set([...donos.keys(), ...semPerfil])].filter((uid) => uid !== gestor.meuUid)
@@ -2107,7 +2105,7 @@ function abrirFicha(id) {
 function exibirFicha() {
   document.body.classList.toggle('visitando', !!visitada);
   $('#avisoVisita').textContent = visitada
-    ? `Você está editando a ficha de ${nomeDoDono(visitada.uid)}. As alterações valem para o jogador.`
+    ? `Você está editando o ID de ${nomeDoDono(visitada.uid)}. As alterações valem para o jogador.`
     : '';
   $('#rolagem').hidden = true;
   renderLista();
@@ -2147,11 +2145,11 @@ $('#btnNova').addEventListener('click', () => adicionarFicha(normalizar()));
 $('#btnDuplicar').addEventListener('click', () => {
   const copia = JSON.parse(JSON.stringify(ficha));
   copia.id = novoId();
-  copia.nome = (copia.nome || 'Ficha sem nome') + ' (cópia)';
+  copia.nome = (copia.nome || 'ID sem nome') + ' (cópia)';
   adicionarFicha(normalizar(copia));
 });
 $('#btnExcluir').addEventListener('click', () => {
-  if (!confirm(`Excluir a ficha "${ficha.nome || 'sem nome'}"? Isso não pode ser desfeito.`)) return;
+  if (!confirm(`Excluir o ID "${ficha.nome || 'sem nome'}"? Isso não pode ser desfeito.`)) return;
   nuvem?.excluir(ficha.id);
   const usadas = idsImagens(ficha);
   estado.fichas = estado.fichas.filter((f) => f !== ficha);
@@ -2197,14 +2195,13 @@ $('#arquivoImportar').addEventListener('change', async (e) => {
     if (imagemValida(dados.imagens?.[nova.foto])) nova.foto = guardarImagem(dados.imagens[nova.foto]);
     adicionarFicha(nova);
   } catch {
-    alert('Arquivo inválido: escolha uma ficha exportada por este site.');
+    alert('Arquivo inválido: escolha um ID exportado por este site.');
   }
 });
 
 /* ---------- Eventos gerais ---------- */
 
 $('#nome').addEventListener('input', (e) => { ficha.nome = e.target.value; renderLista(); salvar(); });
-$('#jogador').addEventListener('input', (e) => { ficha.jogador = e.target.value; salvar(); });
 
 $('#pesoMax').addEventListener('input', (e) => {
   if (e.target.value === '') return;
@@ -2297,7 +2294,7 @@ function instantaneo(f, visivel, resumo = false) {
   }
   const ve = (chave) => !visivel || visivel[chave] === true;
   const dados = {};
-  if (ve('nome')) Object.assign(dados, { nome: f.nome, jogador: f.jogador });
+  if (ve('nome')) dados.nome = f.nome;
   if (ve('foto')) dados.foto = f.foto;
   if (!visivel) Object.assign(dados, { mao: f.mao, recursos: f.recursos }); // só cópias completas (overlay)
   if (ve('nivel')) Object.assign(dados, { nivel: f.nivel, nex: f.nex });
@@ -2530,7 +2527,7 @@ function linhaMembro(combate, m, atual) {
       podeIniciativa && dados.pericias
         ? el('button', { type: 'button', 'data-som': 'nenhum', onclick: () => rolarIniciativa(combate, m) }, 'Rolar iniciativa')
         : null,
-      podeVerMembro(m) ? el('button', { type: 'button', onclick: () => verMembro(m) }, 'Ver ficha') : null,
+      podeVerMembro(m) ? el('button', { type: 'button', onclick: () => verMembro(m) }, 'Ver ID') : null,
       admin && meuMembro(m)
         ? el('button', { type: 'button', onclick: () => mostrarFicha(m.fichaId) }, 'Abrir e editar')
         : null,
@@ -2555,7 +2552,7 @@ function formParticipante(combate) {
   const outros = [...new Set([...donos.keys(), ...semPerfil])].filter((uid) => uid !== acessoCombate.meuUid);
   const conta = el('select', { ariaLabel: 'Conta' },
     el('option', { value: '' }, 'Escolha a conta…'),
-    el('option', { value: acessoCombate.meuUid }, 'Minhas fichas'),
+    el('option', { value: acessoCombate.meuUid }, 'Meus IDs'),
     ...outros.map((uid) => el('option', { value: uid }, nomeDoDono(uid))));
   conta.value = escolha.uid;
   conta.addEventListener('change', async () => {
@@ -2568,21 +2565,21 @@ function formParticipante(combate) {
       if (escolha.uid === uid) escolha.fichas = fichas;
     } catch (erro) {
       console.error(erro);
-      alert('Não foi possível ler as fichas dessa conta.');
+      alert('Não foi possível ler os IDs dessa conta.');
     }
     renderCombates(true);
   });
 
   const livres = escolha.fichas.filter((f) => !combate.membros.some((m) => m.uid === escolha.uid && m.fichaId === f.id));
-  const lista_ = el('select', { ariaLabel: 'Ficha', disabled: !livres.length },
-    el('option', { value: '' }, livres.length ? 'Escolha a ficha…' : 'Sem fichas disponíveis'),
-    ...livres.map((f) => el('option', { value: f.id }, f.nome || 'Ficha sem nome')));
+  const lista_ = el('select', { ariaLabel: 'ID', disabled: !livres.length },
+    el('option', { value: '' }, livres.length ? 'Escolha o ID…' : 'Sem IDs disponíveis'),
+    ...livres.map((f) => el('option', { value: f.id }, f.nome || 'ID sem nome')));
   lista_.value = livres.some((f) => f.id === escolha.fichaId) ? escolha.fichaId : '';
   lista_.addEventListener('change', () => { escolha.fichaId = lista_.value; });
 
   return el('div', { className: 'linha-form' },
     rotulado('Conta', conta, 'cresce'),
-    rotulado('Ficha', lista_, 'cresce'),
+    rotulado('ID', lista_, 'cresce'),
     el('button', {
       type: 'button', className: 'primario',
       onclick: () => {
@@ -2835,7 +2832,6 @@ function verMembro(m) {
     f.foto ? molduraFoto(f.foto, undefined, origem) : el('div', { className: 'retrato' }),
     el('div', {},
       el('h2', {}, nome),
-      'jogador' in dados && f.jogador ? el('div', { className: 'dica' }, 'Jogador: ' + f.jogador) : null,
       el('div', {},
         'nivel' in dados ? el('span', { className: 'etiqueta' }, 'Nível ' + f.nivel) : null,
         'nivel' in dados && f.nex ? el('span', { className: 'etiqueta' }, 'NEX ' + f.nex + '%') : null,
@@ -2939,7 +2935,7 @@ function verMembro(m) {
   };
   mostrar('resumo');
 
-  $('#membroNome').textContent = 'Ficha em combate';
+  $('#membroNome').textContent = 'ID em combate';
   $('#membroDados').replaceChildren(el('nav', { className: 'abas' }, ...abas), ...paineis);
   $('#membro').showModal();
   $('#membro').scrollTop = 0;
@@ -2955,7 +2951,7 @@ const gravarPendente = () => { if (temporizador) gravar(); };
 const DICAS = [
   'Quanto maior a Sanidade, maiores as chances de a moeda girar cara.',
   'Quanto mais perto a Humanitas estiver da máxima, maior o perigo.',
-  'Use Exportar no menu para guardar uma cópia da sua ficha.',
+  'Use Exportar no menu para guardar uma cópia do seu ID.',
   'Ligue um ataque a uma Habilidade para vê-lo aparecer na sua mão.',
   'Nas perícias, só o maior d20 conta.',
 ];
@@ -3046,7 +3042,7 @@ window.App = {
         $('#modal').close();
         abrirFicha(estado.atual);
         mostrarLista();
-        alert('O jogador excluiu a ficha que estava aberta.');
+        alert('O jogador excluiu o ID que estava aberto.');
       }
       alheias.delete(chave);
     }

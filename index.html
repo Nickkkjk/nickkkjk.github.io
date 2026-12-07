@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=23">
+  <link rel="stylesheet" href="style.css?v=25">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -50,16 +50,16 @@
       <button type="button" id="fecharMenu" aria-label="Fechar menu">×</button>
     </div>
     <p id="usuario"></p>
-    <button type="button" id="btnFichas">Minhas fichas</button>
-    <button type="button" id="btnNova">Nova ficha</button>
+    <button type="button" id="btnFichas">Meus IDs</button>
+    <button type="button" id="btnNova">Novo ID</button>
     <div class="so-ficha">
       <button type="button" id="btnSalvar" class="primario">Salvar</button>
-      <button type="button" id="btnDuplicar">Duplicar ficha</button>
-      <button type="button" id="btnExportar">Exportar ficha</button>
+      <button type="button" id="btnDuplicar">Duplicar ID</button>
+      <button type="button" id="btnExportar">Exportar ID</button>
     </div>
-    <button type="button" id="btnImportar">Importar ficha</button>
+    <button type="button" id="btnImportar">Importar ID</button>
     <div class="so-ficha">
-      <button type="button" id="btnExcluir" class="perigo">Excluir ficha</button>
+      <button type="button" id="btnExcluir" class="perigo">Excluir ID</button>
     </div>
     <button type="button" id="btnSom">Som</button>
     <button type="button" id="btnSair">Sair da conta</button>
@@ -72,8 +72,8 @@
     <div class="inicio">
       <div class="painel area-fichas">
         <div class="cabecalho">
-          <h2>Minhas fichas</h2>
-          <button type="button" class="primario" id="btnNovaLista">+ Nova ficha</button>
+          <h2>Meus ID<span class="minuscula">s</span></h2>
+          <button type="button" class="primario" id="btnNovaLista">+ Novo ID</button>
         </div>
         <div id="listaFichas" class="grade-fichas"></div>
       </div>
@@ -91,7 +91,7 @@
     </div>
     <div class="painel" id="painelCena" hidden>
       <h2>Cena (administrador)</h2>
-      <p class="dica">Escolha quais tokens aparecem na Cena. Nas suas fichas, defina também o que os jogadores veem.</p>
+      <p class="dica">Escolha quais tokens aparecem na Cena. Nos seus IDs, defina também o que os jogadores veem.</p>
       <div id="listaCena"></div>
     </div>
     <div class="painel" id="painelAlheias" hidden>
@@ -122,9 +122,6 @@
         <div class="duplo"><button type="button" id="btnAparencia">Foto</button><button type="button" id="btnToken">Token</button></div>
         <label class="campo">Nome do personagem
           <input type="text" id="nome">
-        </label>
-        <label class="campo">Jogador
-          <input type="text" id="jogador">
         </label>
         <div class="duplo">
           <label class="campo">Nível
@@ -385,8 +382,8 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=23"></script>
-  <script src="inicio.js?v=23"></script>
-  <script type="module" src="nuvem.js?v=23"></script>
+  <script src="script.js?v=25"></script>
+  <script src="inicio.js?v=25"></script>
+  <script type="module" src="nuvem.js?v=25"></script>
 </body>
 </html>
