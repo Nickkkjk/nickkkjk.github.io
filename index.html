@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=23">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -78,7 +78,7 @@
         <div id="listaFichas" class="grade-fichas"></div>
       </div>
       <div class="painel area-cena">
-        <div class="cabecalho"><h2>Cena</h2><span id="avisoCena" class="dica" role="status"></span></div>
+        <div class="cabecalho"><h2>Cena</h2><span id="avisoCena" class="dica" role="status"></span><button type="button" id="btnDoce" class="doce-botao" title="Jogar um doce na Cena"><img src="ui/Doce.webp" alt="">Jogar doce</button></div>
         <div id="cena" class="cena-palco"></div>
       </div>
       <div class="painel area-curiosidade">
@@ -126,9 +126,14 @@
         <label class="campo">Jogador
           <input type="text" id="jogador">
         </label>
-        <label class="campo">Nível
-          <input type="number" id="nivel" min="1" max="999" step="1">
-        </label>
+        <div class="duplo">
+          <label class="campo">Nível
+            <input type="number" id="nivel" min="1" max="999" step="1">
+          </label>
+          <label class="campo">NEX (%)
+            <input type="number" id="nex" min="0" max="100" step="1">
+          </label>
+        </div>
       </section>
 
       <section class="painel">
@@ -380,8 +385,8 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=18"></script>
-  <script src="inicio.js?v=18"></script>
-  <script type="module" src="nuvem.js?v=18"></script>
+  <script src="script.js?v=23"></script>
+  <script src="inicio.js?v=23"></script>
+  <script type="module" src="nuvem.js?v=23"></script>
 </body>
 </html>

@@ -315,6 +315,7 @@ function normalizar(f = {}) {
     atributos,
     barras,
     nivel,
+    nex: limitar(Math.trunc(numero(f.nex, 0)), 0, 100),
     humanitas: { max: humanitasMax, atual: Math.max(0, numero(f.humanitas?.atual)) },
     foto: idImagem(f.foto),
     token: idImagem(f.token),
@@ -728,6 +729,11 @@ function molduraFoto(id, dados, origem) {
 
 $('#btnAparencia').addEventListener('click', () => abrirModal('aparencia', ficha));
 $('#btnToken').addEventListener('click', () => abrirModal('token', ficha));
+$('#nex').addEventListener('change', (e) => {
+  ficha.nex = limitar(Math.trunc(numero(e.target.value, 0)), 0, 100);
+  e.target.value = ficha.nex;
+  salvar();
+});
 $('#nivel').addEventListener('change', (e) => {
   ficha.nivel = limitar(Math.trunc(numero(e.target.value, 1)), 1, 999);
   e.target.value = ficha.nivel;
@@ -738,6 +744,7 @@ $('#nivel').addEventListener('change', (e) => {
 
 function renderLateral() {
   $('#nivel').value = ficha.nivel;
+  $('#nex').value = ficha.nex;
   renderRetrato();
   $('#nome').value = ficha.nome;
   $('#jogador').value = ficha.jogador;
@@ -2293,7 +2300,7 @@ function instantaneo(f, visivel, resumo = false) {
   if (ve('nome')) Object.assign(dados, { nome: f.nome, jogador: f.jogador });
   if (ve('foto')) dados.foto = f.foto;
   if (!visivel) Object.assign(dados, { mao: f.mao, recursos: f.recursos }); // só cópias completas (overlay)
-  if (ve('nivel')) dados.nivel = f.nivel;
+  if (ve('nivel')) Object.assign(dados, { nivel: f.nivel, nex: f.nex });
   dados.barras = Object.fromEntries(BARRAS.filter(([c]) => ve(c))
     .map(([c]) => [c, { atual: f.barras[c].atual, max: f.barras[c].max }]));
   if (ve('defesa')) Object.assign(dados, { defesa: f.defesa, esquiva: f.esquiva, bloqueio: f.bloqueio });
@@ -2831,6 +2838,7 @@ function verMembro(m) {
       'jogador' in dados && f.jogador ? el('div', { className: 'dica' }, 'Jogador: ' + f.jogador) : null,
       el('div', {},
         'nivel' in dados ? el('span', { className: 'etiqueta' }, 'Nível ' + f.nivel) : null,
+        'nivel' in dados && f.nex ? el('span', { className: 'etiqueta' }, 'NEX ' + f.nex + '%') : null,
         situacao ? el('span', { className: 'etiqueta ' + situacao }, situacao === 'panico' ? 'Pânico' : 'Moral baixa') : null)));
 
   const barras = BARRAS.map(([chave, rotulo]) => {

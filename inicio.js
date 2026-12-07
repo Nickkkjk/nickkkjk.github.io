@@ -228,35 +228,79 @@ function renderCenaAdmin() {
 
 /* ---------- Cena: tokens que andam sobre a grade ---------- */
 
-// Área em que os tokens andam (em fração do quadro, medida na imagem Grid.png de 1000 x 500).
-const Y_MIN = 0.34;
-const Y_MAX = 0.665;
-const limitesX = (y) => {
-  const t = limitar((y - 0.33) / 0.34, 0, 1);
-  const borda = 0.1 * (1 - t) + 0.035;
-  return [borda, 1 - borda];
-};
-const maisPerto = (x, y) => {
-  const ny = limitar(y, Y_MIN, Y_MAX);
-  const [a, b] = limitesX(ny);
-  return { x: limitar(x, a, b), y: ny };
-};
+/* O chão é um retângulo de AW x AD unidades. Posições dos tokens são frações dele (x: esquerda-direita,
+   y: fundo-frente) e z é a altura (fração de ZK unidades). A câmera é projetada em perspectiva. */
+const AW = 16;
+const AD = 10;
+const ZK = 8;
+const ALTURA_TOKEN = 2.8;
+const REF = 120; // altura em px do elemento do token antes da escala
+const Y_MIN = 0.05;
+const Y_MAX = 0.95;
+const limitesX = () => [0.05, 0.95];
+const maisPerto = (x, y) => ({ x: limitar(x, 0.05, 0.95), y: limitar(y, Y_MIN, Y_MAX) });
 const naGrade = (x, y) => {
   const p = maisPerto(x, y);
   return Math.abs(p.x - x) < 1e-6 && Math.abs(p.y - y) < 1e-6;
 };
-const sortearAlvo = () => {
-  const y = Y_MIN + Math.random() * (Y_MAX - Y_MIN);
-  const [a, b] = limitesX(y);
-  return { x: a + Math.random() * (b - a), y };
+const sortearAlvo = () => ({ x: 0.05 + Math.random() * 0.9, y: Y_MIN + Math.random() * (Y_MAX - Y_MIN) });
+
+const CAM_PADRAO = { tx: 0, tz: 0, yaw: 0, pitch: 0.62, dist: 12.5 };
+const cam = { ...CAM_PADRAO };
+const camAlvo = { ...CAM_PADRAO };
+const LIMITES_CAM = { pitch: [0.25, 1.35], dist: [5, 30], tx: [-14, 14], tz: [-10, 10] };
+const ajustarCam = (c) => {
+  for (const k of Object.keys(LIMITES_CAM)) c[k] = limitar(c[k], ...LIMITES_CAM[k]);
+  return c;
 };
+
+function criarVista(W, H) {
+  const { yaw, pitch, dist, tx, tz } = cam;
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const r = [cy, 0, -sy];
+  const f = [-sy * cp, -sp, -cy * cp];
+  const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  const C = [tx - f[0] * dist, -f[1] * dist, tz - f[2] * dist];
+  return { W, H, r, f, u, C, F: Math.min(H * 1.15, W * 0.62) };
+}
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+function vistaDe(v, x, y, z) { // coordenadas da câmera de um ponto do mundo (em unidades)
+  const d = [x - v.C[0], y - v.C[1], z - v.C[2]];
+  return [dot(d, v.r), dot(d, v.u), dot(d, v.f)];
+}
+/* Fração do chão (x, y) e altura (fração z) -> pixels do palco. */
+function projetar(v, fx, fy, fz) {
+  const [xc, yc, zc0] = vistaDe(v, (fx - 0.5) * AW, fz * ZK, (fy - 0.5) * AD);
+  const zc = Math.max(0.1, zc0);
+  return { sx: v.W / 2 + (v.F * xc) / zc, sy: v.H / 2 - (v.F * yc) / zc, zc, s: v.F / zc };
+}
+/* Pixel do palco -> fração do chão, na altura hy (unidades). */
+function chao(v, px, py, hy = 0) {
+  const d = [0, 1, 2].map((i) => v.f[i] * v.F + v.r[i] * (px - v.W / 2) - v.u[i] * (py - v.H / 2));
+  if (d[1] > -1e-6) return null;
+  const k = (hy - v.C[1]) / d[1];
+  if (k <= 0) return null;
+  return { x: (v.C[0] + k * d[0]) / AW + 0.5, y: (v.C[2] + k * d[2]) / AD + 0.5 };
+}
 
 const tokensCena = new Map(); // id do item -> token na tela
 const palco = $('#cena');
 const camada = el('div', { className: 'camada-tokens' });
 const avisoVazio = el('p', { className: 'vazio cena-vazia' });
 const painelInfo = el('div', { className: 'cena-info', hidden: true });
-palco.append(camada, avisoVazio, painelInfo);
+const fundo = el('canvas', { className: 'cena-fundo' });
+const ctxFundo = fundo.getContext('2d');
+const botaoCam = (texto, titulo, acao) => el('button', { type: 'button', title: titulo, ariaLabel: titulo, onclick: acao }, texto);
+const girar = (campo, passo) => { camAlvo[campo] += passo; ajustarCam(camAlvo); };
+const controlesCam = el('div', { className: 'cena-camera' },
+  botaoCam('⟲', 'Girar para a esquerda', () => girar('yaw', -0.5)),
+  botaoCam('⟳', 'Girar para a direita', () => girar('yaw', 0.5)),
+  botaoCam('▲', 'Olhar mais de cima', () => girar('pitch', 0.2)),
+  botaoCam('▼', 'Olhar mais de lado', () => girar('pitch', -0.2)),
+  botaoCam('+', 'Aproximar', () => { camAlvo.dist *= 0.8; ajustarCam(camAlvo); }),
+  botaoCam('−', 'Afastar', () => { camAlvo.dist *= 1.25; ajustarCam(camAlvo); }),
+  botaoCam('⌖', 'Centralizar câmera', () => Object.assign(camAlvo, CAM_PADRAO)));
+palco.append(fundo, camada, avisoVazio, painelInfo, controlesCam);
 
 const origemImagem = (uid) => ({ lerImagem: (id) => acessoCena.lerImagem(uid, id) });
 
@@ -298,15 +342,21 @@ function abrirInfo(t) {
   painelInfo.hidden = false;
 }
 
-function criarToken(it) {
+function pontoNoChao(e, altura) {
+  const r = palco.getBoundingClientRect();
+  return chao(criarVista(r.width, r.height), e.clientX - r.left, e.clientY - r.top, altura);
+}
+
+function criarToken(it, ehDoce = false) {
   const dica = el('div', { className: 'dica' });
+  const exclama = el('div', { className: 'exclama' });
   const sombra = el('div', { className: 'sombra' });
   const img = el('img', { alt: '', draggable: false });
   const corpo = el('div', { className: 'corpo' }, img);
-  const raiz = el('div', { className: 'token entrando' }, sombra, corpo, dica);
+  const raiz = el('div', { className: 'token entrando' + (ehDoce ? ' doce' : '') }, sombra, corpo, dica, exclama);
   const alvo = sortearAlvo();
   const t = {
-    id: it.i, raiz, corpo, img, sombra, dica, dados: null, chaveImagem: '',
+    id: it.i, raiz, corpo, img, sombra, dica, exclama, doce: ehDoce, dados: null, chaveImagem: '',
     x: alvo.x, y: alvo.y, z: 0, vx: 0, vy: 0, vz: 0, alvo: sortearAlvo(), espera: Math.random() * 2,
     modo: 'anda', fase: Math.random() * 6.28, giro: 0, altura: 0, toque: null, movimento: 0,
   };
@@ -315,22 +365,21 @@ function criarToken(it) {
   raiz.addEventListener('pointerdown', (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
-    const r = palco.getBoundingClientRect();
-    const px = (e.clientX - r.left) / r.width;
-    const py = (e.clientY - r.top) / r.height;
+    e.stopPropagation();
+    const g = pontoNoChao(e, ehDoce ? 0.3 : ALTURA_TOKEN / 2);
+    if (!g) return;
     raiz.setPointerCapture(e.pointerId);
     t.modo = 'segurado';
     t.vx = t.vy = 0;
-    t.toque = { dx: t.x - px, dy: t.y - py, ini: performance.now(), x0: e.clientX, y0: e.clientY, moveu: false, hist: [] };
+    t.toque = { dx: t.x - g.x, dy: t.y - g.y, ini: performance.now(), x0: e.clientX, y0: e.clientY, moveu: false, hist: [] };
     raiz.classList.add('segurado');
   });
   raiz.addEventListener('pointermove', (e) => {
     if (t.modo !== 'segurado' || !t.toque) return;
-    const r = palco.getBoundingClientRect();
-    const px = (e.clientX - r.left) / r.width;
-    const py = (e.clientY - r.top) / r.height;
-    t.x = limitar(px + t.toque.dx, 0.03, 0.97);
-    t.y = limitar(py + t.toque.dy, 0.12, 0.97);
+    const g = pontoNoChao(e, ehDoce ? 0.3 : ALTURA_TOKEN / 2);
+    if (!g) return;
+    t.x = limitar(g.x + t.toque.dx, 0.02, 0.98);
+    t.y = limitar(g.y + t.toque.dy, 0.02, 0.98);
     const agora = performance.now();
     t.toque.hist.push({ x: t.x, y: t.y, t: agora });
     while (t.toque.hist.length > 2 && agora - t.toque.hist[0].t > 110) t.toque.hist.shift();
@@ -341,11 +390,11 @@ function criarToken(it) {
     const { toque } = t;
     t.toque = null;
     raiz.classList.remove('segurado');
-    if (e.type === 'pointercancel') { t.modo = naGrade(t.x, t.y) ? 'anda' : 'volta'; return; }
+    if (e.type === 'pointercancel') { t.modo = ehDoce ? 'parado' : naGrade(t.x, t.y) ? 'anda' : 'volta'; return; }
     if (!toque.moveu && performance.now() - toque.ini < 600) {
-      t.modo = 'anda';
+      t.modo = ehDoce ? 'parado' : 'anda';
       t.espera = 1;
-      abrirInfo(t);
+      if (!ehDoce) abrirInfo(t);
       return;
     }
     const h = toque.hist;
@@ -357,7 +406,11 @@ function criarToken(it) {
       t.vy = limitar((ultimo.y - primeiro.y) / dt, -3, 3);
     }
     const veloz = Math.hypot(t.vx, t.vy) > 0.25;
-    if (veloz) { t.modo = 'voa'; t.vz = 0.5; t.z = Math.max(t.z, 0.02); } else t.modo = naGrade(t.x, t.y) ? 'anda' : 'volta';
+    if (veloz) {
+      t.modo = 'voa'; t.vz = 0.5; t.z = Math.max(t.z, 0.02);
+      t.dirGiro = Math.sign(t.vx) || t.dirGiro || 1;
+      if (!ehDoce) t.lance = { origem: t, strike: false };
+    } else t.modo = ehDoce ? 'parado' : naGrade(t.x, t.y) ? 'anda' : 'volta';
   };
   raiz.addEventListener('pointerup', soltar);
   raiz.addEventListener('pointercancel', soltar);
@@ -404,6 +457,7 @@ function renderCena() {
 }
 
 let ultimoQuadro = performance.now();
+let vistaAtual = null;
 function quadroCena(agora) {
   requestAnimationFrame(quadroCena);
   const dt = Math.min(0.05, (agora - ultimoQuadro) / 1000);
@@ -411,13 +465,178 @@ function quadroCena(agora) {
   if (!palco.offsetParent) return;
   const W = palco.clientWidth;
   const H = palco.clientHeight;
-  for (const t of tokensCena.values()) moverToken(t, dt, W, H, agora / 1000);
+  const relogio = agora / 1000;
+  const suave = 1 - Math.exp(-dt * 10);
+  for (const k of Object.keys(CAM_PADRAO)) cam[k] += (camAlvo[k] - cam[k]) * suave;
+  vistaAtual = criarVista(W, H);
+  desenharGrade(vistaAtual, W, H);
+  for (const t of tokensCena.values()) moverToken(t, dt, W, H, relogio);
+  if (doce) moverToken(doce, dt, W, H, relogio);
+  colisoes(relogio);
+  verDoce(relogio);
+}
+
+/* Tokens arremessados que batem em outros: trocam de velocidade e fazem barulho de pelúcia. */
+function colisoes(relogio) {
+  const lista = [...tokensCena.values()];
+  for (let i = 0; i < lista.length; i++) {
+    for (let j = i + 1; j < lista.length; j++) {
+      const a = lista[i];
+      const b = lista[j];
+      if ((a.modo !== 'voa' && b.modo !== 'voa') || a.modo === 'segurado' || b.modo === 'segurado') continue;
+      if (relogio < (a.colide || 0) || relogio < (b.colide || 0)) continue;
+      if (Math.abs(a.z - b.z) > 0.09) continue;
+      const dx = b.x - a.x;
+      const dy = (b.y - a.y) * 1.8;
+      if (Math.hypot(dx, dy) > 0.07) continue;
+      const vel = (t) => (t.modo === 'voa' ? Math.hypot(t.vx, t.vy) : 0);
+      const va = a.modo === 'voa' ? [a.vx, a.vy] : [0, 0];
+      const vb = b.modo === 'voa' ? [b.vx, b.vy] : [0, 0];
+      const forca = Math.hypot(va[0] - vb[0], va[1] - vb[1]);
+      if (forca < 0.1) continue;
+      const [atq, alvo] = vel(a) >= vel(b) ? [a, b] : [b, a];
+      atq.lance ||= { origem: atq, strike: false };
+      const { lance } = atq;
+      const vx = atq.vx;
+      const vy = atq.vy;
+      atq.colide = alvo.colide = relogio + 0.25;
+      somPelucia(forca / 1.8);
+      if (Math.random() < 0.75) {
+        // 75%: o token atingido cai.
+        alvo.modo = 'caido';
+        alvo.vx = alvo.vy = alvo.vz = 0;
+        alvo.lado = Math.sign(vx) || 1;
+        alvo.caidoAte = relogio + 1 + Math.random();
+        alvo.lance = lance;
+        atq.vx *= 0.6;
+        atq.vy *= 0.6;
+      } else {
+        // 25%: ele é jogado com a mesma força com que o outro vinha.
+        alvo.modo = 'voa';
+        alvo.vx = vx;
+        alvo.vy = vy;
+        alvo.vz = 0.2 + Math.hypot(vx, vy) * 0.15;
+        alvo.z = Math.max(alvo.z, 0.01);
+        alvo.dirGiro = Math.sign(vx) || 1;
+        alvo.lance = lance;
+        atq.vx *= 0.35;
+        atq.vy *= 0.35;
+      }
+      verStrike(lance);
+    }
+  }
+}
+
+/* Strike: todos os outros tokens derrubados por um mesmo arremesso. */
+function verStrike(lance) {
+  if (!lance || lance.strike) return;
+  const outros = [...tokensCena.values()].filter((t) => t !== lance.origem);
+  if (outros.length < 2 || !outros.every((t) => t.modo === 'caido' && t.lance === lance)) return;
+  lance.strike = true;
+  const faixa = el('div', { className: 'strike' }, 'Strike!');
+  palco.append(faixa);
+  setTimeout(() => faixa.remove(), 2400);
+}
+
+/* ---------- Doce: os tokens se assustam e correm para comer ---------- */
+
+let doce = null;
+
+function jogarDoce() {
+  if (doce || !palco.offsetParent) return;
+  const d = criarToken({ i: 'doce' }, true);
+  d.img.src = 'ui/Doce.webp';
+  d.x = 0.2 + Math.random() * 0.6;
+  d.y = 0.4 + Math.random() * 0.22;
+  d.z = 0.55;
+  d.vx = (Math.random() - 0.5) * 0.5;
+  d.vy = (Math.random() - 0.5) * 0.3;
+  d.modo = 'voa';
+  d.nascido = performance.now() / 1000;
+  doce = d;
+}
+
+function comerDoce(t, relogio) {
+  doce.raiz.remove();
+  doce = null;
+  t.feliz = relogio + 6;
+  t.sem = relogio + 30 + Math.random() * 30; // não procura doce por 30 a 60 segundos
+  t.modo = 'anda';
+  t.espera = 0;
+}
+
+function verDoce(relogio) {
+  if (!doce) return;
+  if (relogio - doce.nascido > 180) { doce.raiz.remove(); doce = null; return; } // ninguém quis
+  if (doce.modo !== 'parado') { doce.pousouEm = 0; return; }
+  if (!doce.pousouEm) { doce.pousouEm = relogio; doce.ultima = relogio - 0.5; }
+  if (relogio - doce.pousouEm < 0.5 || relogio - doce.ultima < 0.5) return;
+  doce.ultima = relogio;
+  for (const t of tokensCena.values()) {
+    if ((t.modo === 'anda' || t.modo === 'volta') && relogio >= (t.sem || 0)) {
+      t.modo = 'susto';
+      t.sustoDur = 0.5 + Math.random() * 0.25;
+      t.sustoAte = relogio + t.sustoDur;
+    }
+  }
+}
+
+$('#btnDoce').addEventListener('click', jogarDoce);
+
+/* ---------- Som de pelúcia ---------- */
+
+const piscinaPelucia = [];
+let proximaPelucia = 0;
+let ultimaPelucia = 0;
+function somPelucia(forca) {
+  if (!somLigado) return;
+  const agora = performance.now();
+  if (agora - ultimaPelucia < 60) return;
+  ultimaPelucia = agora;
+  if (!piscinaPelucia.length) for (let i = 0; i < 4; i++) piscinaPelucia.push(new Audio('sons/pelucia.mp3'));
+  const som = piscinaPelucia[proximaPelucia++ % piscinaPelucia.length];
+  som.volume = limitar(0.25 + forca * 0.6, 0.2, 0.9);
+  som.currentTime = 0;
+  som.play()?.catch(() => {});
 }
 
 function moverToken(t, dt, W, H, relogio) {
   let balanco = 0;
   let pulo = 0;
-  if (t.modo === 'anda' || t.modo === 'volta') {
+  const feliz = t.feliz > relogio;
+  if (t.modo === 'susto') {
+    const p = limitar(1 - (t.sustoAte - relogio) / t.sustoDur, 0, 1);
+    t.z = 0.06 * Math.sin(Math.PI * Math.min(1, p * 1.6));
+    balanco = Math.sin(relogio * 45) * 6;
+    if (relogio >= t.sustoAte) { t.modo = 'corre'; t.velo = 3.5 + Math.random() * 2; t.z = 0; }
+  } else if (t.modo === 'corre') {
+    if (!doce) {
+      t.modo = naGrade(t.x, t.y) ? 'anda' : 'volta';
+      t.espera = 0.5 + Math.random();
+    } else {
+      const dx = (doce.x - t.x) * AW;
+      const dy = (doce.y - t.y) * AD;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 0.9 && doce.modo === 'parado') {
+        comerDoce(t, relogio);
+      } else if (dist > 0.5) {
+        const passo = t.velo * dt;
+        t.x = limitar(t.x + (dx / dist) * (passo / AW), 0.02, 0.98);
+        t.y = limitar(t.y + (dy / dist) * (passo / AD), 0.02, 0.98);
+      }
+      t.fase += dt * 15;
+      balanco = Math.sin(t.fase) * 9;
+      pulo = Math.abs(Math.sin(t.fase)) * H * 0.02;
+    }
+    t.z += (0 - t.z) * Math.min(1, dt * 14);
+  } else if (t.modo === 'caido') {
+    const alvoGiro = Math.round(t.giro / 360) * 360 + 90 * (t.lado || 1);
+    t.giro += (alvoGiro - t.giro) * Math.min(1, dt * 9);
+    t.z += (0 - t.z) * Math.min(1, dt * 14);
+    if (relogio >= t.caidoAte) { t.modo = 'anda'; t.espera = 0.3; }
+  } else if (t.modo === 'parado') {
+    t.z += (0 - t.z) * Math.min(1, dt * 14);
+  } else if (t.modo === 'anda' || t.modo === 'volta') {
     const rapido = t.modo === 'volta';
     if (t.modo === 'anda' && t.espera > 0) {
       t.espera -= dt;
@@ -425,22 +644,26 @@ function moverToken(t, dt, W, H, relogio) {
       if (t.espera <= 0) t.alvo = sortearAlvo();
     } else {
       if (rapido) t.alvo = maisPerto(t.x, t.y);
-      const dx = t.alvo.x - t.x;
-      const dy = (t.alvo.y - t.y) * 2; // a profundidade custa mais para andar
+      const dx = (t.alvo.x - t.x) * AW;
+      const dy = (t.alvo.y - t.y) * AD;
       const dist = Math.hypot(dx, dy);
-      const passo = (rapido ? 0.28 : 0.07) * dt;
+      const passo = (rapido ? 4.5 : 1.1) * dt; // unidades por segundo
       if (dist <= passo) {
         t.x = t.alvo.x;
         t.y = t.alvo.y;
         t.modo = 'anda';
         t.espera = 1 + Math.random() * 3;
       } else {
-        t.x += (dx / dist) * passo;
-        t.y += (dy / dist) * passo * 0.5;
+        t.x += (dx / dist) * (passo / AW);
+        t.y += (dy / dist) * (passo / AD);
         t.fase += dt * 9;
         balanco = Math.sin(t.fase) * 7;
         pulo = Math.abs(Math.sin(t.fase)) * H * 0.014;
       }
+    }
+    if (feliz) {
+      balanco = Math.sin(relogio * 11 + t.fase) * 10;
+      pulo = Math.abs(Math.sin(relogio * 11 + t.fase)) * H * 0.045;
     }
     t.z += (0 - t.z) * Math.min(1, dt * 14);
   } else if (t.modo === 'segurado') {
@@ -451,40 +674,193 @@ function moverToken(t, dt, W, H, relogio) {
     t.y += t.vy * dt;
     t.z += t.vz * dt;
     t.vz -= 2.4 * dt;
-    if (t.x < 0.03 || t.x > 0.97) { t.x = limitar(t.x, 0.03, 0.97); t.vx *= -0.55; }
-    if (t.y < 0.12 || t.y > 0.97) { t.y = limitar(t.y, 0.12, 0.97); t.vy *= -0.55; }
+    if (t.x < 0.02 || t.x > 0.98) {
+      t.x = limitar(t.x, 0.02, 0.98);
+      if (!t.doce && Math.abs(t.vx) > 0.08) somPelucia(Math.abs(t.vx) / 1.5);
+      t.vx *= -0.55;
+    }
+    if (t.y < 0.02 || t.y > 0.98) {
+      t.y = limitar(t.y, 0.02, 0.98);
+      if (!t.doce && Math.abs(t.vy) > 0.08) somPelucia(Math.abs(t.vy) / 1.5);
+      t.vy *= -0.55;
+    }
     if (t.z <= 0) {
       t.z = 0;
-      if (Math.abs(t.vz) > 0.16) t.vz = -t.vz * 0.38; else t.vz = 0;
+      if (Math.abs(t.vz) > 0.16) {
+        if (!t.doce) somPelucia(Math.abs(t.vz) / 1.1);
+        t.vz = -t.vz * 0.38;
+      } else t.vz = 0;
     }
     const atrito = Math.pow(0.5, dt / (t.z > 0 ? 0.9 : 0.16));
     t.vx *= atrito;
     t.vy *= atrito;
-    balanco = limitar(t.vx * 40, -35, 35);
+    if (Math.abs(t.vx) > 0.02) t.dirGiro = Math.sign(t.vx);
+    t.giro += (t.dirGiro || 1) * limitar(Math.hypot(t.vx, t.vy) * 700 + (t.z > 0 ? 250 : 0), 0, 1100) * dt;
     if (t.z === 0 && t.vz === 0 && Math.hypot(t.vx, t.vy) < 0.03) {
-      t.modo = naGrade(t.x, t.y) ? 'anda' : 'volta';
+      if (t.doce) { t.modo = 'parado'; } else {
+        t.modo = 'caido'; // arremessado: termina deitado por 1 a 2 segundos
+        t.lado = t.dirGiro || 1;
+        t.caidoAte = relogio + 1 + Math.random();
+        if (t.lance) verStrike(t.lance);
+      }
       t.espera = 0.6;
     }
   }
-  // Perspectiva: quanto mais ao fundo da grade, menor.
-  const profundidade = limitar((t.y - Y_MIN) / (Y_MAX - Y_MIN), 0, 1);
-  const escala = 0.62 + 0.38 * profundidade;
-  const altura = Math.round(H * 0.3);
+  if (t.modo !== 'voa' && t.modo !== 'caido') {
+    const base = Math.round(t.giro / 360) * 360;
+    t.giro = Math.abs(t.giro - base) < 0.2 ? 0 : t.giro + (base - t.giro) * Math.min(1, dt * 12);
+  }
+  const altura = REF;
   if (t.altura !== altura) { t.corpo.style.height = altura + 'px'; t.altura = altura; }
   const levanta = t.modo === 'segurado' ? 1.1 : 1;
-  const px = t.x * W;
-  const py = t.y * H;
-  t.raiz.style.transform = `translate(${px.toFixed(1)}px, ${(py - t.z * H - pulo).toFixed(1)}px)`;
-  t.raiz.style.zIndex = String(Math.round(t.y * 1000) + (t.modo === 'segurado' || t.z > 0 ? 500 : 0));
-  t.corpo.style.transform = `translate(-50%, -100%) rotate(${balanco.toFixed(1)}deg) scale(${(escala * levanta).toFixed(3)})`;
-  const sombra = escala * (1 - Math.min(0.6, t.z * 3));
-  t.sombra.style.transform = `translate(0, ${(t.z * H).toFixed(1)}px) scale(${sombra.toFixed(3)})`;
+  const v = vistaAtual;
+  const p = projetar(v, t.x, t.y, t.z);
+  const q = projetar(v, t.x, t.y, 0);
+  const escala = ((t.doce ? 0.9 : ALTURA_TOKEN) * p.s) / altura;
+  const salto = pulo * limitar(escala, 0.4, 1.2);
+  t.raiz.style.transform = `translate(${p.sx.toFixed(1)}px, ${(p.sy - salto).toFixed(1)}px)`;
+  t.raiz.style.zIndex = String(Math.max(1, Math.round(100000 - p.zc * 1000)) + (t.modo === 'segurado' ? 50000 : 0));
+  const meia = (altura * escala * levanta) / 2;
+  const deitado = Math.abs(Math.sin((t.giro * Math.PI) / 180));
+  t.corpo.style.transform = `translate(-50%, -100%) translate(0, ${(meia * 0.75 * deitado).toFixed(1)}px) translate(0, ${(-meia).toFixed(1)}px) rotate(${t.giro.toFixed(1)}deg) translate(0, ${meia.toFixed(1)}px) rotate(${balanco.toFixed(1)}deg) scale(${(escala * levanta).toFixed(3)})`;
+  const sombra = ((t.doce ? 0.7 : 1.5) * q.s / 70) * (1 - Math.min(0.6, t.z * 3));
+  t.sombra.style.transform = `translate(0, ${(q.sy - p.sy + salto).toFixed(1)}px) scale(${sombra.toFixed(3)}, ${(sombra * 0.55).toFixed(3)})`;
   t.sombra.style.opacity = String(1 - Math.min(0.6, t.z * 2));
   t.dica.style.transform = `translate(-50%, -${(altura * escala + 6).toFixed(0)}px)`;
+  const emocao = t.modo === 'susto' ? 'assustado' : feliz ? 'feliz' : '';
+  if (t.emocao !== emocao) {
+    t.emocao = emocao;
+    t.raiz.classList.toggle('assustado', emocao === 'assustado');
+    t.raiz.classList.toggle('feliz', emocao === 'feliz');
+  }
+  if (emocao) t.exclama.style.transform = `translate(-50%, -${(altura * escala + 10).toFixed(0)}px)`;
 }
 requestAnimationFrame(quadroCena);
 
-palco.addEventListener('pointerdown', (e) => { if (!e.target.closest('.token, .cena-info')) fecharInfo(); });
+/* Grade vermelha escura desenhada em perspectiva, com neblina no horizonte. */
+function desenharGrade(v, W, H) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (fundo.width !== Math.round(W * dpr) || fundo.height !== Math.round(H * dpr)) {
+    fundo.width = Math.round(W * dpr);
+    fundo.height = Math.round(H * dpr);
+  }
+  const c = ctxFundo;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, W, H);
+  const horizonte = H / 2 - v.F * Math.tan(cam.pitch);
+  // céu e chão
+  const hy = limitar(horizonte, -2000, 4000);
+  const ceu = c.createLinearGradient(0, hy - H * 0.6, 0, hy);
+  ceu.addColorStop(0, '#060203');
+  ceu.addColorStop(1, '#2b0b10');
+  c.fillStyle = ceu;
+  c.fillRect(0, 0, W, Math.max(0, hy));
+  c.fillStyle = '#0d0507';
+  c.fillRect(0, Math.max(0, hy), W, H);
+
+  const perto = 0.3;
+  const reta = (x0, z0, x1, z1) => {
+    let a = vistaDe(v, x0, 0, z0);
+    let b = vistaDe(v, x1, 0, z1);
+    if (a[2] < perto && b[2] < perto) return;
+    if (a[2] < perto) { const k = (perto - a[2]) / (b[2] - a[2]); a = a.map((n, i) => n + (b[i] - n) * k); }
+    if (b[2] < perto) { const k = (perto - b[2]) / (a[2] - b[2]); b = b.map((n, i) => n + (a[i] - n) * k); }
+    c.moveTo(W / 2 + (v.F * a[0]) / a[2], H / 2 - (v.F * a[1]) / a[2]);
+    c.lineTo(W / 2 + (v.F * b[0]) / b[2], H / 2 - (v.F * b[1]) / b[2]);
+  };
+  const hw = AW / 2;
+  const hd = AD / 2;
+  const EXT = 36;
+  c.lineCap = 'round';
+  // grade distante, mais fraca
+  c.beginPath();
+  for (let i = -EXT; i <= EXT; i += 2) { reta(i, -EXT, i, EXT); reta(-EXT, i, EXT, i); }
+  c.strokeStyle = 'rgba(110, 10, 18, .38)';
+  c.lineWidth = 1;
+  c.stroke();
+  // arena
+  c.save();
+  c.shadowColor = '#b00014';
+  c.shadowBlur = 6;
+  c.beginPath();
+  for (let i = -hw; i <= hw; i += 1) if (i % 4) reta(i, -hd, i, hd);
+  for (let i = -hd; i <= hd; i += 1) if (i % 4) reta(-hw, i, hw, i);
+  c.strokeStyle = 'rgba(140, 14, 24, .9)';
+  c.lineWidth = 1.3;
+  c.stroke();
+  c.beginPath();
+  for (let i = -hw; i <= hw; i += 4) reta(i, -hd, i, hd);
+  for (let i = -hd; i <= hd; i += 5) reta(-hw, i, hw, i);
+  c.strokeStyle = 'rgba(190, 22, 34, .95)';
+  c.lineWidth = 2.2;
+  c.stroke();
+  c.beginPath();
+  reta(-hw, -hd, hw, -hd); reta(hw, -hd, hw, hd); reta(hw, hd, -hw, hd); reta(-hw, hd, -hw, -hd);
+  c.strokeStyle = '#e0303c';
+  c.lineWidth = 3;
+  c.shadowBlur = 14;
+  c.stroke();
+  c.restore();
+  // neblina: o que está longe some no horizonte
+  const fim = Math.max(80, (H - horizonte) * 0.55);
+  const nevoa = c.createLinearGradient(0, horizonte - 6, 0, horizonte + fim);
+  nevoa.addColorStop(0, '#2b0b10');
+  nevoa.addColorStop(1, 'rgba(43, 11, 16, 0)');
+  c.fillStyle = nevoa;
+  c.fillRect(0, 0, W, H);
+}
+
+/* Câmera: arrastar o fundo move, botão direito (ou Shift) gira, roda do mouse aproxima. */
+let arrastoCam = null;
+palco.addEventListener('contextmenu', (e) => e.preventDefault());
+palco.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.token, .cena-info, .cena-camera')) return;
+  fecharInfo();
+  const r = palco.getBoundingClientRect();
+  const modo = e.pointerType === 'mouse' && (e.button === 2 || e.shiftKey) ? 'gira' : e.button === 0 || e.pointerType !== 'mouse' ? 'move' : null;
+  if (!modo) return;
+  e.preventDefault();
+  palco.setPointerCapture(e.pointerId);
+  arrastoCam = { modo, id: e.pointerId, x: e.clientX, y: e.clientY };
+  palco.classList.add('arrastando');
+  void r;
+});
+palco.addEventListener('pointermove', (e) => {
+  if (!arrastoCam || e.pointerId !== arrastoCam.id) return;
+  const r = palco.getBoundingClientRect();
+  if (arrastoCam.modo === 'gira') {
+    cam.yaw += (e.clientX - arrastoCam.x) * 0.006;
+    cam.pitch += (e.clientY - arrastoCam.y) * 0.004;
+    ajustarCam(cam);
+    Object.assign(camAlvo, cam);
+  } else {
+    const v = criarVista(r.width, r.height);
+    const a = chao(v, arrastoCam.x - r.left, arrastoCam.y - r.top);
+    const b = chao(v, e.clientX - r.left, e.clientY - r.top);
+    if (a && b) {
+      cam.tx += (a.x - b.x) * AW;
+      cam.tz += (a.y - b.y) * AD;
+      ajustarCam(cam);
+      camAlvo.tx = cam.tx;
+      camAlvo.tz = cam.tz;
+    }
+  }
+  arrastoCam.x = e.clientX;
+  arrastoCam.y = e.clientY;
+});
+const soltarCam = (e) => {
+  if (!arrastoCam || e.pointerId !== arrastoCam.id) return;
+  arrastoCam = null;
+  palco.classList.remove('arrastando');
+};
+palco.addEventListener('pointerup', soltarCam);
+palco.addEventListener('pointercancel', soltarCam);
+palco.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  cam.dist *= Math.exp(limitar(e.deltaY, -200, 200) * 0.0012);
+  ajustarCam(cam);
+  camAlvo.dist = cam.dist;
+}, { passive: false });
 
 /* ---------- Ligação com script.js e nuvem.js ---------- */
 
@@ -509,6 +885,8 @@ Object.assign(window.App, {
     curiosidadesRemotas.clear();
     tokensEnviados.clear();
     tokensAlheios.clear();
+    doce?.raiz.remove();
+    doce = null;
     curiosidadesEnviadas = null;
     sorteioRemoto = true;
     cenaUltima = '';
