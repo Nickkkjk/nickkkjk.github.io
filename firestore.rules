@@ -102,6 +102,38 @@ service cloud.firestore {
       allow delete: if admin();
     }
 
+    // Tokens da Cena: cada jogador publica o cartão público dos próprios; todos os autorizados leem.
+    // As fichas do administrador nunca passam por aqui: ele publica só o que libera, dentro de "cena".
+    match /tokens/{cartaoId} {
+      allow read: if permitido();
+      allow create, update: if permitido()
+        && cartaoId.matches(request.auth.uid + '_.*')
+        && request.resource.data.keys().hasOnly(['uid', 'dados', 'atualizadoEm'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.dados is string
+        && request.resource.data.dados.size() < 20000;
+      allow delete: if (permitido() && resource.data.uid == request.auth.uid) || admin();
+    }
+
+    // Cena: o administrador escolhe quais tokens aparecem; todos os autorizados veem.
+    match /cena/{cenaId} {
+      allow read: if permitido();
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['itens', 'atualizadoEm'])
+        && request.resource.data.itens is string
+        && request.resource.data.itens.size() < 800000;
+    }
+
+    // Fatos curiosos de cada jogador (uma lista por conta), mostrados na tela inicial para todos.
+    match /curiosidades/{uid} {
+      allow read: if permitido();
+      allow create, update: if dono(uid)
+        && request.resource.data.keys().hasOnly(['dados', 'atualizadoEm'])
+        && request.resource.data.dados is string
+        && request.resource.data.dados.size() < 40000;
+      allow delete: if dono(uid) || admin();
+    }
+
     // Overlay do OBS: quem tem o link (código longo e secreto) lê; só o administrador cria e publica.
     match /overlays/{codigo} {
       allow get: if codigo.size() >= 24;

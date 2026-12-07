@@ -372,12 +372,49 @@ async function iniciar() {
     return () => { parar(); pararOverlay(); combates.forEach((c) => c.parar()); combates.clear(); };
   }
 
+  /* Cena (tokens), fatos curiosos e escolha dos tokens pelo administrador. */
+  function acompanharCena(meuUid, ehAdmin, vivo) {
+    const falhou = (erro) => {
+      console.error(erro);
+      if (vivo()) App.avisoCena(`Erro na Cena (${erro.code}). Publique o firestore.rules atualizado.`);
+    };
+    App.entrarCena({
+      meuUid,
+      ehAdmin,
+      publicarToken(id, dados) {
+        db.setDoc(db.doc(banco, 'tokens', meuUid + '_' + id), { uid: meuUid, dados, atualizadoEm: Date.now() }).catch(falhou);
+      },
+      apagarToken(id) {
+        db.deleteDoc(db.doc(banco, 'tokens', meuUid + '_' + id)).catch(falhou);
+      },
+      publicarCuriosidades(dados) {
+        db.setDoc(db.doc(banco, 'curiosidades', meuUid), { dados, atualizadoEm: Date.now() }).catch(falhou);
+      },
+      publicarCena: !ehAdmin ? null : (itens) => {
+        db.setDoc(db.doc(banco, 'cena', 'atual'), { itens, atualizadoEm: Date.now() }).catch(falhou);
+      },
+      async lerImagem(uid, id) {
+        const documento = await db.getDoc(db.doc(banco, 'usuarios', uid, 'imagens', id));
+        return documento.exists() ? documento.data().dados : '';
+      },
+    });
+    const paradas = [
+      db.onSnapshot(db.doc(banco, 'cena', 'atual'), (d) => App.definirCena(d.exists() ? d.data().itens : ''), falhou),
+      db.onSnapshot(db.collection(banco, 'tokens'), (foto) => App.definirTokens(
+        foto.docs.map((d) => ({ id: d.id, uid: d.data().uid, dados: d.data().dados }))), falhou),
+      db.onSnapshot(db.collection(banco, 'curiosidades'), (foto) => App.definirCuriosidades(
+        foto.docs.map((d) => ({ uid: d.id, dados: d.data().dados }))), falhou),
+    ];
+    return () => paradas.forEach((parar) => parar());
+  }
+
   /* Liga a coleção de fichas do usuário ao site. Retorna a função que desliga. */
   function sincronizar(uid, ehAdmin) {
     let ligado = false;
     let ativo = true;
     let gestor = null;
     let pararCombates = null;
+    let pararCena = null;
     const vivo = () => ativo;
 
     const falhou = (erro) => {
@@ -414,6 +451,7 @@ async function iniciar() {
       if (copiar) adaptador.enviar(fichas);
       gestor?.iniciar();
       pararCombates = acompanharCombates(uid, ehAdmin, vivo);
+      pararCena = acompanharCena(uid, ehAdmin, vivo);
     }
 
     aviso('Carregando fichas da nuvem…');
@@ -441,6 +479,6 @@ async function iniciar() {
       if (alteradas.length || removidas.length) App.aplicarRemoto(alteradas, removidas);
     }, falhou);
 
-    return () => { ativo = false; desligar(); gestor?.parar(); pararCombates?.(); };
+    return () => { ativo = false; desligar(); gestor?.parar(); pararCombates?.(); pararCena?.(); };
   }
 }

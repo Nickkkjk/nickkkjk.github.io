@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -69,12 +69,30 @@
   <span id="status" role="status"></span>
 
   <section class="fichas">
-    <div class="painel">
-      <div class="cabecalho">
-        <h2>Minhas fichas</h2>
-        <button type="button" class="primario" id="btnNovaLista">+ Nova ficha</button>
+    <div class="inicio">
+      <div class="painel area-fichas">
+        <div class="cabecalho">
+          <h2>Minhas fichas</h2>
+          <button type="button" class="primario" id="btnNovaLista">+ Nova ficha</button>
+        </div>
+        <div id="listaFichas" class="grade-fichas"></div>
       </div>
-      <div id="listaFichas" class="grade-fichas"></div>
+      <div class="painel area-cena">
+        <div class="cabecalho"><h2>Cena</h2><span id="avisoCena" class="dica" role="status"></span></div>
+        <div id="cena" class="cena-palco"></div>
+      </div>
+      <div class="painel area-curiosidade">
+        <h2>Fato curioso</h2>
+        <div id="curiosidade"></div>
+      </div>
+      <div class="painel area-sharex">
+        <button type="button" id="btnShareX" class="sharex"><img src="ui/ShareX.png" alt=""><span>O que é ShareX?</span></button>
+      </div>
+    </div>
+    <div class="painel" id="painelCena" hidden>
+      <h2>Cena (administrador)</h2>
+      <p class="dica">Escolha quais tokens aparecem na Cena. Nas suas fichas, defina também o que os jogadores veem.</p>
+      <div id="listaCena"></div>
     </div>
     <div class="painel" id="painelAlheias" hidden>
       <h2>Contas registradas</h2>
@@ -101,7 +119,7 @@
     <aside class="lateral">
       <section class="painel">
         <div id="retrato"></div>
-        <button type="button" id="btnAparencia" class="largo">Foto e banner</button>
+        <div class="duplo"><button type="button" id="btnAparencia">Foto</button><button type="button" id="btnToken">Token</button></div>
         <label class="campo">Nome do personagem
           <input type="text" id="nome">
         </label>
@@ -316,11 +334,17 @@
           <button type="button" data-nota="anotacoes">Anotações</button>
           <button type="button" data-nota="miscelanea">Miscelânea</button>
           <button type="button" data-nota="historia">História</button>
+          <button type="button" data-nota="curiosidades">Curiosidades</button>
         </nav>
         <div id="formatacaoNotas"></div>
         <textarea class="nota" data-campo="anotacoes" maxlength="60000" aria-label="Anotações"></textarea>
         <textarea class="nota" data-campo="miscelanea" maxlength="60000" aria-label="Miscelânea"></textarea>
         <textarea class="nota" data-campo="historia" maxlength="60000" aria-label="História"></textarea>
+        <div id="painelCuriosidades" hidden>
+          <button type="button" class="primario" id="btnAddCuriosidade">Adicionar Curiosidade</button>
+          <p class="dica">Fatos sobre o personagem. Um deles pode aparecer na tela inicial para todos.</p>
+          <div id="listaCuriosidades"></div>
+        </div>
         <div id="previaNota" class="previa-nota" hidden></div>
       </section>
     </main>
@@ -356,7 +380,8 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=16"></script>
-  <script type="module" src="nuvem.js?v=16"></script>
+  <script src="script.js?v=17"></script>
+  <script src="inicio.js?v=17"></script>
+  <script type="module" src="nuvem.js?v=17"></script>
 </body>
 </html>

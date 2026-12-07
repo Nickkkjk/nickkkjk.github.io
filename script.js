@@ -7,12 +7,6 @@ const CLASSES_EGO = ['Base', 'Zayin', 'Teth', 'He', 'Waw', 'Aleph'];
 const CLASSES_PRESENTE = ['Zayin', 'Teth', 'He', 'Waw', 'Aleph', 'Especial'];
 const CATEGORIAS = ['0', '1', '2', '3', '4'];
 const PERICIAS_FIXAS = ['Iniciativa', 'Reflexos', 'Fortitude', 'Ocultismo', 'Arma', 'Vontade'];
-const BANNERS = {
-  limbus: 'Limbus Company', wrath: 'Raiva', lust: 'Luxúria', sloth: 'Preguiça', gluttony: 'Gula',
-  gloom: 'Lamento', pride: 'Orgulho', envy: 'Inveja', checkup: 'LCB Check-up', sisyphe: 'Grand Magasin Sisyphe',
-  dreams: 'La Manchaland: Sonhos', nightmares: 'La Manchaland: Pesadelos', mnestic: 'Experiência Mnéstica',
-  pilgrimage: 'Peregrinação da Compaixão', nightsky: 'Céu Noturno Projetado',
-};
 const MOEDAS_MAXIMAS = 10;
 // Informações que podem ser mostradas ou ocultadas em combate.
 const CAMPOS_COMBATE = [
@@ -142,7 +136,7 @@ function guardarImagem(dados) {
 }
 
 /* Apaga as imagens que nenhuma ficha usa mais. */
-const idsImagens = (f) => [f.foto, ...[...f.itens, ...f.egos].map((x) => x.imagem)].filter(Boolean);
+const idsImagens = (f) => [f.foto, f.token, ...[...f.itens, ...f.egos].map((x) => x.imagem)].filter(Boolean);
 
 function liberarImagens(ids) {
   const doDono = visitada
@@ -323,7 +317,7 @@ function normalizar(f = {}) {
     nivel,
     humanitas: { max: humanitasMax, atual: Math.max(0, numero(f.humanitas?.atual)) },
     foto: idImagem(f.foto),
-    banner: Object.hasOwn(BANNERS, f.banner) ? f.banner : 'limbus',
+    token: idImagem(f.token),
     defesa: numero(f.defesa, 10),
     esquiva: numero(f.esquiva),
     bloqueio: numero(f.bloqueio),
@@ -375,6 +369,8 @@ function normalizar(f = {}) {
       moral: texto(f.panico?.moral).slice(0, 5000),
       panico: texto(f.panico?.panico).slice(0, 5000),
     },
+    curiosidades: lista(f.curiosidades).map((c) => ({ id: texto(c.id) || novoId(), nome: texto(c.nome).trim().slice(0, 600) }))
+      .filter((c) => c.nome).slice(0, 50),
     efeitos: lista(f.efeitos).filter((e) => texto(e.nome)).map((e) => ({
       id: texto(e.id) || novoId(),
       nome: texto(e.nome),
@@ -432,6 +428,7 @@ function gravar() {
     nuvem.enviar(estado.fichas);
     visitada?.adaptador.enviar([visitada.ficha]);
     publicarCombates(true);
+    if (typeof publicarInicio === 'function') publicarInicio();
     return;
   }
   try {
@@ -730,6 +727,7 @@ function molduraFoto(id, dados, origem) {
 }
 
 $('#btnAparencia').addEventListener('click', () => abrirModal('aparencia', ficha));
+$('#btnToken').addEventListener('click', () => abrirModal('token', ficha));
 $('#nivel').addEventListener('change', (e) => {
   ficha.nivel = limitar(Math.trunc(numero(e.target.value, 1)), 1, 999);
   e.target.value = ficha.nivel;
@@ -1513,14 +1511,26 @@ function renderRecursos() {
   }));
 }
 
+function renderCuriosidades() {
+  $('#listaCuriosidades').replaceChildren(...(ficha.curiosidades.length
+    ? ficha.curiosidades.map((c) => el('article', { className: 'curiosidade' },
+      el('p', {}, ...formatar(c.nome)),
+      el('button', { type: 'button', onclick: () => abrirModal('curiosidades', c) }, 'Editar')))
+    : [vazio('Nenhuma curiosidade ainda. Um fato sobre o personagem pode aparecer na tela inicial!')]));
+}
+$('#btnAddCuriosidade').addEventListener('click', () => abrirModal('curiosidades'));
+
 function renderNotas() {
   document.querySelectorAll('.nota').forEach((t) => { t.value = ficha.notas[t.dataset.campo]; });
   previaNota();
 }
 
 function mostrarNota(nome) {
+  const curiosidades = nome === 'curiosidades';
   document.querySelectorAll('.nota').forEach((t) => { t.hidden = t.dataset.campo !== nome; });
   document.querySelectorAll('[data-nota]').forEach((b) => b.setAttribute('aria-selected', b.dataset.nota === nome));
+  $('#painelCuriosidades').hidden = !curiosidades;
+  $('#formatacaoNotas').hidden = curiosidades;
   previaNota();
 }
 document.querySelectorAll('[data-nota]').forEach((b) => b.addEventListener('click', () => mostrarNota(b.dataset.nota)));
@@ -1546,6 +1556,7 @@ const RENDER = {
   variantes: renderAtaques,
   recursos: renderRecursos,
   notas: renderNotas,
+  curiosidades: renderCuriosidades,
   moeda: renderMoeda,
   efeitos: renderAtivos,
   combate: () => renderCombates(),
@@ -1647,11 +1658,16 @@ FORMULARIOS.ataques = {
   ],
 };
 FORMULARIOS.aparencia = {
-  titulo: 'Foto e banner',
-  campos: [
-    { chave: 'foto', rotulo: 'Foto do personagem', tipo: 'imagem' },
-    { chave: 'banner', rotulo: 'Banner', tipo: 'banner' },
-  ],
+  titulo: 'Foto',
+  campos: [{ chave: 'foto', rotulo: 'Foto do personagem', tipo: 'imagem' }],
+};
+FORMULARIOS.token = {
+  titulo: 'Token do personagem',
+  campos: [{ chave: 'token', rotulo: 'Imagem do token (PNG com fundo transparente fica melhor)', tipo: 'imagem' }],
+};
+FORMULARIOS.curiosidades = {
+  titulo: 'curiosidade',
+  campos: [{ chave: 'nome', rotulo: 'Fato curioso', tipo: 'textarea' }],
 };
 
 let edicao = null;
@@ -1700,20 +1716,6 @@ function campoCustos(rotulo, iniciais) {
   };
 }
 
-function campoBanner(rotulo, atual) {
-  let escolhido = atual || 'limbus';
-  const opcoes = Object.entries(BANNERS).map(([chave, nome]) => el('button', {
-    type: 'button', title: nome, ariaLabel: 'Banner ' + nome, 'data-banner': chave,
-    onclick: () => { escolhido = chave; marcar(); },
-  }, el('img', { src: `ui/banners/${chave}.webp`, alt: '', loading: 'lazy' }), el('span', {}, nome)));
-  const marcar = () => opcoes.forEach((b) => b.setAttribute('aria-pressed', b.dataset.banner === escolhido));
-  marcar();
-  return {
-    no: el('fieldset', {}, el('legend', {}, rotulo), el('div', { className: 'banners' }, ...opcoes)),
-    controle: { get value() { return escolhido; } },
-  };
-}
-
 /* Campo de envio de imagem, com prévia. A imagem só é guardada ao confirmar. */
 function campoImagem(campo, original, foto, controles) {
   const previa = el('div', { className: 'previa' });
@@ -1722,6 +1724,7 @@ function campoImagem(campo, original, foto, controles) {
   foto.desenhar = () => {
     const dados = foto.nova ?? foto.atual;
     if (campo.chave === 'foto') previa.replaceChildren(molduraFoto('', dados));
+    else if (campo.chave === 'token') previa.replaceChildren(el('div', { className: 'previa-token' }, dados ? el('img', { src: dados, alt: '' }) : null));
     else previa.replaceChildren(controles.afinidade
       ? molduraEgo({ afinidade: controles.afinidade.value }, dados)
       : molduraItem({}, dados));
@@ -1865,13 +1868,13 @@ function abrirModal(tipo, original = null, { destino = null, base = null } = {})
   const config = FORMULARIOS[tipo];
   const controles = {};
   const rotulos = {};
-  $('#modalTitulo').textContent = tipo === 'aparencia' ? config.titulo : (original ? 'Editar ' : 'Novo: ') + config.titulo;
+  $('#modalTitulo').textContent = ['aparencia', 'token'].includes(tipo) ? config.titulo : (original ? 'Editar ' : 'Novo: ') + config.titulo;
   $('#modalErro').textContent = '';
   const foto = { nova: undefined, atual: '', ocupada: false, desenhar: () => {} };
   $('#modalConfirmar').disabled = false;
   $('#modalCampos').replaceChildren(...config.campos.map((campo) => {
     if (campo.tipo === 'imagem') return campoImagem(campo, original, foto, controles);
-    const especial = { moedas: campoMoedas, custos: campoCustos, banner: campoBanner }[campo.tipo];
+    const especial = { moedas: campoMoedas, custos: campoCustos }[campo.tipo];
     if (especial) {
       const { no, controle } = especial(campo.rotulo, (original || base)?.[campo.chave]);
       controles[campo.chave] = controle;
@@ -1928,7 +1931,7 @@ function abrirModal(tipo, original = null, { destino = null, base = null } = {})
   foto.desenhar();
 
   const excluir = $('#modalExcluir');
-  excluir.hidden = !original || tipo === 'aparencia';
+  excluir.hidden = !original || tipo === 'aparencia' || tipo === 'token';
   edicao = { tipo, original, controles, foto, destino };
   $('#modal').showModal();
 }
@@ -1954,11 +1957,11 @@ $('#modalForm').addEventListener('submit', (evento) => {
   const { tipo, original, controles, foto, destino } = edicao;
   if (foto.ocupada) return;
   const config = FORMULARIOS[tipo];
-  if (tipo === 'aparencia') {
-    const antiga = ficha.foto;
-    if (foto.nova !== undefined) ficha.foto = foto.nova ? guardarImagem(foto.nova) : '';
-    ficha.banner = controles.banner.value;
-    if (antiga !== ficha.foto) liberarImagens([antiga]);
+  if (tipo === 'aparencia' || tipo === 'token') {
+    const chave = tipo === 'aparencia' ? 'foto' : 'token';
+    const antiga = ficha[chave];
+    if (foto.nova !== undefined) ficha[chave] = foto.nova ? guardarImagem(foto.nova) : '';
+    if (antiga !== ficha[chave]) liberarImagens([antiga]);
     $('#modal').close();
     renderRetrato();
     salvar();
@@ -1967,7 +1970,7 @@ $('#modalForm').addEventListener('submit', (evento) => {
   const dados = {};
   config.campos.filter((c) => c.tipo !== 'imagem').forEach((c) => { dados[c.chave] = controles[c.chave].value; });
   dados.nome = dados.nome.trim();
-  if (!dados.nome) { $('#modalErro').textContent = 'Informe um nome.'; return; }
+  if (!dados.nome) { $('#modalErro').textContent = tipo === 'curiosidades' ? 'Escreva a curiosidade.' : 'Informe um nome.'; return; }
 
   const erro = config.validar?.(dados, original);
   if (erro) { $('#modalErro').textContent = erro; return; }
@@ -2005,19 +2008,11 @@ $('#modalCancelar').addEventListener('click', () => $('#modal').close());
 const naLista = () => document.body.classList.contains('na-lista');
 
 function cartaoFicha(f, aoAbrir, origem) {
-  return el('button', {
-    type: 'button',
-    className: 'item-ficha',
-    onclick: aoAbrir,
-  },
-  elementoImagem(f.foto, 'foto', origem),
-  el('img', { className: 'fundo', src: `ui/banners/${f.banner}.webp`, alt: '' }),
-  el('span', { className: 'info' },
-    el('strong', {}, f.nome || 'Ficha sem nome'),
-    el('span', {}, f.jogador || 'Sem jogador'),
-    el('span', { className: 'nivel' }, 'Nível ' + f.nivel),
-    ...BARRAS.map(([chave, rotulo]) =>
-      el('span', { className: chave }, `${rotulo} ${f.barras[chave].atual}/${f.barras[chave].max}`))));
+  return el('button', { type: 'button', className: 'item-ficha', onclick: aoAbrir },
+    el('span', { className: 'avatar' }, elementoImagem(f.foto, 'foto', origem)),
+    el('span', { className: 'info' },
+      el('strong', {}, f.nome || 'Ficha sem nome'),
+      el('span', { className: 'nivel' }, 'Nível ' + f.nivel)));
 }
 
 function nomeDoDono(uid) {
@@ -2080,6 +2075,7 @@ function mostrarLista() {
   gravarPendente();
   if (visitada) abrirFicha(estado.atual); // volta para as próprias fichas
   renderLista();
+  if (typeof renderInicio === 'function') renderInicio();
   $('#rolagem').hidden = true;
   document.body.classList.add('na-lista');
   window.scrollTo(0, 0);
@@ -2288,14 +2284,14 @@ function instantaneo(f, visivel, resumo = false) {
   // Resumo: só o que aparece na lista do combate (nome, foto, nível e barras).
   if (resumo) {
     return {
-      nome: f.nome, foto: f.foto, banner: f.banner, nivel: f.nivel,
+      nome: f.nome, foto: f.foto, nivel: f.nivel,
       barras: Object.fromEntries(BARRAS.map(([c]) => [c, { atual: f.barras[c].atual, max: f.barras[c].max }])),
     };
   }
   const ve = (chave) => !visivel || visivel[chave] === true;
   const dados = {};
   if (ve('nome')) Object.assign(dados, { nome: f.nome, jogador: f.jogador });
-  if (ve('foto')) Object.assign(dados, { foto: f.foto, banner: f.banner });
+  if (ve('foto')) dados.foto = f.foto;
   if (!visivel) Object.assign(dados, { mao: f.mao, recursos: f.recursos }); // só cópias completas (overlay)
   if (ve('nivel')) dados.nivel = f.nivel;
   dados.barras = Object.fromEntries(BARRAS.filter(([c]) => ve(c))
@@ -2836,7 +2832,6 @@ function verMembro(m) {
       el('div', {},
         'nivel' in dados ? el('span', { className: 'etiqueta' }, 'Nível ' + f.nivel) : null,
         situacao ? el('span', { className: 'etiqueta ' + situacao }, situacao === 'panico' ? 'Pânico' : 'Moral baixa') : null)));
-  if (BANNERS[dados.banner]) cabecalho.style.setProperty('--banner', `url("ui/banners/${dados.banner}.webp")`);
 
   const barras = BARRAS.map(([chave, rotulo]) => {
     const b = dados.barras?.[chave];
@@ -3008,6 +3003,7 @@ window.App = {
     gestor = null;
     visitada = null;
     contaAberta = null;
+    window.App.sairCena?.();
     semPerfil = [];
     alheias.clear();
     donos = new Map();
