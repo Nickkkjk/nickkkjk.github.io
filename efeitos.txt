@@ -284,3 +284,27 @@ descricao:- [Munição] Única.
 - Quando um ataque consumir essa munição, ele consome aleatoriamente entre __Os Vivos__ e __Os Mortos__.
 contador: 20
 potencia: 20
+
+[Departamento de Controle【Malkuth】]
+icone: efeitosicons/malkuth.webp
+descricao: Você é notificado quando uma abnormalidade escapar. Quando completar metade dos objetivos, consegue descobrir o contador Qliphoth de cada criatura ao gastar uma ação completa analisando, seja pelas câmeras ou pessoalmente.
+contador: nao
+potencia: nao
+
+[Departamento de Informação【Yesod】]
+icone: efeitosicons/yesod.webp
+descricao: Ao realizar uma interação com sucesso, você descobre a DT para aquele nível de treino caráter da interação. Ao fim do dia, para cada agente nesse departamento, escolha abnormalidades para descobrir 1 regra aleatória delas, as regras aleatórias não incluem regras já reveladas.
+contador: nao
+potencia: nao
+
+[Departamento de Treinamento【Hod】]
+icone: efeitosicons/hod.webp
+descricao: Se for um Abnólogo, ganhe +50% de VIRTUDES  com interações. Se não for um Abnólogo, ou ter a virtude em questão maximizada, tenha a opção de ganhar +2 em testes de interação, opcional.
+contador: nao
+potencia: nao
+
+[Departamento de Segurança【Netzach】]
+icone: efeitosicons/netzach.webp
+descricao: Ganha 5 de PV adicional ao iniciar um combate ou interação, some ao fim de ambos. Utilizar itens medicinais é uma ação livre. Inclui tanques de encefalina.
+contador: nao
+potencia: nao
