@@ -99,7 +99,7 @@ Ganhe contador de [Sangrar] equivalente ao contador desse efeito no começo do t
 contador: 99
 potencia: não
 
-[Shin]
+[Shin (心)]
 icone: efeitosicons/shin.png
 descricao: Efeito varia conforme o usuário
 contador: não
@@ -308,3 +308,9 @@ icone: efeitosicons/netzach.webp
 descricao: Ganha 5 de PV adicional ao iniciar um combate ou interação, some ao fim de ambos. Utilizar itens medicinais é uma ação livre. Inclui tanques de encefalina.
 contador: nao
 potencia: nao
+
+[Shin (心) - Adrian, O Bastardo]
+icone: efeitosicons/shin.png
+descricao: Receba +5 no bloqueio, +2 no acerto e +1 dado de dano, gasta 5 de sanidade a menos ao usar o E.G.O. base.
+contador: não
+potencia: não
