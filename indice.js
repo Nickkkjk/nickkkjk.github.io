@@ -8,7 +8,7 @@ const COR_RISCO = { Nenhum: '#9a9a9a', Zayin: '#4dd04d', Teth: '#3aa0ff', He: '#
 const TRABALHOS = [['instinto', 'Instinto'], ['analise', 'Análise'], ['conexao', 'Conexão'], ['repressao', 'Repressão']];
 const ICONE_TRABALHO = { instinto: 'ui/instinto.webp', analise: 'ui/analise.webp', conexao: 'ui/conex_o.webp', repressao: 'ui/repress_o.webp' };
 const LINHAS_TRABALHO = ['0', 'I', 'II', 'III'];
-const CHAVES_FIXAS = ['img', 'nome', 'codigo', 'risco', 'dano', 'instinto', 'analise', 'conexao', 'repressao', 'presente', 'arma', 'traje'];
+const CHAVES_FIXAS = ['img', 'nome', 'codigo', 'risco', 'dano', ...TRABALHOS.flatMap(([k]) => LINHAS_TRABALHO.map((_, i) => `${k}:${i}`)), 'presente', 'arma', 'traje'];
 const LIMITE_IMAGEM_INDICE = 900000;
 
 let acessoIndice = null;
@@ -102,6 +102,10 @@ function normalizarPagina(bruta) {
   const ego = (e) => ({ nome: curto(e?.nome, 80), risco: risco(e?.risco), desc: curto(e?.desc ?? e?.efeito, 1500) });
   const ocultos = {};
   if (p.ocultos && typeof p.ocultos === 'object') for (const [k, v] of Object.entries(p.ocultos)) if (v === true) ocultos[curto(k, 40)] = true;
+  // Antes, o tipo inteiro era oculto de uma vez: passa a valer para cada uma das 4 linhas.
+  for (const [k] of TRABALHOS) {
+    if (ocultos[k]) { LINHAS_TRABALHO.forEach((_, i) => { ocultos[`${k}:${i}`] = true; }); delete ocultos[k]; }
+  }
   return {
     id: /^[a-z0-9-]{1,40}$/.test(texto(p.id)) ? p.id : novoId(),
     criada: numero(p.criada, 0),
@@ -135,7 +139,7 @@ function versaoPublica(p) {
   if (o.risco) c.risco = 'Nenhum';
   if (o.dano) c.dano = { expr: '' };
   c.regras = c.regras.filter((r) => !o['regra:' + r.id]);
-  for (const [k] of TRABALHOS) if (o[k]) c.trabalho[k] = [0, 0, 0, 0];
+  for (const [k] of TRABALHOS) LINHAS_TRABALHO.forEach((_, i) => { if (o[`${k}:${i}`]) c.trabalho[k][i] = 0; });
   for (const k of ['presente', 'arma', 'traje']) if (o[k]) c[k] = { nome: '', risco: 'Nenhum', desc: '' };
   return c;
 }
@@ -269,11 +273,13 @@ function editarBloco(p, bloco) {
       fim();
     });
   } else if (bloco.startsWith('trabalho:')) {
-    const k = bloco.slice(9);
+    const [k, n] = bloco.slice(9).split(':');
+    const i = Number(n);
+    if (!p.trabalho[k] || !(i >= 0 && i < 4)) return;
     const nome = TRABALHOS.find(([c]) => c === k)[1];
-    const linhas = LINHAS_TRABALHO.map((l, i) => campoTextoIndice('Linha ' + l, p.trabalho[k][i], { num: true }));
-    abrirEditorIndice('Preferência de trabalho: ' + nome, linhas, () => {
-      p.trabalho[k] = linhas.map((l) => inteiro(l.ler())); fim();
+    const linha = campoTextoIndice(`Valor da linha ${LINHAS_TRABALHO[i]}`, p.trabalho[k][i], { num: true });
+    abrirEditorIndice(`${nome}: linha ${LINHAS_TRABALHO[i]}`, [linha], () => {
+      p.trabalho[k][i] = inteiro(linha.ler()); fim();
     });
   } else if (bloco.startsWith('regra:')) {
     const regra = p.regras.find((r) => r.id === bloco.slice(6));
@@ -374,9 +380,10 @@ function desenharPagina(p) {
     }, '+ Adicionar regra') : null);
 
   const preferencias = painelInd('Preferências de Trabalho', el('div', { className: 'ind-trabalhos' },
-    ...TRABALHOS.map(([k, rotulo]) => it(k, 'trabalho:' + k, () => el('div', { className: 'ind-trabalho' },
+    ...TRABALHOS.map(([k, rotulo]) => el('div', { className: 'ind-trabalho' },
       el('div', { className: 'ind-trabalho-topo' }, el('img', { src: ICONE_TRABALHO[k], alt: '' }), el('h4', {}, rotulo)),
-      el('ul', {}, ...LINHAS_TRABALHO.map((l, i) => el('li', {}, el('span', {}, l), el('b', {}, String(p.trabalho[k][i])))))), 'trabalho'))));
+      ...LINHAS_TRABALHO.map((l, i) => it(`${k}:${i}`, `trabalho:${k}:${i}`, () =>
+        el('div', { className: 'ind-lin' }, el('span', {}, l), el('b', {}, String(p.trabalho[k][i]))), 'linha'))))));
 
   const painelEgo = (titulo, chave) => painelInd(titulo, it(chave, chave, () => el('div', { className: 'ind-ego' },
     textoRisco(p[chave].risco),

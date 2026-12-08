@@ -649,3 +649,9 @@ dialog#indice { width: min(1320px, 98vw); max-width: 98vw; height: 94vh; max-hei
 .ind-trabalho-topo img { height: 46px; width: auto; flex: none; }
 .ind-trabalho-topo h4 { margin: 0; }
 .ind-ego p { margin: 2px 0 0; text-align: left; font-size: .92rem; line-height: 1.45; white-space: pre-wrap; width: 100%; }
+
+.ind-lin { display: flex; justify-content: space-between; padding: 2px 4px; }
+.ind-item.linha .ind-oculto { min-height: 0; font-size: .95rem; padding: 0 4px; justify-content: end; }
+.ind-item.linha .ind-ferr button { font-size: .7rem; line-height: 1.2; }
+
+#defesa .quadro.largo { grid-column: 1 / -1; }

@@ -11,7 +11,7 @@ const MOEDAS_MAXIMAS = 10;
 // Informações que podem ser mostradas ou ocultadas em combate.
 const CAMPOS_COMBATE = [
   ['nome', 'Nome'], ['foto', 'Foto'], ['nivel', 'Nível'], ['vida', 'Vida'], ['sanidade', 'Sanidade'],
-  ['energia', 'PE (Energia)'], ['humanitas', 'Humanitas'], ['atributos', 'Atributos'], ['defesa', 'Defesa'],
+  ['energia', 'PE (Energia)'], ['humanitas', 'Humanitas'], ['atributos', 'Atributos'], ['defesa', 'Defesa'], ['deslocamento', 'Deslocamento'],
   ['resistencias', 'Resistências e fraquezas'], ['efeitos', 'Efeitos'], ['pericias', 'Perícias'],
   ['habilidades', 'Habilidades'], ['mao', 'Mão de habilidades (overlay)'], ['ataques', 'Ataques (todos)'], ['egos', 'E.G.O.s'], ['presentes', 'Presentes'],
   ['itens', 'Inventário'], ['panico', 'Tipo de Pânico'], ['risco', 'Nível de Risco'],
@@ -338,6 +338,7 @@ function normalizar(f = {}) {
     defesa: numero(f.defesa, 10),
     esquiva: numero(f.esquiva),
     bloqueio: numero(f.bloqueio),
+    deslocamento: numero(f.deslocamento),
     resistencias: lista(f.resistencias).map(par),
     fraquezas: lista(f.fraquezas).map(par),
     pericias: comFixas(lista(f.pericias)).map((p) => ({
@@ -705,7 +706,8 @@ function renderDestaques() {
   renderBarras();
   renderHumanitas();
   $('#defesa').replaceChildren(...[['defesa', 'Defesa'], ['esquiva', 'Esquiva'], ['bloqueio', 'Bloqueio']].map(
-    ([chave, rotulo]) => quadro(rotulo, ficha[chave], (v) => { ficha[chave] = v; }, editando.has('defesa'))));
+    ([chave, rotulo]) => quadro(rotulo, ficha[chave], (v) => { ficha[chave] = v; }, editando.has('defesa'))),
+    Object.assign(quadro('Deslocamento', ficha.deslocamento, (v) => { ficha.deslocamento = v; }, editando.has('defesa')), { className: 'quadro largo' }));
   renderPares('resistencias');
   renderPares('fraquezas');
   document.querySelectorAll('[data-editar]').forEach((botao) => {
@@ -2463,6 +2465,7 @@ function instantaneo(f, visivel, resumo = false) {
   dados.barras = Object.fromEntries(BARRAS.filter(([c]) => ve(c))
     .map(([c]) => [c, { atual: f.barras[c].atual, max: f.barras[c].max }]));
   if (ve('defesa')) Object.assign(dados, { defesa: f.defesa, esquiva: f.esquiva, bloqueio: f.bloqueio });
+  if (ve('deslocamento')) dados.deslocamento = f.deslocamento;
   if (ve('resistencias')) Object.assign(dados, { resistencias: f.resistencias, fraquezas: f.fraquezas });
   for (const chave of ['humanitas', 'atributos', 'efeitos', 'pericias', 'habilidades', 'presentes', 'itens', 'panico']) {
     if (ve(chave)) dados[chave] = f[chave];
@@ -3031,6 +3034,7 @@ function verMembro(m) {
   }
   if (dados.atributos) resumo.push(el('h3', {}, 'Atributos'), el('div', { className: 'atributos' }, ...quadros(ATRIBUTOS.map((a) => [a, f.atributos[a]]))));
   if ('defesa' in dados) resumo.push(el('h3', {}, 'Defesa'), el('div', { className: 'grade-defesa' }, ...quadros([['Defesa', f.defesa], ['Esquiva', f.esquiva], ['Bloqueio', f.bloqueio]])));
+  if ('deslocamento' in dados) resumo.push(el('h3', {}, 'Deslocamento'), el('div', { className: 'grade-defesa' }, ...quadros([['Deslocamento', f.deslocamento]])));
   if (dados.resistencias) {
     const lista_ = (l) => (l.length ? l.map((x) => el('span', { className: 'etiqueta' }, `${x.nome} ${x.valor}`)) : [el('span', { className: 'dica' }, 'nenhuma')]);
     resumo.push(el('h3', {}, 'Resistências'), el('div', { className: 'etiquetas' }, ...lista_(f.resistencias)),
