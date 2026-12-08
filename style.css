@@ -641,3 +641,11 @@ dialog#indice { width: min(1320px, 98vw); max-width: 98vw; height: 94vh; max-hei
 @media (max-width: 520px) { .ind-egos { grid-template-columns: 1fr; } }
 .ind-img.recortada { width: 100%; }
 .ind-img.previa-ind { width: min(280px, 100%); }
+.ind-dano { display: grid; gap: 6px; padding: 4px 6px; }
+.ind-dano-linha { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ind-dano code { font-size: 1.3rem; font-family: var(--titulo); letter-spacing: .04em; }
+.ind-rolagem { font-size: 1.1rem; font-weight: 700; color: #ffd27a; min-height: 1.3em; }
+.ind-trabalho-topo { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.ind-trabalho-topo img { height: 46px; width: auto; flex: none; }
+.ind-trabalho-topo h4 { margin: 0; }
+.ind-ego p { margin: 2px 0 0; text-align: left; font-size: .92rem; line-height: 1.45; white-space: pre-wrap; width: 100%; }

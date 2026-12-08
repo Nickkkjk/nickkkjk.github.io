@@ -5,12 +5,10 @@
 
 const RISCOS_INDICE = ['Nenhum', 'Zayin', 'Teth', 'He', 'Waw', 'Aleph'];
 const COR_RISCO = { Nenhum: '#9a9a9a', Zayin: '#4dd04d', Teth: '#3aa0ff', He: '#f3d23a', Waw: '#b36bff', Aleph: '#ff4a4a' };
-const TIPOS_DANO = ['', 'Vermelho', 'Branco', 'Preto', 'Pálido'];
-const COR_DANO = { Vermelho: '#e0393a', Branco: '#f2f2f2', Preto: '#7d5fd0', Pálido: '#3fd0d8' };
 const TRABALHOS = [['instinto', 'Instinto'], ['analise', 'Análise'], ['conexao', 'Conexão'], ['repressao', 'Repressão']];
+const ICONE_TRABALHO = { instinto: 'ui/instinto.webp', analise: 'ui/analise.webp', conexao: 'ui/conex_o.webp', repressao: 'ui/repress_o.webp' };
 const LINHAS_TRABALHO = ['0', 'I', 'II', 'III'];
-const RESISTENCIAS = [['vermelho', 'Vermelho'], ['branco', 'Branco'], ['preto', 'Preto'], ['palido', 'Pálido']];
-const CHAVES_FIXAS = ['img', 'nome', 'codigo', 'risco', 'dano', 'res', 'instinto', 'analise', 'conexao', 'repressao', 'presente', 'arma', 'traje'];
+const CHAVES_FIXAS = ['img', 'nome', 'codigo', 'risco', 'dano', 'instinto', 'analise', 'conexao', 'repressao', 'presente', 'arma', 'traje'];
 const LIMITE_IMAGEM_INDICE = 900000;
 
 let acessoIndice = null;
@@ -21,6 +19,70 @@ const recentes = new Map(); // id -> instante da última edição local (o admin
 
 const inteiro = (v, min = -9999, max = 9999) => limitar(Math.trunc(numero(v)), min, max);
 const curto = (v, n = 120) => texto(v).slice(0, n);
+
+/* ---------- Dano de trabalho: expressão de dados ---------- */
+
+/* Aceita dados (d20, 2d20), números, + - * /, parênteses: "(d20)*2", "2d6+3", "20". Retorna { dados, total } ou null. */
+function avaliarExpressao(entrada) {
+  const t = texto(entrada).toLowerCase().replace(/[\s]+/g, '').replace(/×/g, '*').replace(/÷/g, '/').replace(/,/g, '.');
+  if (!t || t.length > 60 || !/^[0-9d.+\-*/()]+$/.test(t)) return null;
+  let i = 0;
+  const dados = [];
+  const falha = () => { throw new Error('expressão inválida'); };
+  const numeroLido = () => {
+    const m = /^\d+(\.\d+)?/.exec(t.slice(i));
+    if (!m) return null;
+    i += m[0].length;
+    return Number(m[0]);
+  };
+  const primario = () => {
+    if (t[i] === '(') {
+      i++;
+      const v = soma();
+      if (t[i] !== ')') falha();
+      i++;
+      return v;
+    }
+    let qtd = numeroLido();
+    if (t[i] === 'd') {
+      i++;
+      const lados = numeroLido();
+      if (lados === null || !Number.isInteger(lados) || lados < 1 || lados > 1000) falha();
+      if (qtd === null) qtd = 1;
+      if (!Number.isInteger(qtd) || qtd < 1 || qtd > 100) falha();
+      let total = 0;
+      for (let k = 0; k < qtd; k++) { const r = rolar(lados); dados.push(r); total += r; }
+      return total;
+    }
+    if (qtd === null) falha();
+    return qtd;
+  };
+  const unario = () => {
+    if (t[i] === '-') { i++; return -unario(); }
+    if (t[i] === '+') { i++; return unario(); }
+    return primario();
+  };
+  const produto = () => {
+    let v = unario();
+    while (t[i] === '*' || t[i] === '/') {
+      const op = t[i++];
+      const d = unario();
+      if (op === '/' && d === 0) falha();
+      v = op === '*' ? v * d : v / d;
+    }
+    return v;
+  };
+  function soma() {
+    let v = produto();
+    while (t[i] === '+' || t[i] === '-') v = t[i++] === '+' ? v + produto() : v - produto();
+    return v;
+  }
+  try {
+    const total = soma();
+    if (i !== t.length || !Number.isFinite(total) || Math.abs(total) > 1e7) return null;
+    return { dados, total: Math.round(total * 100) / 100 };
+  } catch { return null; }
+}
 
 /* ---------- Dados ---------- */
 
@@ -36,9 +98,8 @@ const refImagem = (r) => {
 function normalizarPagina(bruta) {
   const p = bruta && typeof bruta === 'object' ? bruta : {};
   const arr4 = (v) => Array.from({ length: 4 }, (_, i) => inteiro(Array.isArray(v) ? v[i] : 0));
-  const faixa = (v, a, b) => [inteiro(Array.isArray(v) ? v[0] : a, 0, 999), inteiro(Array.isArray(v) ? v[1] : b, 0, 999)];
   const risco = (v) => (RISCOS_INDICE.includes(v) ? v : 'Nenhum');
-  const dano = (v) => (TIPOS_DANO.includes(v) ? v : '');
+  const ego = (e) => ({ nome: curto(e?.nome, 80), risco: risco(e?.risco), desc: curto(e?.desc ?? e?.efeito, 1500) });
   const ocultos = {};
   if (p.ocultos && typeof p.ocultos === 'object') for (const [k, v] of Object.entries(p.ocultos)) if (v === true) ocultos[curto(k, 40)] = true;
   return {
@@ -48,24 +109,14 @@ function normalizarPagina(bruta) {
     codigo: curto(p.codigo, 30),
     risco: risco(p.risco),
     img: refImagem(p.img),
-    dano: { tipo: dano(p.dano?.tipo), min: inteiro(p.dano?.min, 0, 999), max: inteiro(p.dano?.max, 0, 999) },
-    res: { bom: faixa(p.res?.bom, 8, 10), normal: faixa(p.res?.normal, 4, 7), ruim: faixa(p.res?.ruim, 0, 3) },
+    dano: { expr: curto(p.dano?.expr, 60) },
     regras: (Array.isArray(p.regras) ? p.regras : []).slice(0, 40)
       .filter((r) => r && typeof r === 'object')
       .map((r) => ({ id: /^[a-z0-9-]{1,40}$/.test(texto(r.id)) ? r.id : novoId(), texto: curto(r.texto, 1500) })),
     trabalho: Object.fromEntries(TRABALHOS.map(([k]) => [k, arr4(p.trabalho?.[k])])),
-    presente: {
-      nome: curto(p.presente?.nome, 80), parte: curto(p.presente?.parte, 60), efeito: curto(p.presente?.efeito, 800),
-      prob: inteiro(p.presente?.prob, 0, 100), img: refImagem(p.presente?.img),
-    },
-    arma: {
-      nome: curto(p.arma?.nome, 80), risco: risco(p.arma?.risco), img: refImagem(p.arma?.img), tipo: dano(p.arma?.tipo),
-      dano: curto(p.arma?.dano, 30), vel: curto(p.arma?.vel, 30), alc: curto(p.arma?.alc, 30),
-    },
-    traje: {
-      nome: curto(p.traje?.nome, 80), risco: risco(p.traje?.risco), img: refImagem(p.traje?.img),
-      res: Object.fromEntries(RESISTENCIAS.map(([k]) => [k, { v: curto(p.traje?.res?.[k]?.v, 10), t: curto(p.traje?.res?.[k]?.t, 30) }])),
-    },
+    presente: ego(p.presente),
+    arma: ego(p.arma),
+    traje: ego(p.traje),
     ocultos,
   };
 }
@@ -82,13 +133,10 @@ function versaoPublica(p) {
   if (o.nome) c.nome = '';
   if (o.codigo) c.codigo = '';
   if (o.risco) c.risco = 'Nenhum';
-  if (o.dano) c.dano = { tipo: '', min: 0, max: 0 };
-  if (o.res) c.res = { bom: [0, 0], normal: [0, 0], ruim: [0, 0] };
+  if (o.dano) c.dano = { expr: '' };
   c.regras = c.regras.filter((r) => !o['regra:' + r.id]);
   for (const [k] of TRABALHOS) if (o[k]) c.trabalho[k] = [0, 0, 0, 0];
-  if (o.presente) c.presente = { nome: '', parte: '', efeito: '', prob: 0, img: null };
-  if (o.arma) c.arma = { nome: '', risco: 'Nenhum', img: null, tipo: '', dano: '', vel: '', alc: '' };
-  if (o.traje) c.traje = { nome: '', risco: 'Nenhum', img: null, res: Object.fromEntries(RESISTENCIAS.map(([k]) => [k, { v: '', t: '' }])) };
+  for (const k of ['presente', 'arma', 'traje']) if (o[k]) c[k] = { nome: '', risco: 'Nenhum', desc: '' };
   return c;
 }
 
@@ -137,7 +185,7 @@ function imagemIndice(ref, classe = '') {
   return caixa;
 }
 
-const idsImagensPagina = (p) => [p.img, p.presente.img, p.arma.img, p.traje.img].filter(Boolean).map((r) => r.i);
+const idsImagensPagina = (p) => [p.img].filter(Boolean).map((r) => r.i);
 
 function apagarImagensIndice(ids) {
   ids.forEach((id) => { imagensIndice.delete(id); acessoIndice?.excluirImagem(id); });
@@ -213,18 +261,12 @@ function editarBloco(p, bloco) {
       p.img = f.resolver(); p.nome = nome.ler().trim(); p.codigo = codigo.ler().trim(); p.risco = risco.ler(); fim();
     });
   } else if (bloco === 'dano') {
-    const tipo = campoSelecao('Tipo de dano', TIPOS_DANO, p.dano.tipo);
-    const min = campoTextoIndice('Mínimo', p.dano.min, { num: true, min: 0 });
-    const max = campoTextoIndice('Máximo', p.dano.max, { num: true, min: 0 });
-    abrirEditorIndice('Dano de trabalho', [tipo, min, max], () => {
-      p.dano = { tipo: tipo.ler(), min: inteiro(min.ler(), 0, 999), max: inteiro(max.ler(), 0, 999) }; fim();
-    });
-  } else if (bloco === 'res') {
-    const campos = [['bom', 'Bom'], ['normal', 'Normal'], ['ruim', 'Ruim']].map(([k, r]) => ({
-      k, min: campoTextoIndice(r + ' — mínimo', p.res[k][0], { num: true, min: 0 }), max: campoTextoIndice(r + ' — máximo', p.res[k][1], { num: true, min: 0 }),
-    }));
-    abrirEditorIndice('Faixas de resultado', campos.flatMap((c) => [c.min, c.max]), () => {
-      campos.forEach((c) => { p.res[c.k] = [inteiro(c.min.ler(), 0, 999), inteiro(c.max.ler(), 0, 999)]; }); fim();
+    const expr = campoTextoIndice('Dano de trabalho (ex.: d20, 2d20, (d20)*2, 20)', p.dano.expr, { max: 60 });
+    abrirEditorIndice('Dano de trabalho', [expr], () => {
+      const v = expr.ler().trim();
+      if (v && !avaliarExpressao(v)) return 'Expressão inválida. Use dados e números com + - * / e parênteses, como 2d6+3 ou (d20)*2.';
+      p.dano = { expr: v };
+      fim();
     });
   } else if (bloco.startsWith('trabalho:')) {
     const k = bloco.slice(9);
@@ -247,39 +289,14 @@ function editarBloco(p, bloco) {
       },
     }, 'Excluir regra');
     abrirEditorIndice('Regra de gerenciamento', [t], () => { regra.texto = t.ler().trim(); fim(); }, [excluir]);
-  } else if (bloco === 'presente') {
-    const f = campoFoto('Imagem', p.presente.img);
-    const nome = campoTextoIndice('Nome', p.presente.nome, { max: 80 });
-    const parte = campoTextoIndice('Parte (ex.: Chapéu)', p.presente.parte, { max: 60 });
-    const efeito = campoTextoIndice('Efeito', p.presente.efeito, { longo: true, max: 800 });
-    const prob = campoTextoIndice('Probabilidade de aquisição (%)', p.presente.prob, { num: true, min: 0, maxNum: 100 });
-    abrirEditorIndice('Presente E.G.O.', [f, nome, parte, efeito, prob], () => {
-      p.presente = { img: f.resolver(), nome: nome.ler().trim(), parte: parte.ler().trim(), efeito: efeito.ler().trim(), prob: inteiro(prob.ler(), 0, 100) }; fim();
-    });
-  } else if (bloco === 'arma') {
-    const f = campoFoto('Imagem', p.arma.img);
-    const nome = campoTextoIndice('Nome', p.arma.nome, { max: 80 });
-    const risco = campoRisco(p.arma.risco);
-    const tipo = campoSelecao('Tipo de dano', TIPOS_DANO, p.arma.tipo);
-    const dano = campoTextoIndice('Dano (ex.: 5-7)', p.arma.dano, { max: 30 });
-    const vel = campoTextoIndice('Velocidade', p.arma.vel, { max: 30 });
-    const alc = campoTextoIndice('Alcance', p.arma.alc, { max: 30 });
-    abrirEditorIndice('Arma E.G.O.', [f, nome, risco, tipo, dano, vel, alc], () => {
-      p.arma = { img: f.resolver(), nome: nome.ler().trim(), risco: risco.ler(), tipo: tipo.ler(), dano: dano.ler().trim(), vel: vel.ler().trim(), alc: alc.ler().trim() }; fim();
-    });
-  } else if (bloco === 'traje') {
-    const f = campoFoto('Imagem', p.traje.img);
-    const nome = campoTextoIndice('Nome', p.traje.nome, { max: 80 });
-    const risco = campoRisco(p.traje.risco);
-    const res = RESISTENCIAS.map(([k, r]) => ({
-      k, v: campoTextoIndice(r + ' — multiplicador (ex.: 0.9)', p.traje.res[k].v, { max: 10 }),
-      t: campoTextoIndice(r + ' — situação (ex.: Resistente)', p.traje.res[k].t, { max: 30 }),
-    }));
-    abrirEditorIndice('Traje E.G.O.', [f, nome, risco, ...res.flatMap((r) => [r.v, r.t])], () => {
-      p.traje = {
-        img: f.resolver(), nome: nome.ler().trim(), risco: risco.ler(),
-        res: Object.fromEntries(res.map((r) => [r.k, { v: r.v.ler().trim(), t: r.t.ler().trim() }])),
-      };
+  } else if (['presente', 'arma', 'traje'].includes(bloco)) {
+    const titulos = { presente: 'Presente E.G.O.', arma: 'Arma E.G.O.', traje: 'Traje E.G.O.' };
+    const e = p[bloco];
+    const nome = campoTextoIndice('Nome', e.nome, { max: 80 });
+    const risco = campoRisco(e.risco);
+    const desc = campoTextoIndice('Descrição', e.desc, { longo: true, max: 1500 });
+    abrirEditorIndice(titulos[bloco], [nome, risco, desc], () => {
+      p[bloco] = { nome: nome.ler().trim(), risco: risco.ler(), desc: desc.ler().trim() };
       fim();
     });
   }
@@ -311,8 +328,6 @@ function itemIndice(p, chave, bloco, conteudo, classe = '') {
 }
 
 const painelInd = (titulo, ...filhos) => el('section', { className: 'ind-painel' }, el('h3', {}, titulo), ...filhos);
-const faixaTexto = ([a, b]) => `${a} - ${b}`;
-const seloTipo = (tipo) => (tipo ? el('span', { className: 'ind-tipo' }, el('i', { style: `background:${COR_DANO[tipo]}` }), tipo) : el('span', { className: 'ind-tipo' }, '—'));
 
 function textoRisco(risco) {
   return el('span', { className: 'ind-risco', style: `color:${COR_RISCO[risco]}` },
@@ -329,12 +344,19 @@ function desenharPagina(p) {
       it('codigo', 'basico', () => el('span', { className: 'ind-codigo' }, p.codigo || '—')),
       it('risco', 'basico', () => textoRisco(p.risco))));
 
-  const dano = painelInd('Dano de Trabalho', it('dano', 'dano', () => el('div', { className: 'ind-dano' },
-    seloTipo(p.dano.tipo), el('span', {}, faixaTexto([p.dano.min, p.dano.max])))));
-
-  const resultados = painelInd('Faixas de Resultado', it('res', 'res', () => el('ul', { className: 'ind-resultados' },
-    ...[['bom', 'Bom', '#4dd04d'], ['normal', 'Normal', '#f3d23a'], ['ruim', 'Ruim', '#ff4a4a']].map(([k, r, cor]) =>
-      el('li', { style: `color:${cor}` }, el('span', {}, r), el('b', {}, faixaTexto(p.res[k])))))));
+  const dano = painelInd('Dano de Trabalho', it('dano', 'dano', () => {
+    const resultado = el('span', { className: 'ind-rolagem', role: 'status' });
+    return el('div', { className: 'ind-dano' },
+      el('div', { className: 'ind-dano-linha' },
+        el('code', {}, p.dano.expr || '—'),
+        p.dano.expr && avaliarExpressao(p.dano.expr) ? el('button', {
+          type: 'button', className: 'primario', onclick: () => {
+            const r = avaliarExpressao(p.dano.expr);
+            resultado.textContent = r ? (r.dados.length ? `[${r.dados.join(', ')}] = ${r.total}` : String(r.total)) : '';
+          },
+        }, 'Rolar') : null),
+      resultado);
+  }));
 
   const regras = painelInd('Regras de Gerenciamento',
     ...p.regras.map((r, i) => it('regra:' + r.id, 'regra:' + r.id, () =>
@@ -353,37 +375,19 @@ function desenharPagina(p) {
 
   const preferencias = painelInd('Preferências de Trabalho', el('div', { className: 'ind-trabalhos' },
     ...TRABALHOS.map(([k, rotulo]) => it(k, 'trabalho:' + k, () => el('div', { className: 'ind-trabalho' },
-      el('h4', {}, rotulo),
+      el('div', { className: 'ind-trabalho-topo' }, el('img', { src: ICONE_TRABALHO[k], alt: '' }), el('h4', {}, rotulo)),
       el('ul', {}, ...LINHAS_TRABALHO.map((l, i) => el('li', {}, el('span', {}, l), el('b', {}, String(p.trabalho[k][i])))))), 'trabalho'))));
 
-  const presente = painelInd('Presente E.G.O.', it('presente', 'presente', () => el('div', { className: 'ind-presente' },
-    imagemIndice(p.presente.img, 'mini'),
-    el('div', {},
-      el('strong', {}, p.presente.nome || '(sem nome)'),
-      p.presente.parte ? el('span', {}, p.presente.parte) : null,
-      p.presente.efeito ? el('p', {}, ...formatar(p.presente.efeito)) : null,
-      el('em', {}, `Probabilidade de aquisição: ${p.presente.prob}%`)))));
-
-  const arma = painelInd('Arma E.G.O.', it('arma', 'arma', () => el('div', { className: 'ind-ego' },
-    imagemIndice(p.arma.img, 'ego'),
-    textoRisco(p.arma.risco),
-    el('strong', {}, p.arma.nome || '(sem nome)'),
-    el('dl', {},
-      el('dt', {}, 'Tipo'), el('dd', {}, seloTipo(p.arma.tipo)),
-      el('dt', {}, 'Dano'), el('dd', {}, p.arma.dano || '—'),
-      el('dt', {}, 'Velocidade'), el('dd', {}, p.arma.vel || '—'),
-      el('dt', {}, 'Alcance'), el('dd', {}, p.arma.alc || '—')))));
-
-  const traje = painelInd('Traje E.G.O.', it('traje', 'traje', () => el('div', { className: 'ind-ego' },
-    imagemIndice(p.traje.img, 'ego'),
-    textoRisco(p.traje.risco),
-    el('strong', {}, p.traje.nome || '(sem nome)'),
-    el('dl', {}, ...RESISTENCIAS.flatMap(([k, r]) => [
-      el('dt', { style: `color:${COR_DANO[r]}` }, r + (p.traje.res[k].v ? ` (${p.traje.res[k].v})` : '')),
-      el('dd', {}, p.traje.res[k].t || '—')])))));
+  const painelEgo = (titulo, chave) => painelInd(titulo, it(chave, chave, () => el('div', { className: 'ind-ego' },
+    textoRisco(p[chave].risco),
+    el('strong', {}, p[chave].nome || '(sem nome)'),
+    p[chave].desc ? el('p', {}, ...formatar(p[chave].desc)) : null)));
+  const presente = painelEgo('Presente E.G.O.', 'presente');
+  const arma = painelEgo('Arma E.G.O.', 'arma');
+  const traje = painelEgo('Traje E.G.O.', 'traje');
 
   return el('div', { className: 'ind-pagina' },
-    el('div', { className: 'ind-col' }, basicas, dano, resultados),
+    el('div', { className: 'ind-col' }, basicas, dano),
     el('div', { className: 'ind-col' }, regras, preferencias),
     el('div', { className: 'ind-col' }, presente, el('div', { className: 'ind-egos' }, arma, traje)));
 }
@@ -468,7 +472,11 @@ Object.assign(window.App, {
       vistos.add(d.id);
       // O administrador ignora o eco do que acabou de salvar, para não desfazer uma edição em andamento.
       if (souAdmin() && Date.now() - (recentes.get(d.id) || 0) < 4000 && paginasIndice.has(d.id)) continue;
-      paginasIndice.set(d.id, normalizarPagina({ ...bruto, id: d.id }));
+      const pagina = normalizarPagina({ ...bruto, id: d.id });
+      paginasIndice.set(d.id, pagina);
+      // Presente, arma e traje não têm mais imagem: remove as antigas e regrava a página já limpa.
+      const antigas = ['presente', 'arma', 'traje'].map((k) => refImagem(bruto[k]?.img)).filter(Boolean).map((r) => r.i);
+      if (antigas.length && souAdmin()) { apagarImagensIndice(antigas); salvarPagina(pagina); }
     }
     for (const id of [...paginasIndice.keys()]) {
       if (!vistos.has(id) && Date.now() - (recentes.get(id) || 0) > 4000) paginasIndice.delete(id);
