@@ -17,7 +17,8 @@ const CAMPOS_COMBATE = [
   ['itens', 'Inventário'], ['panico', 'Tipo de Pânico'], ['risco', 'Nível de Risco'],
 ];
 // Criaturas: níveis de risco; não têm inventário, E.G.O.s, presentes, anotações nem raridade.
-const RISCOS = ['Zayin', 'Teth', 'He', 'Waw', 'Aleph'];
+const RISCOS = ['Nenhum', 'Zayin', 'Teth', 'He', 'Waw', 'Aleph'];
+const ORDENS = ['custom', 'az', 'za', 'categoria'];
 const SO_ID_COMBATE = ['egos', 'presentes', 'itens'];
 const camposCombate = (criatura) => CAMPOS_COMBATE.filter(([c]) => (criatura ? !SO_ID_COMBATE.includes(c) : c !== 'risco'));
 // Fórmulas padrão: máximo no nível 1 (base) e ganho por nível seguinte. Cada ficha pode alterar as suas.
@@ -215,15 +216,16 @@ function molduraItem({ imagem }, dados, origem) {
 
 /* Garante as perícias fixas no topo, aproveitando as que já existirem com o mesmo nome. */
 function comFixas(pericias) {
-  const restantes = [...pericias];
-  const fixas = PERICIAS_FIXAS.map((nome) => {
+  const todas = pericias.map((p) => ({ ...p, fixa: false }));
+  const faltando = [];
+  PERICIAS_FIXAS.forEach((nome) => {
     const mesmoNome = (p) => texto(p.nome).trim().toLowerCase() === nome.toLowerCase();
-    let i = restantes.findIndex((p) => p.fixa === true && mesmoNome(p));
-    if (i < 0) i = restantes.findIndex(mesmoNome);
-    const atual = i < 0 ? { id: 'fixa-' + nome.toLowerCase() } : restantes.splice(i, 1)[0];
-    return { ...atual, nome, fixa: true };
+    let i = pericias.findIndex((p, k) => p.fixa === true && mesmoNome(p) && !todas[k].fixa);
+    if (i < 0) i = todas.findIndex((p) => !p.fixa && mesmoNome(p));
+    if (i < 0) faltando.push({ id: 'fixa-' + nome.toLowerCase(), nome, fixa: true });
+    else todas[i] = { ...todas[i], nome, fixa: true };
   });
-  return [...fixas, ...restantes.map((p) => ({ ...p, fixa: false }))];
+  return [...faltando, ...todas]; // a ordem escolhida pelo jogador é mantida
 }
 
 function maximo(f, chave) {
@@ -237,7 +239,8 @@ function recalcular(f) {
   for (const [chave] of BARRAS) {
     const b = f.barras[chave];
     const novo = maximo(f, chave);
-    b.atual = b.atual >= b.max ? novo : Math.min(b.atual, novo);
+    // Quem estava cheio continua cheio; valores acima do máximo (permitidos) são mantidos.
+    b.atual = b.atual === b.max ? novo : b.atual > b.max ? b.atual : Math.min(b.atual, novo);
     b.max = novo;
   }
 }
@@ -258,12 +261,12 @@ function normalizarBarra(salva, chave, atributos, nivel) {
     if (diferenca) b.base += (diferenca > 0 ? '+' : '') + diferenca;
   }
   b.max = calculado();
-  b.atual = limitar(numero(salva?.atual, b.max), 0, b.max);
+  b.atual = Math.max(0, numero(salva?.atual, b.max)); // pode ultrapassar o máximo
   return b;
 }
 
 const normalizarMoedas = (v) => lista(v).slice(0, MOEDAS_MAXIMAS)
-  .map((m) => ({ id: texto(m.id) || novoId(), descricao: texto(m.descricao) }));
+  .map((m) => ({ id: texto(m.id) || novoId(), descricao: texto(m.descricao), dano: texto(m.dano).slice(0, 80), tipoDano: texto(m.tipoDano).slice(0, 40) }));
 const contagemPecados = (v) => Object.fromEntries(
   Object.keys(AFINIDADES).map((a) => [a, Math.max(0, Math.trunc(numero(v?.[a])))]));
 
@@ -279,6 +282,7 @@ function golpe(a) {
     nome: texto(a.nome),
     descricao: texto(a.descricao),
     dano: texto(a.dano),
+    tipoDano: texto(a.tipoDano).slice(0, 40),
     atributo: ATRIBUTOS.includes(a.atributo) ? a.atributo : '',
     critico: criticoValido(a.critico),
     multiplicador: multiplicadorValido(a.multiplicador),
@@ -316,6 +320,11 @@ function normalizar(f = {}) {
   return {
     id: texto(f.id) || novoId(),
     tipo: criatura ? 'criatura' : 'id',
+    ordem: {
+      pericias: ['custom', 'az', 'za'].includes(f.ordem?.pericias) ? f.ordem.pericias : 'custom',
+      habilidades: ['custom', 'az', 'za'].includes(f.ordem?.habilidades) ? f.ordem.habilidades : 'custom',
+      itens: ORDENS.includes(f.ordem?.itens) ? f.ordem.itens : 'categoria',
+    },
     risco: RISCOS.includes(f.risco) ? f.risco : 'Zayin',
     nome: texto(f.nome),
     atributos,
@@ -509,7 +518,7 @@ function barra(chave, rotulo, emEdicao) {
   const porcentagem = el('span', { className: 'porcentagem' });
   const maximoTexto = el('span', {});
   const desenhar = () => {
-    preenchimento.style.width = (b.max ? (b.atual / b.max) * 100 : 0) + '%';
+    preenchimento.style.width = (b.max ? Math.min(100, (b.atual / b.max) * 100) : 0) + '%';
     porcentagem.textContent = (b.max ? Math.round((b.atual / b.max) * 100) : 0) + '%';
     maximoTexto.textContent = b.max;
   };
@@ -526,7 +535,7 @@ function barra(chave, rotulo, emEdicao) {
       renderCorrosao();
     };
     atual.addEventListener('change', () => {
-      b.atual = limitar(numero(atual.value), 0, b.max);
+      b.atual = Math.max(0, numero(atual.value));
       atualizar();
       salvar();
     });
@@ -552,7 +561,7 @@ function barra(chave, rotulo, emEdicao) {
     type: 'button',
     ariaLabel: `${rotulo} ${d > 0 ? '+' : ''}${d}`,
     onclick: () => {
-      b.atual = limitar(b.atual + d, 0, b.max);
+      b.atual = Math.max(0, b.atual + d);
       renderBarras();
       $(`[aria-label="${rotulo} ${d > 0 ? '+' : ''}${d}"]`).focus();
       salvar();
@@ -749,6 +758,15 @@ $('#raridade').addEventListener('change', (e) => {
   renderRetrato();
   salvar();
 });
+const SELETORES_ORDEM = {};
+[['habilidades', 'habilidades', ['custom', 'az', 'za']], ['itens', 'itens', ['categoria', 'custom', 'az', 'za']], ['pericias', 'pericias', ['custom', 'az', 'za']]].forEach(([chave, alvo, modos]) => {
+  const rotulos = { custom: 'Personalizada', az: 'A → Z', za: 'Z → A', categoria: 'Por categoria' };
+  const sel = el('select', { ariaLabel: 'Ordem' }, ...modos.map((m) => el('option', { value: m }, rotulos[m])));
+  sel.addEventListener('change', () => { ficha.ordem[chave] = sel.value; RENDER[alvo](); salvar(); });
+  SELETORES_ORDEM[chave] = sel;
+  document.querySelector(`[data-ordem="${chave}"]`).append(el('span', {}, 'Ordem:'), sel);
+});
+
 $('#risco').addEventListener('change', (e) => {
   ficha.risco = RISCOS.includes(e.target.value) ? e.target.value : 'Zayin';
   renderLista();
@@ -767,6 +785,7 @@ function renderLateral() {
   $('#nex').value = ficha.nex;
   $('#raridade').value = ficha.raridade || 1;
   $('#risco').value = ficha.risco;
+  for (const k of Object.keys(SELETORES_ORDEM)) SELETORES_ORDEM[k].value = ficha.ordem[k];
   renderRetrato();
   $('#nome').value = ficha.nome;
   renderDestaques();
@@ -858,7 +877,8 @@ function rolarDano(formula, mult = 1) {
 /* ---------- Perícias ---------- */
 
 function renderPericias() {
-  const linhas = ficha.pericias.map((p) => {
+  const modoOrdem = ficha.ordem.pericias;
+  const linhas = porNome(ficha.pericias, modoOrdem).map((p) => {
     const resultado = el('span', { className: 'resultado', title: 'Somado ao maior d20' });
     const atualizar = () => { resultado.textContent = (totalFixo(p) < 0 ? '' : '+') + totalFixo(p); };
     atualizar();
@@ -883,6 +903,7 @@ function renderPericias() {
       rotulado('Dados (d20)', dados, 'curto'),
       resultado,
       el('button', { type: 'button', className: 'primario', onclick: () => rolarPericia(p) }, 'Rolar'),
+      modoOrdem === 'custom' ? el('div', { className: 'mover-par' }, ...botoesMover('pericias', p)) : null,
       editando.has('pericias') && !p.fixa ? el('button', {
         type: 'button', className: 'perigo remover',
         ariaLabel: 'Remover perícia', onclick: () => remover('pericias', p),
@@ -1288,7 +1309,7 @@ async function carregarEfeitos() {
 /* ---------- Cartões ---------- */
 
 function seloRisco(classe) {
-  if (classe === 'Base') return null;
+  if (classe === 'Base' || classe === 'Nenhum') return null;
   if (classe === 'Especial') {
     return el('span', { className: 'selo especial' }, el('img', { src: 'ui/Star_UI.webp', alt: '' }), 'Especial');
   }
@@ -1339,6 +1360,27 @@ function cartao(tipo, item, { etiqueta, extra = [], corpo, classe = '', icone = 
   return artigo;
 }
 
+const porNome = (lista, modo) => {
+  if (modo !== 'az' && modo !== 'za') return [...lista];
+  const r = [...lista].sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-BR', { sensitivity: 'base', numeric: true }));
+  return modo === 'za' ? r.reverse() : r;
+};
+
+/* Ordem "personalizada": setas para cima e para baixo movem o item na lista. */
+function mover(tipo, item, passo) {
+  const lista = ficha[tipo];
+  const i = lista.indexOf(item);
+  const j = i + passo;
+  if (i < 0 || j < 0 || j >= lista.length) return;
+  [lista[i], lista[j]] = [lista[j], lista[i]];
+  RENDER[tipo]();
+  salvar();
+}
+const botoesMover = (tipo, item) => [
+  el('button', { type: 'button', className: 'mover', title: 'Mover para cima', ariaLabel: 'Mover para cima', onclick: () => mover(tipo, item, -1) }, '↑'),
+  el('button', { type: 'button', className: 'mover', title: 'Mover para baixo', ariaLabel: 'Mover para baixo', onclick: () => mover(tipo, item, 1) }, '↓'),
+];
+
 const ordenar = (itens, ordem, chave) =>
   [...itens].sort((a, b) => ordem.indexOf(a[chave]) - ordem.indexOf(b[chave]));
 
@@ -1347,9 +1389,12 @@ function preencher(id, cartoes, mensagem) {
 }
 
 function renderItens() {
-  preencher('itens', ordenar(ficha.itens, CATEGORIAS, 'categoria').map((i) =>
+  const modo = ficha.ordem.itens;
+  const lista = modo === 'categoria' ? ordenar(ficha.itens, CATEGORIAS, 'categoria') : porNome(ficha.itens, modo);
+  preencher('itens', lista.map((i) =>
     cartao('itens', i, {
       etiqueta: `Categoria ${i.categoria} · Peso ${i.peso}`, corpo: i.descricao, icone: molduraItem(i),
+      extra: modo === 'custom' ? botoesMover('itens', i) : [],
     })),
   'Inventário vazio.');
   $('#pesoMax').value = ficha.pesoMax;
@@ -1389,14 +1434,32 @@ function renderPresentes() {
 }
 
 function renderHabilidades() {
-  preencher('habilidades', ficha.habilidades.map((h) =>
-    cartao('habilidades', h, { corpo: h.descricao })), 'Nenhuma habilidade adicionada.');
+  const modo = ficha.ordem.habilidades;
+  preencher('habilidades', porNome(ficha.habilidades, modo).map((h) =>
+    cartao('habilidades', h, { corpo: h.descricao, extra: modo === 'custom' ? botoesMover('habilidades', h) : [] })), 'Nenhuma habilidade adicionada.');
 }
 
-function listaMoedas(moedas) {
+const textoDanoMoeda = (m) => (m.dano ? 'Dano ' + m.dano + (m.tipoDano ? ' (' + m.tipoDano + ')' : '') : '');
+
+function rolarDanoMoeda(nome, m, i) {
+  const r = rolarDano(m.dano, 1);
+  const titulo = `${nome} · Moeda ${i + 1} (dano)`;
+  if (!r) { mostrarRolagem(titulo, [], -1, 'Fórmula inválida. Use algo como 2d6+3.'); return; }
+  const resumo = 'Total: ' + r.total + (m.tipoDano ? ' ' + m.tipoDano : '');
+  mostrarRolagem(titulo, r.dados, -1, resumo);
+  anunciar({ titulo, dados: r.dados, resumo, res: { rot: 'Dano', val: r.total } });
+}
+
+/* "quem" (nome do ataque) liga o botão de rolar o dano de cada moeda. */
+function listaMoedas(moedas, quem) {
   if (!moedas.length) return null;
   return el('ul', { className: 'moedas' }, ...moedas.map((m, i) =>
-    el('li', {}, iconeMoeda(i), el('span', {}, ...formatar(m.descricao)))));
+    el('li', {}, iconeMoeda(i),
+      el('span', {}, ...formatar(m.descricao)),
+      m.dano ? el('span', { className: 'etiqueta dano-moeda' }, textoDanoMoeda(m)) : null,
+      m.dano && quem !== undefined ? el('button', {
+        type: 'button', className: 'primario', onclick: () => rolarDanoMoeda(quem, m, i),
+      }, 'Rolar dano') : null)));
 }
 
 function listaCustos(custos, sanidade) {
@@ -1413,7 +1476,7 @@ const resumoGolpe = (g) =>
   [g.afinidade, g.poder && 'Poder ' + g.poder, g.tipo, g.dano].filter(Boolean).join(' · ');
 
 const subtituloGolpe = (g) => [
-  g.dano && 'Dano ' + g.dano + (g.atributo ? ' + ' + g.atributo : ''),
+  g.dano && 'Dano ' + g.dano + (g.atributo ? ' + ' + g.atributo : '') + (g.tipoDano ? ' (' + g.tipoDano + ')' : ''),
   g.critico !== '' && g.critico != null && 'Crítico ' + g.critico,
   g.multiplicador !== '' && g.multiplicador != null && 'Mult. ×' + g.multiplicador,
 ].filter(Boolean).join(' · ');
@@ -1424,7 +1487,7 @@ function rolarGolpe(g, critico) {
   if (!r) { mostrarRolagem(g.nome, [], -1, 'Fórmula inválida. Use algo como 2d6+3.'); return; }
   const bonus = g.atributo ? Math.round((ficha.atributos[g.atributo] || 0) * mult) : 0;
   const titulo = g.nome + (critico ? ` (crítico ×${mult})` : ' (dano)');
-  const resumo = 'Total: ' + (r.total + bonus) + (g.atributo ? ` (inclui ${g.atributo}: ${bonus})` : '');
+  const resumo = 'Total: ' + (r.total + bonus) + (g.tipoDano ? ' ' + g.tipoDano : '') + (g.atributo ? ` (inclui ${g.atributo}: ${bonus})` : '');
   mostrarRolagem(titulo, r.dados, -1, resumo);
   anunciar({ titulo, dados: r.dados, resumo, golpe: { afinidade: g.afinidade, poder: g.poder, tipo: g.tipo },
     res: { rot: critico ? 'Crítico' : 'Dano', val: r.total + bonus } });
@@ -1452,7 +1515,7 @@ function blocoVariante(ataque, v) {
         ...botoesDano(v),
         el('button', { type: 'button', onclick: () => abrirModal('variantes', v) }, 'Editar'))),
     v.descricao ? el('p', {}, ...formatar(v.descricao)) : null,
-    listaMoedas(v.moedas));
+    listaMoedas(v.moedas, v.nome));
 }
 
 function renderAtaques() {
@@ -1468,7 +1531,7 @@ function renderAtaques() {
       }, '+ Variante'),
     ],
     rodape: el('div', {}, a.habilidade ? el('span', { className: 'etiqueta' }, 'Habilidade ' + a.habilidade) : null,
-      listaMoedas(a.moedas), a.variantes.length
+      listaMoedas(a.moedas, a.nome), a.variantes.length
       ? el('div', { className: 'variantes' }, ...a.variantes.map((v) => blocoVariante(a, v)))
       : null),
   })), 'Nenhum ataque adicionado.');
@@ -1656,14 +1719,17 @@ const FORMULARIOS = {
       { chave: 'poder', rotulo: 'Poder', opcoes: PODERES },
       { chave: 'tipo', rotulo: 'Tipo', opcoes: Object.keys(TIPOS) },
       { chave: 'dano', rotulo: 'Dano (ex.: 2d6+3)' },
+      { chave: 'tipoDano', rotulo: 'Tipo de dano (texto livre)' },
       { chave: 'atributo', rotulo: 'Somar atributo ao dano', opcoes: [['', 'Nenhum'], ...ATRIBUTOS] },
       { chave: 'critico', rotulo: 'Crítico (1 a 20)', tipo: 'number', min: 1, max: 20, passo: 1 },
       { chave: 'multiplicador', rotulo: 'Multiplicador', tipo: 'number', min: 0, passo: 'any' },
       CAMPO_DESCRICAO,
-      { chave: 'moedas', rotulo: 'Moedas', tipo: 'moedas' },
+      { chave: 'moedas', rotulo: 'Moedas', tipo: 'moedas', dano: true },
     ],
     validar(dados) {
       if (dados.dano.trim() && !rolarDano(dados.dano)) return 'Dano inválido. Use algo como 2d6+3.';
+      const ruim = dados.moedas.findIndex((m) => String(m.dano || '').trim() && !rolarDano(m.dano));
+      if (ruim >= 0) return `Dano inválido na moeda ${ruim + 1}. Use algo como 2d6+3.`;
       const c = String(dados.critico).trim();
       if (c !== '' && (!Number.isInteger(Number(c)) || Number(c) < 1 || Number(c) > 20)) return 'O crítico deve ser um número inteiro de 1 a 20.';
       const m = String(dados.multiplicador).trim();
@@ -1703,17 +1769,21 @@ let edicao = null;
 const iconeMoeda = (i) => el('img', { className: 'moeda-icone', src: `icones/Moeda${i + 1}.webp`, alt: `Moeda ${i + 1}` });
 
 /* Lista editável de moedas; "value" devolve as moedas preenchidas na tela. */
-function campoMoedas(rotulo, iniciais) {
+function campoMoedas(rotulo, iniciais, comDano = false) {
   const itens = (iniciais || []).map((m) => ({ ...m }));
   const linhas = el('div', {});
   const mais = el('button', { type: 'button' }, '+ Moeda');
   const desenhar = () => {
     linhas.replaceChildren(...itens.map((m, i) => el('div', { className: 'moeda-linha' },
       iconeMoeda(i),
-      editor(el('textarea', {
-        value: m.descricao, ariaLabel: `${rotulo} ${i + 1}`,
-        oninput: (e) => { m.descricao = e.target.value; },
-      })),
+      el('div', {},
+        editor(el('textarea', {
+          value: m.descricao, ariaLabel: `${rotulo} ${i + 1}`,
+          oninput: (e) => { m.descricao = e.target.value; },
+        })),
+        comDano ? el('div', { className: 'moeda-dano' },
+          el('input', { value: m.dano || '', placeholder: 'Dano (ex.: 1d6+2)', maxLength: 80, ariaLabel: `Dano da moeda ${i + 1}`, oninput: (e) => { m.dano = e.target.value; } }),
+          el('input', { value: m.tipoDano || '', placeholder: 'Tipo de dano', maxLength: 40, ariaLabel: `Tipo de dano da moeda ${i + 1}`, oninput: (e) => { m.tipoDano = e.target.value; } })) : null),
       el('button', {
         type: 'button', className: 'perigo', ariaLabel: `Remover moeda ${i + 1}`,
         onclick: () => { itens.splice(i, 1); desenhar(); },
@@ -1721,7 +1791,7 @@ function campoMoedas(rotulo, iniciais) {
     mais.disabled = itens.length >= MOEDAS_MAXIMAS;
   };
   mais.addEventListener('click', () => {
-    itens.push({ id: novoId(), descricao: '' });
+    itens.push({ id: novoId(), descricao: '', dano: '', tipoDano: '' });
     desenhar();
     linhas.lastElementChild.querySelector('textarea').focus();
   });
@@ -1904,7 +1974,7 @@ function abrirModal(tipo, original = null, { destino = null, base = null } = {})
     if (campo.tipo === 'imagem') return campoImagem(campo, original, foto, controles);
     const especial = { moedas: campoMoedas, custos: campoCustos }[campo.tipo];
     if (especial) {
-      const { no, controle } = especial(campo.rotulo, (original || base)?.[campo.chave]);
+      const { no, controle } = especial(campo.rotulo, (original || base)?.[campo.chave], campo.dano);
       controles[campo.chave] = controle;
       rotulos[campo.chave] = no;
       return no;
@@ -2041,7 +2111,7 @@ function cartaoFicha(f, aoAbrir, origem) {
     el('span', { className: 'info' },
       el('strong', {}, f.nome || 'ID sem nome'),
       el('span', { className: 'nivel' }, 'Nível ' + f.nivel),
-      f.tipo === 'criatura' ? el('span', { className: 'nivel criatura-tag' }, 'Criatura · Risco ' + f.risco) : null));
+      f.tipo === 'criatura' ? el('span', { className: 'nivel criatura-tag' }, 'Criatura · Risco ', seloRisco(f.risco) || 'Nenhum') : null));
 }
 
 function nomeDoDono(uid) {
@@ -2873,7 +2943,7 @@ function verMembro(m) {
       el('h2', {}, nome),
       el('div', {},
         dados.tipo === 'criatura' ? el('span', { className: 'etiqueta' }, 'Criatura') : null,
-        'risco' in dados ? el('span', { className: 'etiqueta' }, 'Risco ', seloRisco(f.risco)) : null,
+        'risco' in dados ? el('span', { className: 'etiqueta' }, 'Risco ', seloRisco(f.risco) || 'Nenhum') : null,
         'nivel' in dados ? el('span', { className: 'etiqueta' }, 'Nível ' + f.nivel) : null,
         'nivel' in dados && f.nex ? el('span', { className: 'etiqueta' }, 'NEX ' + f.nex + '%') : null,
         situacao ? el('span', { className: 'etiqueta ' + situacao }, situacao === 'panico' ? 'Pânico' : 'Moral baixa') : null)));

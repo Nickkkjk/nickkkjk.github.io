@@ -572,3 +572,13 @@ body.criatura .so-id { display: none !important; }
 .acoes-lista { display: flex; gap: 8px; flex-wrap: wrap; }
 .criatura-tag { display: block; opacity: .85; }
 .so-admin-criatura[hidden] { display: none !important; }
+
+/* Ordem, moedas com dano */
+.ordem { display: flex; align-items: center; gap: 8px; font-size: .9rem; }
+.ordem select { width: auto; }
+button.mover { padding: 2px 8px; min-width: 0; }
+.mover-par { display: flex; gap: 4px; }
+.moeda-dano { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+.moeda-dano input { flex: 1 1 130px; min-width: 0; }
+ul.moedas li { flex-wrap: wrap; align-items: center; }
+.dano-moeda { align-self: center; }

@@ -1,6 +1,6 @@
 /* Overlay para o navegador do OBS (1920x1080). Tudo em rem: 1rem = 1/96 da largura. */
 :root { --ouro: #e3b261; --fraco: #b3a18a; --texto: #f3e6c8; --titulo: "Oswald", "Arial Narrow", sans-serif; }
-html { font-size: calc(100vw / 96); }
+html { font-size: calc(100vw / 128); } /* 75% da escala anterior (era 100vw / 96) */
 body { margin: 0; overflow: hidden; background: transparent; color: var(--texto); font-family: var(--titulo); text-shadow: 0 .1rem .25rem #000; }
 [hidden] { display: none !important; }
 .moldura { border: .7rem solid transparent; border-image: url("ui/Frame_UI_2.webp") 34 36 fill / .7rem stretch; }

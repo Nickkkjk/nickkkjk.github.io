@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=27">
+  <link rel="stylesheet" href="style.css?v=29">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -136,7 +136,7 @@
           <select id="raridade"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
         </label>
         <label class="campo so-criatura">Nível de Risco
-          <select id="risco"><option>Zayin</option><option>Teth</option><option>He</option><option>Waw</option><option>Aleph</option></select>
+          <select id="risco"><option>Nenhum</option><option>Zayin</option><option>Teth</option><option>He</option><option>Waw</option><option>Aleph</option></select>
         </label>
       </section>
 
@@ -207,7 +207,7 @@
       </nav>
 
       <section class="painel aba" id="aba-pericias">
-        <div class="cabecalho"><h2>Perícias</h2><button type="button" class="editar" data-editar="pericias">✎ Editar</button></div>
+        <div class="cabecalho"><h2>Perícias</h2><div class="ordem" data-ordem="pericias"></div><button type="button" class="editar" data-editar="pericias">✎ Editar</button></div>
         <div class="divisoria testes">
           <div class="teste-moeda">
             <h3>Teste de moeda</h3>
@@ -252,6 +252,7 @@
       <section class="painel aba so-id" id="aba-inventario">
         <div class="cabecalho">
           <h2>Inventário</h2>
+          <div class="ordem" data-ordem="itens"></div>
           <button class="primario" data-novo="itens">+ Adicionar item</button>
         </div>
         <div class="peso">
@@ -307,6 +308,7 @@
       <section class="painel aba" id="aba-habilidades">
         <div class="cabecalho">
           <h2>Habilidades</h2>
+          <div class="ordem" data-ordem="habilidades"></div>
           <button class="primario" data-novo="habilidades">+ Adicionar habilidade</button>
         </div>
         <div id="habilidades" class="cartoes"></div>
@@ -389,8 +391,8 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=27"></script>
-  <script src="inicio.js?v=27"></script>
-  <script type="module" src="nuvem.js?v=27"></script>
+  <script src="script.js?v=29"></script>
+  <script src="inicio.js?v=29"></script>
+  <script type="module" src="nuvem.js?v=29"></script>
 </body>
 </html>
