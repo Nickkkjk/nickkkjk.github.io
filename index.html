@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Limbus RPG</title>
+  <link rel="icon" type="image/png" href="ui/Icon_Website.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
+  <link rel="stylesheet" href="style.css?v=29">
+</head>
+<body class="trancado">
+  <div id="carregando" class="carregando" role="status">
+    <div class="carregando-quadro">
+      <div class="carregando-dica">
+        <strong>Dicas de Combate</strong>
+        <p id="dica"></p>
+      </div>
+      <div class="carregando-barra">
+        <span>CARREGANDO...</span>
+        <div aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="portao">
+    <div class="painel">
+      <img class="logo-portao" src="ui/Icon_Website.png" alt="">
+      <h1>Limbus RPG</h1>
+      <p id="portaoMsg" role="status">Carregando…</p>
+      <div id="portaoEntrar" hidden>
+        <button id="btnGoogle" class="primario">Entrar com Google</button>
+        <button id="btnGithub">Entrar com GitHub</button>
+      </div>
+      <button id="btnVerificar" class="primario" hidden>Enviar e-mail de confirmação</button>
+      <button id="btnConfirmei" hidden>Já confirmei</button>
+      <button id="btnOutra" hidden>Usar outra conta</button>
+    </div>
+  </div>
+
+  <button type="button" id="btnMenu" class="btn-menu" aria-label="Abrir menu" aria-haspopup="dialog">☰</button>
+  <header class="marca">
+    <img src="ui/Icon_Website.png" alt="">
+    <h1>Limbus RPG</h1>
+  </header>
+
+  <dialog id="menu" class="menu" aria-label="Menu">
+    <div class="cabecalho">
+      <h2>Menu</h2>
+      <button type="button" id="fecharMenu" aria-label="Fechar menu">×</button>
+    </div>
+    <p id="usuario"></p>
+    <button type="button" id="btnFichas">Meus IDs</button>
+    <button type="button" id="btnNova">Novo ID</button>
+    <button type="button" id="btnNovaCriaturaMenu" class="so-admin-criatura" hidden>Nova Criatura</button>
+    <div class="so-ficha">
+      <button type="button" id="btnSalvar" class="primario">Salvar</button>
+      <button type="button" id="btnDuplicar">Duplicar ID</button>
+      <button type="button" id="btnExportar">Exportar ID</button>
+    </div>
+    <button type="button" id="btnImportar">Importar ID</button>
+    <div class="so-ficha">
+      <button type="button" id="btnExcluir" class="perigo">Excluir ID</button>
+    </div>
+    <button type="button" id="btnSom">Som</button>
+    <button type="button" id="btnSair">Sair da conta</button>
+    <input type="file" id="arquivoImportar" accept=".json,application/json" hidden>
+  </dialog>
+
+  <span id="status" role="status"></span>
+
+  <section class="fichas">
+    <div class="inicio">
+      <div class="painel area-fichas">
+        <div class="cabecalho">
+          <h2>Meus ID<span class="minuscula">s</span></h2>
+          <span class="acoes-lista"><button type="button" class="primario" id="btnNovaLista">+ Novo ID</button><button type="button" id="btnNovaCriatura" class="so-admin-criatura" hidden>+ Nova Criatura</button></span>
+        </div>
+        <div id="listaFichas" class="grade-fichas"></div>
+      </div>
+      <div class="painel area-cena">
+        <div class="cabecalho"><h2>Cena</h2><span id="avisoCena" class="dica" role="status"></span><button type="button" id="btnDoce" class="doce-botao" title="Jogar um doce na Cena"><img src="ui/Doce.webp" alt="">Jogar doce</button><button type="button" id="btnSomCena" class="cena-som"></button></div>
+        <div id="cena" class="cena-palco"></div>
+      </div>
+      <div class="painel area-curiosidade">
+        <h2>Fato curioso</h2>
+        <div id="curiosidade"></div>
+      </div>
+      <div class="painel area-sharex">
+        <button type="button" id="btnShareX" class="sharex"><img src="ui/ShareX.png" alt=""><span>O que é ShareX?</span></button>
+      </div>
+    </div>
+    <div class="painel" id="painelCena" hidden>
+      <h2>Cena (administrador)</h2>
+      <p class="dica">Escolha quais tokens aparecem na Cena. Nos seus IDs, defina também o que os jogadores veem.</p>
+      <div id="listaCena"></div>
+    </div>
+    <div class="painel" id="painelAlheias" hidden>
+      <h2>Contas registradas</h2>
+      <p id="avisoAlheias" class="erro" role="status"></p>
+      <div id="listaAlheias"></div>
+    </div>
+    <div class="painel" id="painelCombates" hidden>
+      <h2>Combates</h2>
+      <p id="avisoCombatesMestre" class="erro" role="status"></p>
+      <form id="formCombate" class="linha-form">
+        <label class="campo cresce">Nome do combate
+          <input type="text" name="nomeCombate" maxlength="80" required autocomplete="off">
+        </label>
+        <button class="primario">Criar combate</button>
+      </form>
+      <div id="overlayObs" class="overlay-obs"></div>
+      <div id="combatesMestre"></div>
+    </div>
+  </section>
+
+  <p id="avisoVisita" class="aviso-visita" role="status"></p>
+
+  <div class="layout">
+    <aside class="lateral">
+      <section class="painel">
+        <div id="retrato"></div>
+        <div class="duplo"><button type="button" id="btnAparencia">Foto</button><button type="button" id="btnToken">Token</button></div>
+        <label class="campo">Nome do personagem
+          <input type="text" id="nome">
+        </label>
+        <div class="duplo">
+          <label class="campo">Nível
+            <input type="number" id="nivel" min="1" max="999" step="1">
+          </label>
+          <label class="campo">NEX (%)
+            <input type="number" id="nex" min="0" max="100" step="1">
+          </label>
+        </div>
+        <label class="campo so-id">Raridade
+          <select id="raridade"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
+        </label>
+        <label class="campo so-criatura">Nível de Risco
+          <select id="risco"><option>Nenhum</option><option>Zayin</option><option>Teth</option><option>He</option><option>Waw</option><option>Aleph</option></select>
+        </label>
+      </section>
+
+      <section class="painel">
+        <div class="cabecalho titulo-painel">
+          <h2>Atributos</h2>
+          <button type="button" class="editar" data-editar="atributos">✎ Editar</button>
+        </div>
+        <div id="atributos" class="atributos"></div>
+      </section>
+
+      <section class="painel">
+        <div class="cabecalho titulo-painel">
+          <h2>Status</h2>
+          <button type="button" class="editar" data-editar="status">✎ Editar</button>
+        </div>
+        <div id="barras"></div>
+      </section>
+
+      <section class="painel">
+        <div class="cabecalho titulo-painel">
+          <h2>Humanitas</h2>
+          <button type="button" class="editar" data-editar="humanitas">✎ Editar</button>
+        </div>
+        <div id="humanitas"></div>
+      </section>
+
+      <section class="painel">
+        <div class="cabecalho titulo-painel">
+          <h2>Defesa</h2>
+          <button type="button" class="editar" data-editar="defesa">✎ Editar</button>
+        </div>
+        <div id="defesa"></div>
+
+        <div class="cabecalho">
+          <h3>Resistências</h3>
+          <button data-add="resistencias">+ Adicionar</button>
+        </div>
+        <div id="resistencias"></div>
+
+        <div class="cabecalho">
+          <h3>Fraquezas</h3>
+          <button data-add="fraquezas">+ Adicionar</button>
+        </div>
+        <div id="fraquezas"></div>
+      </section>
+
+      <section class="painel">
+        <div class="cabecalho titulo-painel">
+          <h2>Tipo de Pânico</h2>
+          <button type="button" class="editar" data-editar="panico">✎ Editar</button>
+        </div>
+        <div id="panico"></div>
+      </section>
+    </aside>
+
+    <main>
+      <nav class="abas" role="tablist">
+        <button role="tab" data-aba="pericias">Perícias</button>
+        <button role="tab" data-aba="inventario" class="so-id">Inventário</button>
+        <button role="tab" data-aba="efeitos">Efeitos</button>
+        <button role="tab" data-aba="egos" class="so-id">E.G.O.s</button>
+        <button role="tab" data-aba="presentes" class="so-id">Presentes</button>
+        <button role="tab" data-aba="habilidades">Habilidades</button>
+        <button role="tab" data-aba="ataques">Ataques</button>
+        <button role="tab" data-aba="combate">Combate</button>
+        <button role="tab" data-aba="notas" class="so-id">Anotações</button>
+      </nav>
+
+      <section class="painel aba" id="aba-pericias">
+        <div class="cabecalho"><h2>Perícias</h2><div class="ordem" data-ordem="pericias"></div><button type="button" class="editar" data-editar="pericias">✎ Editar</button></div>
+        <div class="divisoria testes">
+          <div class="teste-moeda">
+            <h3>Teste de moeda</h3>
+            <img id="moedaImagem" src="icones/MoedaCoroa.webp" alt="">
+            <button type="button" id="btnMoeda" class="primario" data-som="nenhum">Girar moeda</button>
+            <strong id="moedaResultado" role="status"></strong>
+          </div>
+          <form id="formDado" class="dado-livre">
+            <h3>Rolar dados</h3>
+            <div class="linha-form">
+              <label class="campo cresce">Fórmula
+                <input type="text" name="formula" placeholder="d6+6" required autocomplete="off">
+              </label>
+              <button class="primario">Rolar</button>
+            </div>
+          </form>
+        </div>
+        <p class="dica">Rola a quantidade de d20 indicada, fica com o maior e soma treinamento (+3 por nível) e bônus.</p>
+        <form id="formPericia" class="linha-form">
+          <label class="campo cresce">Nome
+            <input type="text" name="nome" required>
+          </label>
+          <label class="campo">Treinamento
+            <select name="treino">
+              <option value="0">0 (+0)</option>
+              <option value="1">1 (+3)</option>
+              <option value="2">2 (+6)</option>
+              <option value="3">3 (+9)</option>
+            </select>
+          </label>
+          <label class="campo curto">Bônus
+            <input type="number" name="bonus" value="0">
+          </label>
+          <label class="campo curto">Dados
+            <input type="number" name="dados" value="1" min="1" max="20">
+          </label>
+          <button class="primario">Adicionar</button>
+        </form>
+        <div id="pericias"></div>
+      </section>
+
+      <section class="painel aba so-id" id="aba-inventario">
+        <div class="cabecalho">
+          <h2>Inventário</h2>
+          <div class="ordem" data-ordem="itens"></div>
+          <button class="primario" data-novo="itens">+ Adicionar item</button>
+        </div>
+        <div class="peso">
+          <label class="campo curto">Peso máximo
+            <input type="number" id="pesoMax" min="0" step="any">
+          </label>
+          <div class="cresce">
+            <div id="pesoTexto"></div>
+            <div class="trilho"><div id="pesoBarra" class="preenchimento"></div></div>
+          </div>
+        </div>
+        <h3>Limite de itens por categoria</h3>
+        <div id="limites" class="limites"></div>
+        <div id="itens" class="cartoes"></div>
+      </section>
+
+      <section class="painel aba" id="aba-efeitos">
+        <h2>Efeitos no personagem</h2>
+        <div class="linha-form">
+          <label class="campo cresce">Efeito
+            <select id="novoEfeito"></select>
+          </label>
+          <button type="button" class="primario" id="btnAddEfeito">Adicionar efeito</button>
+        </div>
+        <div id="ativos" class="cartoes"></div>
+      </section>
+
+      <section class="painel aba so-id" id="aba-egos">
+        <div class="cabecalho">
+          <h2>E.G.O.s</h2>
+          <button class="primario" data-novo="egos">+ Criar E.G.O.</button>
+        </div>
+        <div class="divisoria">
+          <h3>Recursos de Pecado</h3>
+          <div id="recursos" class="recursos"></div>
+        </div>
+        <div class="divisoria">
+          <h3>Chance de Corrosão</h3>
+          <div id="chanceCorrosao" class="chance-corrosao"></div>
+        </div>
+        <div id="egos" class="cartoes"></div>
+      </section>
+
+      <section class="painel aba so-id" id="aba-presentes">
+        <div class="cabecalho">
+          <h2>Presentes E.G.O.</h2>
+          <button class="primario" data-novo="presentes">+ Criar Presente</button>
+        </div>
+        <p class="dica">Um presente por classe. A classe Especial não tem limite.</p>
+        <div id="presentes" class="cartoes"></div>
+      </section>
+
+      <section class="painel aba" id="aba-habilidades">
+        <div class="cabecalho">
+          <h2>Habilidades</h2>
+          <div class="ordem" data-ordem="habilidades"></div>
+          <button class="primario" data-novo="habilidades">+ Adicionar habilidade</button>
+        </div>
+        <div id="habilidades" class="cartoes"></div>
+      </section>
+
+      <section class="painel aba" id="aba-ataques">
+        <div class="cabecalho">
+          <h2>Ataques</h2>
+          <button class="primario" data-novo="ataques">+ Adicionar ataque</button>
+        </div>
+        <div class="divisoria">
+          <h3>Mão</h3>
+          <div class="mao-controles">
+            <label class="campo curto">Cartas na mão
+              <input type="number" id="maoTamanho" min="0" max="20" step="1">
+            </label>
+            <button type="button" class="primario" id="btnRepor">Repor habilidades</button>
+            <button type="button" id="btnNovaMao">Sortear mão toda</button>
+          </div>
+          <div id="mao" class="mao"></div>
+        </div>
+        <div id="ataques" class="cartoes"></div>
+      </section>
+
+      <section class="painel aba" id="aba-combate">
+        <h2>Combate</h2>
+        <p id="avisoCombates" class="erro" role="status"></p>
+        <div id="combatesFicha"></div>
+      </section>
+
+      <section class="painel aba so-id" id="aba-notas">
+        <h2>Anotações</h2>
+        <nav class="abas sub-abas">
+          <button type="button" data-nota="anotacoes">Anotações</button>
+          <button type="button" data-nota="miscelanea">Miscelânea</button>
+          <button type="button" data-nota="historia">História</button>
+          <button type="button" data-nota="curiosidades">Curiosidades</button>
+        </nav>
+        <div id="formatacaoNotas"></div>
+        <textarea class="nota" data-campo="anotacoes" maxlength="60000" aria-label="Anotações"></textarea>
+        <textarea class="nota" data-campo="miscelanea" maxlength="60000" aria-label="Miscelânea"></textarea>
+        <textarea class="nota" data-campo="historia" maxlength="60000" aria-label="História"></textarea>
+        <div id="painelCuriosidades" hidden>
+          <button type="button" class="primario" id="btnAddCuriosidade">Adicionar Curiosidade</button>
+          <p class="dica">Fatos sobre o personagem. Um deles pode aparecer na tela inicial para todos.</p>
+          <div id="listaCuriosidades"></div>
+        </div>
+        <div id="previaNota" class="previa-nota" hidden></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="modal">
+    <form id="modalForm" method="dialog">
+      <h2 id="modalTitulo"></h2>
+      <div id="modalCampos"></div>
+      <p id="modalErro" class="erro" role="alert"></p>
+      <div class="acoes">
+        <button type="button" id="modalExcluir" class="perigo" hidden>Excluir</button>
+        <button type="button" id="modalCancelar">Cancelar</button>
+        <button type="submit" id="modalConfirmar" class="primario">Confirmar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="membro" aria-labelledby="membroNome">
+    <div class="cabecalho">
+      <h2 id="membroNome"></h2>
+      <button type="button" id="fecharMembro" aria-label="Fechar">×</button>
+    </div>
+    <div id="membroDados"></div>
+  </dialog>
+
+  <div id="rolagem" class="rolagem" role="status" hidden>
+    <button id="fecharRolagem" aria-label="Fechar">×</button>
+    <strong id="rolagemTitulo"></strong>
+    <div id="rolagemDados" class="dados"></div>
+    <div id="rolagemTotal" class="total"></div>
+  </div>
+
+  <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
+
+  <script src="script.js?v=29"></script>
+  <script src="inicio.js?v=29"></script>
+  <script type="module" src="nuvem.js?v=29"></script>
+</body>
+</html>
