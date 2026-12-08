@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=26">
+  <link rel="stylesheet" href="style.css?v=27">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -52,6 +52,7 @@
     <p id="usuario"></p>
     <button type="button" id="btnFichas">Meus IDs</button>
     <button type="button" id="btnNova">Novo ID</button>
+    <button type="button" id="btnNovaCriaturaMenu" class="so-admin-criatura" hidden>Nova Criatura</button>
     <div class="so-ficha">
       <button type="button" id="btnSalvar" class="primario">Salvar</button>
       <button type="button" id="btnDuplicar">Duplicar ID</button>
@@ -73,7 +74,7 @@
       <div class="painel area-fichas">
         <div class="cabecalho">
           <h2>Meus ID<span class="minuscula">s</span></h2>
-          <button type="button" class="primario" id="btnNovaLista">+ Novo ID</button>
+          <span class="acoes-lista"><button type="button" class="primario" id="btnNovaLista">+ Novo ID</button><button type="button" id="btnNovaCriatura" class="so-admin-criatura" hidden>+ Nova Criatura</button></span>
         </div>
         <div id="listaFichas" class="grade-fichas"></div>
       </div>
@@ -131,8 +132,11 @@
             <input type="number" id="nex" min="0" max="100" step="1">
           </label>
         </div>
-        <label class="campo">Raridade
+        <label class="campo so-id">Raridade
           <select id="raridade"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
+        </label>
+        <label class="campo so-criatura">Nível de Risco
+          <select id="risco"><option>Zayin</option><option>Teth</option><option>He</option><option>Waw</option><option>Aleph</option></select>
         </label>
       </section>
 
@@ -192,14 +196,14 @@
     <main>
       <nav class="abas" role="tablist">
         <button role="tab" data-aba="pericias">Perícias</button>
-        <button role="tab" data-aba="inventario">Inventário</button>
+        <button role="tab" data-aba="inventario" class="so-id">Inventário</button>
         <button role="tab" data-aba="efeitos">Efeitos</button>
-        <button role="tab" data-aba="egos">E.G.O.s</button>
-        <button role="tab" data-aba="presentes">Presentes</button>
+        <button role="tab" data-aba="egos" class="so-id">E.G.O.s</button>
+        <button role="tab" data-aba="presentes" class="so-id">Presentes</button>
         <button role="tab" data-aba="habilidades">Habilidades</button>
         <button role="tab" data-aba="ataques">Ataques</button>
         <button role="tab" data-aba="combate">Combate</button>
-        <button role="tab" data-aba="notas">Anotações</button>
+        <button role="tab" data-aba="notas" class="so-id">Anotações</button>
       </nav>
 
       <section class="painel aba" id="aba-pericias">
@@ -245,7 +249,7 @@
         <div id="pericias"></div>
       </section>
 
-      <section class="painel aba" id="aba-inventario">
+      <section class="painel aba so-id" id="aba-inventario">
         <div class="cabecalho">
           <h2>Inventário</h2>
           <button class="primario" data-novo="itens">+ Adicionar item</button>
@@ -275,7 +279,7 @@
         <div id="ativos" class="cartoes"></div>
       </section>
 
-      <section class="painel aba" id="aba-egos">
+      <section class="painel aba so-id" id="aba-egos">
         <div class="cabecalho">
           <h2>E.G.O.s</h2>
           <button class="primario" data-novo="egos">+ Criar E.G.O.</button>
@@ -291,7 +295,7 @@
         <div id="egos" class="cartoes"></div>
       </section>
 
-      <section class="painel aba" id="aba-presentes">
+      <section class="painel aba so-id" id="aba-presentes">
         <div class="cabecalho">
           <h2>Presentes E.G.O.</h2>
           <button class="primario" data-novo="presentes">+ Criar Presente</button>
@@ -333,7 +337,7 @@
         <div id="combatesFicha"></div>
       </section>
 
-      <section class="painel aba" id="aba-notas">
+      <section class="painel aba so-id" id="aba-notas">
         <h2>Anotações</h2>
         <nav class="abas sub-abas">
           <button type="button" data-nota="anotacoes">Anotações</button>
@@ -385,8 +389,8 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=26"></script>
-  <script src="inicio.js?v=26"></script>
-  <script type="module" src="nuvem.js?v=26"></script>
+  <script src="script.js?v=27"></script>
+  <script src="inicio.js?v=27"></script>
+  <script type="module" src="nuvem.js?v=27"></script>
 </body>
 </html>

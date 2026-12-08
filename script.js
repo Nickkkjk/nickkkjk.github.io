@@ -14,8 +14,12 @@ const CAMPOS_COMBATE = [
   ['energia', 'PE (Energia)'], ['humanitas', 'Humanitas'], ['atributos', 'Atributos'], ['defesa', 'Defesa'],
   ['resistencias', 'Resistências e fraquezas'], ['efeitos', 'Efeitos'], ['pericias', 'Perícias'],
   ['habilidades', 'Habilidades'], ['mao', 'Mão de habilidades (overlay)'], ['ataques', 'Ataques (todos)'], ['egos', 'E.G.O.s'], ['presentes', 'Presentes'],
-  ['itens', 'Inventário'], ['panico', 'Tipo de Pânico'],
+  ['itens', 'Inventário'], ['panico', 'Tipo de Pânico'], ['risco', 'Nível de Risco'],
 ];
+// Criaturas: níveis de risco; não têm inventário, E.G.O.s, presentes, anotações nem raridade.
+const RISCOS = ['Zayin', 'Teth', 'He', 'Waw', 'Aleph'];
+const SO_ID_COMBATE = ['egos', 'presentes', 'itens'];
+const camposCombate = (criatura) => CAMPOS_COMBATE.filter(([c]) => (criatura ? !SO_ID_COMBATE.includes(c) : c !== 'risco'));
 // Fórmulas padrão: máximo no nível 1 (base) e ganho por nível seguinte. Cada ficha pode alterar as suas.
 const FORMULAS = {
   vida: { base: '16+Vigor', nivel: '3+Vigor' },
@@ -308,14 +312,17 @@ function normalizar(f = {}) {
   CATEGORIAS.slice(1).forEach((c) => { limites[c] = Math.max(0, numero(f.limites?.[c], 5 - Number(c))); });
   const par = (item) => ({ ...comId(item), valor: numero(item.valor) });
 
+  const criatura = f.tipo === 'criatura';
   return {
     id: texto(f.id) || novoId(),
+    tipo: criatura ? 'criatura' : 'id',
+    risco: RISCOS.includes(f.risco) ? f.risco : 'Zayin',
     nome: texto(f.nome),
     atributos,
     barras,
     nivel,
     nex: limitar(Math.trunc(numero(f.nex, 0)), 0, 100),
-    raridade: limitar(Math.trunc(numero(f.raridade, 1)), 1, 3),
+    raridade: criatura ? 0 : limitar(Math.trunc(numero(f.raridade, 1)), 1, 3),
     humanitas: { max: humanitasMax, atual: Math.max(0, numero(f.humanitas?.atual)) },
     foto: idImagem(f.foto),
     token: idImagem(f.token),
@@ -333,13 +340,13 @@ function normalizar(f = {}) {
     })),
     pesoMax: Math.max(0, numero(f.pesoMax, 10)),
     limites,
-    itens: lista(f.itens).map((i) => ({
+    itens: lista(criatura ? null : f.itens).map((i) => ({
       ...descritivo(i),
       categoria: CATEGORIAS.includes(String(i.categoria)) ? String(i.categoria) : '0',
       peso: Math.max(0, numero(i.peso, 1)),
       imagem: idImagem(i.imagem),
     })),
-    egos: lista(f.egos).map((e) => ({
+    egos: lista(criatura ? null : f.egos).map((e) => ({
       ...comId(e),
       classe: CLASSES_EGO.includes(e.classe) ? e.classe : 'Base',
       normal: texto(e.normal),
@@ -352,7 +359,7 @@ function normalizar(f = {}) {
       moedasCorrosao: normalizarMoedas(e.moedasCorrosao),
       emCorrosao: e.classe !== 'Base' && CLASSES_EGO.includes(e.classe) && e.emCorrosao === true,
     })),
-    presentes: lista(f.presentes).map((p) => ({
+    presentes: lista(criatura ? null : f.presentes).map((p) => ({
       ...descritivo(p),
       classe: CLASSES_PRESENTE.includes(p.classe) ? p.classe : 'Especial',
     })),
@@ -362,7 +369,7 @@ function normalizar(f = {}) {
       habilidade: HABILIDADES_MAO.includes(String(a.habilidade)) ? String(a.habilidade) : '',
       variantes: lista(a.variantes).map(golpe),
     })),
-    notas: Object.fromEntries(NOTAS.map((n) => [n, texto(f.notas?.[n]).slice(0, 60000)])),
+    notas: Object.fromEntries(NOTAS.map((n) => [n, texto(criatura ? '' : f.notas?.[n]).slice(0, 60000)])),
     recursos: contagemPecados(f.recursos),
     mao: normalizarMao(f.mao),
     panico: {
@@ -370,7 +377,7 @@ function normalizar(f = {}) {
       moral: texto(f.panico?.moral).slice(0, 5000),
       panico: texto(f.panico?.panico).slice(0, 5000),
     },
-    curiosidades: lista(f.curiosidades).map((c) => ({ id: texto(c.id) || novoId(), nome: texto(c.nome).trim().slice(0, 600) }))
+    curiosidades: lista(criatura ? null : f.curiosidades).map((c) => ({ id: texto(c.id) || novoId(), nome: texto(c.nome).trim().slice(0, 600) }))
       .filter((c) => c.nome).slice(0, 50),
     efeitos: lista(f.efeitos).filter((e) => texto(e.nome)).map((e) => ({
       id: texto(e.id) || novoId(),
@@ -742,6 +749,11 @@ $('#raridade').addEventListener('change', (e) => {
   renderRetrato();
   salvar();
 });
+$('#risco').addEventListener('change', (e) => {
+  ficha.risco = RISCOS.includes(e.target.value) ? e.target.value : 'Zayin';
+  renderLista();
+  salvar();
+});
 $('#nivel').addEventListener('change', (e) => {
   ficha.nivel = limitar(Math.trunc(numero(e.target.value, 1)), 1, 999);
   e.target.value = ficha.nivel;
@@ -753,7 +765,8 @@ $('#nivel').addEventListener('change', (e) => {
 function renderLateral() {
   $('#nivel').value = ficha.nivel;
   $('#nex').value = ficha.nex;
-  $('#raridade').value = ficha.raridade;
+  $('#raridade').value = ficha.raridade || 1;
+  $('#risco').value = ficha.risco;
   renderRetrato();
   $('#nome').value = ficha.nome;
   renderDestaques();
@@ -2027,7 +2040,8 @@ function cartaoFicha(f, aoAbrir, origem) {
     el('span', { className: 'avatar' }, elementoImagem(f.foto, 'foto', origem), seloRaridade(f.raridade)),
     el('span', { className: 'info' },
       el('strong', {}, f.nome || 'ID sem nome'),
-      el('span', { className: 'nivel' }, 'Nível ' + f.nivel)));
+      el('span', { className: 'nivel' }, 'Nível ' + f.nivel),
+      f.tipo === 'criatura' ? el('span', { className: 'nivel criatura-tag' }, 'Criatura · Risco ' + f.risco) : null));
 }
 
 function nomeDoDono(uid) {
@@ -2035,7 +2049,14 @@ function nomeDoDono(uid) {
   return dono?.nome || dono?.email || `Jogador ${uid.slice(0, 6)}`;
 }
 
+/* Criaturas só podem ser criadas pelo administrador. */
+function botoesCriatura() {
+  const admin = !!acessoCombate?.ehAdmin;
+  document.querySelectorAll('.so-admin-criatura').forEach((b) => { b.hidden = !admin; });
+}
+
 function renderLista() {
+  botoesCriatura();
   $('#listaFichas').replaceChildren(...estado.fichas.map((f) => cartaoFicha(f, () => mostrarFicha(f.id), nuvem)));
   renderAlheias();
 }
@@ -2114,6 +2135,8 @@ function abrirFicha(id) {
 
 function exibirFicha() {
   document.body.classList.toggle('visitando', !!visitada);
+  document.body.classList.toggle('criatura', ficha.tipo === 'criatura');
+  if (ficha.tipo === 'criatura' && document.querySelector('[data-aba].so-id[aria-selected="true"]')) mostrarAba('pericias');
   $('#avisoVisita').textContent = visitada
     ? `Você está editando o ID de ${nomeDoDono(visitada.uid)}. As alterações valem para o jogador.`
     : '';
@@ -2152,6 +2175,9 @@ $('#menu').addEventListener('click', (e) => {
 $('#btnFichas').addEventListener('click', mostrarLista);
 $('#btnNovaLista').addEventListener('click', () => adicionarFicha(normalizar()));
 $('#btnNova').addEventListener('click', () => adicionarFicha(normalizar()));
+const novaCriatura = () => { if (acessoCombate?.ehAdmin) adicionarFicha(normalizar({ tipo: 'criatura' })); };
+$('#btnNovaCriatura').addEventListener('click', novaCriatura);
+$('#btnNovaCriaturaMenu').addEventListener('click', novaCriatura);
 $('#btnDuplicar').addEventListener('click', () => {
   const copia = JSON.parse(JSON.stringify(ficha));
   copia.id = novoId();
@@ -2196,7 +2222,7 @@ $('#arquivoImportar').addEventListener('change', async (e) => {
   try {
     const dados = JSON.parse(await arquivo.text());
     if (!dados || typeof dados !== 'object' || !dados.atributos) throw new Error('formato');
-    const nova = normalizar(dados);
+    const nova = normalizar(acessoCombate?.ehAdmin ? dados : { ...dados, tipo: 'id' });
     nova.id = novoId();
     for (const item of [...nova.itens, ...nova.egos]) {
       const conteudo = dados.imagens?.[item.imagem];
@@ -2303,7 +2329,8 @@ function instantaneo(f, visivel, resumo = false) {
     };
   }
   const ve = (chave) => !visivel || visivel[chave] === true;
-  const dados = {};
+  const dados = { tipo: f.tipo };
+  if (f.tipo === 'criatura' && ve('risco')) dados.risco = f.risco;
   if (ve('nome')) dados.nome = f.nome;
   if (ve('foto')) Object.assign(dados, { foto: f.foto, raridade: f.raridade });
   if (!visivel) Object.assign(dados, { mao: f.mao, recursos: f.recursos }); // só cópias completas (overlay)
@@ -2494,7 +2521,8 @@ function linhaMembro(combate, m, atual) {
   let controles = null;
   if (admin && meuMembro(m)) {
     const visivel = m.visivel || {};
-    const todos = (valor) => Object.fromEntries(CAMPOS_COMBATE.map(([c]) => [c, valor]));
+    const campos = camposCombate(fichaLocal(m)?.tipo === 'criatura');
+    const todos = (valor) => Object.fromEntries(campos.map(([c]) => [c, valor]));
     const chave = `${combate.id}/${m.id}`;
     controles = el('details', {
       className: 'revelar',
@@ -2505,7 +2533,7 @@ function linhaMembro(combate, m, atual) {
     el('div', { className: 'passos dois' },
       el('button', { type: 'button', onclick: () => mudarVisivel(combate, m, todos(true)) }, 'Mostrar tudo'),
       el('button', { type: 'button', onclick: () => mudarVisivel(combate, m, {}) }, 'Ocultar tudo')),
-    el('div', { className: 'opcoes-visiveis' }, ...CAMPOS_COMBATE.flatMap(([campo, rotulo]) => {
+    el('div', { className: 'opcoes-visiveis' }, ...campos.flatMap(([campo, rotulo]) => {
       const caixa = el('label', {},
         el('input', {
           type: 'checkbox',
@@ -2531,6 +2559,7 @@ function linhaMembro(combate, m, atual) {
       podeVerMembro(m)
         ? el('button', { type: 'button', className: 'nome-membro', onclick: () => verMembro(m) }, nome)
         : el('span', { className: 'nome-membro' }, nome),
+      dados.tipo === 'criatura' ? el('span', { className: 'etiqueta' }, 'Criatura' + ('risco' in dados ? ' · Risco ' + f.risco : '')) : null,
       situacao ? el('span', { className: 'etiqueta ' + situacao }, situacao === 'panico' ? 'Pânico' : 'Moral baixa') : null,
       el('div', { className: 'vitais' }, ...vitais)),
     el('div', { className: 'acoes' },
@@ -2843,6 +2872,8 @@ function verMembro(m) {
     el('div', {},
       el('h2', {}, nome),
       el('div', {},
+        dados.tipo === 'criatura' ? el('span', { className: 'etiqueta' }, 'Criatura') : null,
+        'risco' in dados ? el('span', { className: 'etiqueta' }, 'Risco ', seloRisco(f.risco)) : null,
         'nivel' in dados ? el('span', { className: 'etiqueta' }, 'Nível ' + f.nivel) : null,
         'nivel' in dados && f.nex ? el('span', { className: 'etiqueta' }, 'NEX ' + f.nex + '%') : null,
         situacao ? el('span', { className: 'etiqueta ' + situacao }, situacao === 'panico' ? 'Pânico' : 'Moral baixa') : null)));
@@ -2916,7 +2947,7 @@ function verMembro(m) {
     }), 'Nenhum ataque visível.')]);
   }
   if (dados.habilidades) secoes.push(['habilidades', 'Habilidades', cartoes(f.habilidades, (h) => cartao('habilidades', h, { leitura: true, corpo: h.descricao }), 'Nenhuma habilidade.')]);
-  if (dados.egos) {
+  if (dados.egos && f.tipo !== 'criatura') {
     secoes.push(['egos', 'E.G.O.s', cartoes(f.egos, (e) => cartao('egos', e, {
       leitura: true,
       etiqueta: [e.classe === 'Base' && 'Base', e.afinidade, e.classe !== 'Base' && (e.emCorrosao ? 'Corrosão' : 'Normal')].filter(Boolean).join(' · '),
@@ -2927,8 +2958,8 @@ function verMembro(m) {
       rodape: el('div', {}, listaCustos(e.custos, e.custoSanidade), listaMoedas(e.emCorrosao ? e.moedasCorrosao : e.moedas)),
     }), 'Nenhum E.G.O.')]);
   }
-  if (dados.presentes) secoes.push(['presentes', 'Presentes', cartoes(ordenar(f.presentes, CLASSES_PRESENTE, 'classe'), (p) => cartao('presentes', p, { leitura: true, selo: seloRisco(p.classe), corpo: p.descricao }), 'Nenhum presente.')]);
-  if (dados.itens) {
+  if (dados.presentes && f.tipo !== 'criatura') secoes.push(['presentes', 'Presentes', cartoes(ordenar(f.presentes, CLASSES_PRESENTE, 'classe'), (p) => cartao('presentes', p, { leitura: true, selo: seloRisco(p.classe), corpo: p.descricao }), 'Nenhum presente.')]);
+  if (dados.itens && f.tipo !== 'criatura') {
     secoes.push(['itens', 'Inventário', cartoes(ordenar(f.itens, CATEGORIAS, 'categoria'), (i) => cartao('itens', i, {
       leitura: true, etiqueta: `Categoria ${i.categoria} · Peso ${i.peso}`, corpo: i.descricao, icone: molduraItem(i, undefined, origem),
     }), 'Inventário vazio.')]);
@@ -3093,6 +3124,7 @@ window.App = {
 
   entrarCombates(acesso) {
     acessoCombate = acesso;
+    botoesCriatura();
     renderCombates();
   },
 

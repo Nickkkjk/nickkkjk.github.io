@@ -565,3 +565,10 @@ select { background-image: none; }
 .ficha-cab .retrato .selo-id { height: 28px; right: -10px; }
 
 .cena-som { padding: 4px 8px; font-size: 1rem; line-height: 1; }
+
+/* Criaturas */
+body:not(.criatura) .so-criatura { display: none; }
+body.criatura .so-id { display: none !important; }
+.acoes-lista { display: flex; gap: 8px; flex-wrap: wrap; }
+.criatura-tag { display: block; opacity: .85; }
+.so-admin-criatura[hidden] { display: none !important; }
