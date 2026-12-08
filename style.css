@@ -196,8 +196,8 @@ body.na-lista .menu .so-ficha { display: none; }
 .grade-fichas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 8px; margin-top: 10px; }
 .area-fichas .grade-fichas { grid-template-columns: 1fr; flex: 1 1 0; min-height: 0; contain: size; overflow-y: auto; align-content: start; padding-right: 4px; }
 .item-ficha { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; text-align: left; white-space: normal; }
-.item-ficha .avatar { flex: none; width: 56px; height: 56px; border-radius: 50%; border: 2px solid #a87945; background: #0b0807; overflow: hidden; }
-.item-ficha .foto { width: 100%; height: 100%; object-fit: cover; display: block; }
+.item-ficha .avatar { position: relative; flex: none; width: 56px; height: 56px; border-radius: 50%; border: 2px solid #a87945; background: #0b0807; }
+.item-ficha .foto { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
 .item-ficha .info { display: grid; gap: 2px; min-width: 0; }
 .item-ficha .info strong { font: 700 1.05rem/1.15 var(--titulo); text-transform: uppercase; color: var(--destaque); overflow-wrap: anywhere; }
 .item-ficha .nivel { color: var(--fraco); font-size: .85rem; }
@@ -279,8 +279,8 @@ button:disabled { opacity: .45; cursor: default; }
 textarea.nota { min-height: 380px; }
 
 /* ---------- Retrato, Humanitas, moedas e testes ---------- */
-.retrato { position: relative; width: 130px; height: 130px; margin: 0 auto 8px; border-radius: 50%; border: 3px solid #a87945; background: #0b0807; overflow: hidden; }
-.retrato .foto { width: 100%; height: 100%; object-fit: cover; }
+.retrato { position: relative; width: 130px; height: 130px; margin: 0 auto 8px; border-radius: 50%; border: 3px solid #a87945; background: #0b0807; }
+.retrato .foto { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
 .largo { width: 100%; margin-bottom: 10px; }
 .porcentagem { min-width: 44px; text-align: right; color: var(--fraco); font-size: .85rem; }
 button.automatico { width: 100%; margin-top: 4px; font-size: .75rem; }
@@ -558,3 +558,10 @@ select { background-image: none; }
 .cena-camera button { width: 30px; height: 30px; padding: 0; font-size: 1rem; line-height: 1; }
 
 .minuscula { text-transform: none; }
+
+/* Selo de raridade do ID */
+.selo-id { position: absolute; right: -8px; bottom: -4px; height: 24px; width: auto; pointer-events: none; filter: drop-shadow(0 1px 2px #000); }
+.retrato .selo-id { right: -14px; bottom: -2px; height: 34px; }
+.ficha-cab .retrato .selo-id { height: 28px; right: -10px; }
+
+.cena-som { padding: 4px 8px; font-size: 1rem; line-height: 1; }

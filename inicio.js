@@ -230,8 +230,9 @@ function renderCenaAdmin() {
 
 /* O chão é um retângulo de AW x AD unidades. Posições dos tokens são frações dele (x: esquerda-direita,
    y: fundo-frente) e z é a altura (fração de ZK unidades). A câmera é projetada em perspectiva. */
-const AW = 16;
-const AD = 10;
+const AW = 32;
+const AD = 20;
+const ESC = AW / 16; // as velocidades em fração do chão foram calibradas para 16 unidades de largura
 const ZK = 8;
 const ALTURA_TOKEN = 2.8;
 const REF = 120; // altura em px do elemento do token antes da escala
@@ -245,10 +246,10 @@ const naGrade = (x, y) => {
 };
 const sortearAlvo = () => ({ x: 0.05 + Math.random() * 0.9, y: Y_MIN + Math.random() * (Y_MAX - Y_MIN) });
 
-const CAM_PADRAO = { tx: 0, tz: 0, yaw: 0, pitch: 0.62, dist: 12.5 };
+const CAM_PADRAO = { tx: 0, tz: 0, yaw: 0, pitch: 0.62, dist: 22 };
 const cam = { ...CAM_PADRAO };
 const camAlvo = { ...CAM_PADRAO };
-const LIMITES_CAM = { pitch: [0.25, 1.35], dist: [5, 30], tx: [-14, 14], tz: [-10, 10] };
+const LIMITES_CAM = { pitch: [0.25, 1.35], dist: [5, 60], tx: [-AW / 2 - 4, AW / 2 + 4], tz: [-AD / 2 - 4, AD / 2 + 4] };
 const ajustarCam = (c) => {
   for (const k of Object.keys(LIMITES_CAM)) c[k] = limitar(c[k], ...LIMITES_CAM[k]);
   return c;
@@ -358,7 +359,7 @@ function criarToken(it, ehDoce = false) {
   const t = {
     id: it.i, raiz, corpo, img, sombra, dica, exclama, doce: ehDoce, dados: null, chaveImagem: '',
     x: alvo.x, y: alvo.y, z: 0, vx: 0, vy: 0, vz: 0, alvo: sortearAlvo(), espera: Math.random() * 2,
-    modo: 'anda', proxSocial: performance.now() / 1000 + 4 + Math.random() * 8, fase: Math.random() * 6.28, giro: 0, altura: 0, toque: null, movimento: 0,
+    modo: 'anda', proxSocial: performance.now() / 1000 + (4 + Math.random() * 8) / FREQ_SOCIAL, fase: Math.random() * 6.28, giro: 0, altura: 0, toque: null, movimento: 0,
   };
   setTimeout(() => raiz.classList.remove('entrando'), 600);
 
@@ -402,10 +403,10 @@ function criarToken(it, ehDoce = false) {
     const ultimo = h[h.length - 1];
     const dt = primeiro && ultimo ? (ultimo.t - primeiro.t) / 1000 : 0;
     if (dt > 0.01 && performance.now() - ultimo.t < 120) {
-      t.vx = limitar((ultimo.x - primeiro.x) / dt, -3, 3);
-      t.vy = limitar((ultimo.y - primeiro.y) / dt, -3, 3);
+      t.vx = limitar((ultimo.x - primeiro.x) / dt, -3 / ESC, 3 / ESC);
+      t.vy = limitar((ultimo.y - primeiro.y) / dt, -3 / ESC, 3 / ESC);
     }
-    const veloz = Math.hypot(t.vx, t.vy) > 0.25;
+    const veloz = Math.hypot(t.vx, t.vy) * ESC > 0.25;
     if (veloz) {
       t.modo = 'voa'; t.vz = 0.5; t.z = Math.max(t.z, 0.02);
       t.dirGiro = Math.sign(t.vx) || t.dirGiro || 1;
@@ -498,14 +499,14 @@ function colisoes(relogio) {
       const va = a.modo === 'voa' ? [a.vx, a.vy] : [0, 0];
       const vb = b.modo === 'voa' ? [b.vx, b.vy] : [0, 0];
       const forca = Math.hypot(va[0] - vb[0], va[1] - vb[1]);
-      if (forca < 0.1) continue;
+      if (forca * ESC < 0.1) continue;
       const [atq, alvo] = vel(a) >= vel(b) ? [a, b] : [b, a];
       atq.lance ||= { origem: atq, strike: false };
       const { lance } = atq;
       const vx = atq.vx;
       const vy = atq.vy;
       atq.colide = alvo.colide = relogio + 0.25;
-      somToken('hit', forca / 1.8);
+      somToken('hit', (forca * ESC) / 1.8);
       if (Math.random() < 0.75) {
         // 75%: o token atingido cai.
         alvo.modo = 'caido';
@@ -607,7 +608,7 @@ const piscinasSom = new Map();
 let ultimoHit = 0;
 /* "forca" (0 a 1+) controla o volume. As batidas seguidas são espaçadas para não virar ruído. */
 function somToken(nome, forca = 0.6) {
-  if (!somLigado) return;
+  if (!somLigado || cenaMuda) return;
   if (nome === 'hit') {
     const agora = performance.now();
     if (agora - ultimoHit < 60) return;
@@ -616,7 +617,7 @@ function somToken(nome, forca = 0.6) {
   if (!piscinasSom.has(nome)) piscinasSom.set(nome, { i: 0, lista: [0, 1, 2].map(() => new Audio(`sons/${nome}.mp3`)) });
   const p = piscinasSom.get(nome);
   const som = p.lista[p.i++ % p.lista.length];
-  som.volume = limitar(0.25 + forca * 0.6, 0.2, 0.9);
+  som.volume = limitar(0.25 + forca * 0.6, 0.2, 0.9) * 0.5; // sons da Cena: metade do volume
   som.currentTime = 0;
   som.play()?.catch(() => {});
 }
@@ -652,6 +653,24 @@ const ATAQUES = {
 const CONVERSA = ['conversa', 'alegre', 'musica', 'estrela', 'confuso', 'pergunta'];
 const incomodado = (t) => ['chateado', 'bravo'].includes(t.humor?.tipo);
 let ultimoSocial = 0;
+const FREQ_SOCIAL = 0.25; // fração da frequência original das reações
+
+/* Sons da Cena podem ser silenciados pelo botão da própria Cena. */
+let cenaMuda = false;
+try { cenaMuda = localStorage.getItem('limbus-cena-muda') === 'sim'; } catch { /* sem armazenamento */ }
+const botaoSomCena = $('#btnSomCena');
+const mostrarSomCena = () => {
+  botaoSomCena.textContent = cenaMuda ? '🔇' : '🔊';
+  botaoSomCena.title = cenaMuda ? 'Ativar os sons da Cena' : 'Silenciar os sons da Cena';
+  botaoSomCena.setAttribute('aria-pressed', cenaMuda);
+  botaoSomCena.setAttribute('aria-label', botaoSomCena.title);
+};
+botaoSomCena.addEventListener('click', () => {
+  cenaMuda = !cenaMuda;
+  try { localStorage.setItem('limbus-cena-muda', cenaMuda ? 'sim' : 'nao'); } catch { /* sem armazenamento */ }
+  mostrarSomCena();
+});
+mostrarSomCena();
 
 const agenda = [];
 function depois(segundos, fn) { agenda.push({ quando: performance.now() / 1000 + segundos, fn }); }
@@ -701,7 +720,7 @@ function voltarAoNormal(t) {
 function reagirPerto(origem, raio, bolhas, prob, excluir = []) {
   for (const o of tokensCena.values()) {
     if (excluir.includes(o) || ['segurado', 'voa'].includes(o.modo)) continue;
-    if (distU(o, origem) > raio || Math.random() > prob) continue;
+    if (distU(o, origem) > raio || Math.random() > prob * FREQ_SOCIAL) continue;
     depois(0.15 + Math.random() * 0.5, () => balao(o, sorteia(bolhas), 1.8));
   }
 }
@@ -709,7 +728,7 @@ function reagirPerto(origem, raio, bolhas, prob, excluir = []) {
 /* Um token foi derrubado ou lançado por outro que voava. */
 function reacaoAoGolpe(atq, alvo, relogio, caiu) {
   balao(alvo, 'atencao', 1.3);
-  if (Math.random() < 0.4) balao(atq, sorteia(['alegre', 'preocupado', 'confuso']), 2);
+  if (Math.random() < 0.4 * FREQ_SOCIAL) balao(atq, sorteia(['alegre', 'preocupado', 'confuso']), 2);
   reagirPerto(alvo, 9, caiu ? ['atencao', 'preocupado'] : ['atencao', 'alegre'], 0.4, [alvo, atq]);
   if (caiu && !alvo.humor) {
     const r = Math.random();
@@ -885,13 +904,13 @@ function tickSocial(relogio) {
     if (!t.humor && t.modo === 'isolado') { t.modo = 'anda'; t.espera = 0.5; }
     if (incomodado(t) && relogio >= (t.proxBalao || 0)) {
       balao(t, t.humor.tipo === 'bravo' ? 'raiva' : 'preocupado', 1.8);
-      t.proxBalao = relogio + entre(3.5, 5.5);
+      t.proxBalao = relogio + entre(3.5, 5.5) / FREQ_SOCIAL;
     }
   }
   if (lista.length < 2) return;
   for (const t of lista) {
     if (t.modo !== 'anda' || relogio < (t.proxSocial || 0)) continue;
-    t.proxSocial = relogio + (t.humor?.tipo === 'gosta' ? entre(2.5, 4.5) : entre(5, 14));
+    t.proxSocial = relogio + (t.humor?.tipo === 'gosta' ? entre(2.5, 4.5) : entre(5, 14)) / FREQ_SOCIAL;
     decidir(t, lista, relogio);
   }
 }
@@ -1016,12 +1035,12 @@ function moverToken(t, dt, W, H, relogio) {
     t.vz -= 2.4 * dt;
     if (t.x < 0.02 || t.x > 0.98) {
       t.x = limitar(t.x, 0.02, 0.98);
-      if (!t.doce && Math.abs(t.vx) > 0.08) somToken('hit', Math.abs(t.vx) / 1.5);
+      if (!t.doce && Math.abs(t.vx) * ESC > 0.08) somToken('hit', (Math.abs(t.vx) * ESC) / 1.5);
       t.vx *= -0.55;
     }
     if (t.y < 0.02 || t.y > 0.98) {
       t.y = limitar(t.y, 0.02, 0.98);
-      if (!t.doce && Math.abs(t.vy) > 0.08) somToken('hit', Math.abs(t.vy) / 1.5);
+      if (!t.doce && Math.abs(t.vy) * ESC > 0.08) somToken('hit', (Math.abs(t.vy) * ESC) / 1.5);
       t.vy *= -0.55;
     }
     if (t.z <= 0) {
@@ -1035,8 +1054,8 @@ function moverToken(t, dt, W, H, relogio) {
     t.vx *= atrito;
     t.vy *= atrito;
     if (Math.abs(t.vx) > 0.02) t.dirGiro = Math.sign(t.vx);
-    t.giro += (t.dirGiro || 1) * limitar(Math.hypot(t.vx, t.vy) * 700 + (t.z > 0 ? 250 : 0), 0, 1100) * dt;
-    if (t.z === 0 && t.vz === 0 && Math.hypot(t.vx, t.vy) < 0.03) {
+    t.giro += (t.dirGiro || 1) * limitar(Math.hypot(t.vx, t.vy) * ESC * 700 + (t.z > 0 ? 250 : 0), 0, 1100) * dt;
+    if (t.z === 0 && t.vz === 0 && Math.hypot(t.vx, t.vy) * ESC < 0.03) {
       if (t.doce) { t.modo = 'parado'; } else {
         t.modo = 'caido'; // arremessado: termina deitado por 1 a 2 segundos
         t.lado = t.dirGiro || 1;
@@ -1109,7 +1128,7 @@ function desenharGrade(v, W, H) {
   };
   const hw = AW / 2;
   const hd = AD / 2;
-  const EXT = 36;
+  const EXT = 72;
   c.lineCap = 'round';
   // grade distante, mais fraca
   c.beginPath();

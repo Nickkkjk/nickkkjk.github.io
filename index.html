@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=25">
+  <link rel="stylesheet" href="style.css?v=26">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -78,7 +78,7 @@
         <div id="listaFichas" class="grade-fichas"></div>
       </div>
       <div class="painel area-cena">
-        <div class="cabecalho"><h2>Cena</h2><span id="avisoCena" class="dica" role="status"></span><button type="button" id="btnDoce" class="doce-botao" title="Jogar um doce na Cena"><img src="ui/Doce.webp" alt="">Jogar doce</button></div>
+        <div class="cabecalho"><h2>Cena</h2><span id="avisoCena" class="dica" role="status"></span><button type="button" id="btnDoce" class="doce-botao" title="Jogar um doce na Cena"><img src="ui/Doce.webp" alt="">Jogar doce</button><button type="button" id="btnSomCena" class="cena-som"></button></div>
         <div id="cena" class="cena-palco"></div>
       </div>
       <div class="painel area-curiosidade">
@@ -131,6 +131,9 @@
             <input type="number" id="nex" min="0" max="100" step="1">
           </label>
         </div>
+        <label class="campo">Raridade
+          <select id="raridade"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
+        </label>
       </section>
 
       <section class="painel">
@@ -382,8 +385,8 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=25"></script>
-  <script src="inicio.js?v=25"></script>
-  <script type="module" src="nuvem.js?v=25"></script>
+  <script src="script.js?v=26"></script>
+  <script src="inicio.js?v=26"></script>
+  <script type="module" src="nuvem.js?v=26"></script>
 </body>
 </html>

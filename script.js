@@ -315,6 +315,7 @@ function normalizar(f = {}) {
     barras,
     nivel,
     nex: limitar(Math.trunc(numero(f.nex, 0)), 0, 100),
+    raridade: limitar(Math.trunc(numero(f.raridade, 1)), 1, 3),
     humanitas: { max: humanitasMax, atual: Math.max(0, numero(f.humanitas?.atual)) },
     foto: idImagem(f.foto),
     token: idImagem(f.token),
@@ -716,14 +717,17 @@ document.querySelectorAll('[data-editar]').forEach((botao) => {
 });
 
 function renderRetrato() {
-  $('#retrato').replaceChildren(molduraFoto(ficha.foto));
+  $('#retrato').replaceChildren(molduraFoto(ficha.foto, undefined, undefined, ficha.raridade));
 }
 
-function molduraFoto(id, dados, origem) {
+/* Selo de raridade (1 a 3) no canto inferior direito da foto do ID. */
+const seloRaridade = (n) => (n >= 1 && n <= 3 ? el('img', { className: 'selo-id', src: `ui/ID${n}.webp`, alt: 'Raridade ' + n, title: 'Raridade ' + n }) : null);
+
+function molduraFoto(id, dados, origem, raridade) {
   const img = dados === undefined ? elementoImagem(id, 'foto', origem) : el('img', { className: 'foto', alt: '' });
   if (dados) img.src = dados;
   else if (dados === '') img.hidden = true;
-  return el('div', { className: 'retrato' }, img);
+  return el('div', { className: 'retrato' }, img, seloRaridade(raridade));
 }
 
 $('#btnAparencia').addEventListener('click', () => abrirModal('aparencia', ficha));
@@ -731,6 +735,11 @@ $('#btnToken').addEventListener('click', () => abrirModal('token', ficha));
 $('#nex').addEventListener('change', (e) => {
   ficha.nex = limitar(Math.trunc(numero(e.target.value, 0)), 0, 100);
   e.target.value = ficha.nex;
+  salvar();
+});
+$('#raridade').addEventListener('change', (e) => {
+  ficha.raridade = limitar(Math.trunc(numero(e.target.value, 1)), 1, 3);
+  renderRetrato();
   salvar();
 });
 $('#nivel').addEventListener('change', (e) => {
@@ -744,6 +753,7 @@ $('#nivel').addEventListener('change', (e) => {
 function renderLateral() {
   $('#nivel').value = ficha.nivel;
   $('#nex').value = ficha.nex;
+  $('#raridade').value = ficha.raridade;
   renderRetrato();
   $('#nome').value = ficha.nome;
   renderDestaques();
@@ -2014,7 +2024,7 @@ const naLista = () => document.body.classList.contains('na-lista');
 
 function cartaoFicha(f, aoAbrir, origem) {
   return el('button', { type: 'button', className: 'item-ficha', onclick: aoAbrir },
-    el('span', { className: 'avatar' }, elementoImagem(f.foto, 'foto', origem)),
+    el('span', { className: 'avatar' }, elementoImagem(f.foto, 'foto', origem), seloRaridade(f.raridade)),
     el('span', { className: 'info' },
       el('strong', {}, f.nome || 'ID sem nome'),
       el('span', { className: 'nivel' }, 'Nível ' + f.nivel)));
@@ -2295,7 +2305,7 @@ function instantaneo(f, visivel, resumo = false) {
   const ve = (chave) => !visivel || visivel[chave] === true;
   const dados = {};
   if (ve('nome')) dados.nome = f.nome;
-  if (ve('foto')) dados.foto = f.foto;
+  if (ve('foto')) Object.assign(dados, { foto: f.foto, raridade: f.raridade });
   if (!visivel) Object.assign(dados, { mao: f.mao, recursos: f.recursos }); // só cópias completas (overlay)
   if (ve('nivel')) Object.assign(dados, { nivel: f.nivel, nex: f.nex });
   dados.barras = Object.fromEntries(BARRAS.filter(([c]) => ve(c))
@@ -2829,7 +2839,7 @@ function verMembro(m) {
   // Resumo
   const situacao = dados.barras?.sanidade ? estadoSanidade(dados.barras.sanidade) : '';
   const cabecalho = el('header', { className: 'ficha-cab' },
-    f.foto ? molduraFoto(f.foto, undefined, origem) : el('div', { className: 'retrato' }),
+    f.foto ? molduraFoto(f.foto, undefined, origem, dados.raridade) : el('div', { className: 'retrato' }),
     el('div', {},
       el('h2', {}, nome),
       el('div', {},
