@@ -314,3 +314,29 @@ icone: efeitosicons/shin.png
 descricao: Receba +5 no bloqueio, +2 no acerto e +1 dado de dano, gasta 5 de sanidade a menos ao usar o E.G.O. base.
 contador: não
 potencia: não
+
+[Vênus]
+icone: efeitosicons/venus.png
+descricao: [Carga] Única.
+Interage com efeitos/passivas de [Carga] ou [Carga] Única da seguinte maneira:
+- O contador é considerado como 1 para cada 5.
+- Se o efeito/passiva descrever interagir com [Vênus], ignore essa condição.
+*"Essa desgraça, que ainda chamamos de sangue, nos guiou até aqui."*
+contador: 100
+potencia: 99
+
+[O Invejado【Magnum Opus】]
+icone: efeitosicons/oinvejado.png
+descricao: Ganhe 3 de PV máx. para cada valor desse efeito.
+Para cada 2 desse efeito Ganhe 3 de SAN máx.
+Para cada 3 desse efeito ganhe 3 de dano adicional em todos os ataques; Aumente em 1 a quantia de contador e potência de [Queima] aplicada por ataques.
+Efeito expira após a conclusão do objetivo final.
+Esse efeito evolui para [O Invejado【SOLEIL】] ao conseguir 10 dele.
+{12:*"E quando tudo isso acabar, queimarei esse lugar maldito com a chama do sol que ilumina a todos nós."*}
+contador: 10
+potencia: nao
+
+[O Invejado【SOLEIL】]
+descricao: {12:*"Tão magnífico quanto o sol"*}
+contador: 10
+potencia: nao
