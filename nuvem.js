@@ -418,6 +418,39 @@ async function iniciar() {
     return () => paradas.forEach((parar) => parar());
   }
 
+  /* Index de criaturas. O administrador lê e grava a página completa ("indice") e a cópia pública
+     ("indicePublico", só com o que está liberado); os jogadores leem apenas a pública. */
+  function acompanharIndice(ehAdmin, vivo) {
+    const falhou = (erro) => {
+      console.error(erro);
+      if (vivo()) App.avisoIndice?.(`Erro no Index (${erro.code}). Publique o firestore.rules atualizado.`);
+    };
+    App.entrarIndice({
+      ehAdmin,
+      salvarPagina(id, completo, publico) {
+        db.setDoc(db.doc(banco, 'indice', id), { dados: completo, atualizadoEm: Date.now() }).catch(falhou);
+        db.setDoc(db.doc(banco, 'indicePublico', id), { dados: publico, atualizadoEm: Date.now() }).catch(falhou);
+      },
+      excluirPagina(id) {
+        db.deleteDoc(db.doc(banco, 'indice', id)).catch(falhou);
+        db.deleteDoc(db.doc(banco, 'indicePublico', id)).catch(falhou);
+      },
+      async lerImagem(id) {
+        const documento = await db.getDoc(db.doc(banco, 'indiceImagens', id));
+        return documento.exists() ? documento.data().dados : '';
+      },
+      enviarImagem(id, dados) {
+        db.setDoc(db.doc(banco, 'indiceImagens', id), { dados }).catch(falhou);
+      },
+      excluirImagem(id) {
+        db.deleteDoc(db.doc(banco, 'indiceImagens', id)).catch((erro) => console.error(erro));
+      },
+    });
+    const parar = db.onSnapshot(db.collection(banco, ehAdmin ? 'indice' : 'indicePublico'),
+      (foto) => App.definirIndice(foto.docs.map((d) => ({ id: d.id, dados: d.data().dados }))), falhou);
+    return () => parar();
+  }
+
   /* Liga a coleção de fichas do usuário ao site. Retorna a função que desliga. */
   function sincronizar(uid, ehAdmin) {
     let ligado = false;
@@ -425,6 +458,7 @@ async function iniciar() {
     let gestor = null;
     let pararCombates = null;
     let pararCena = null;
+    let pararIndice = null;
     const vivo = () => ativo;
 
     const falhou = (erro) => {
@@ -462,6 +496,7 @@ async function iniciar() {
       gestor?.iniciar();
       pararCombates = acompanharCombates(uid, ehAdmin, vivo);
       pararCena = acompanharCena(uid, ehAdmin, vivo);
+      pararIndice = acompanharIndice(ehAdmin, vivo);
     }
 
     aviso('Carregando IDs da nuvem…');
@@ -489,6 +524,6 @@ async function iniciar() {
       if (alteradas.length || removidas.length) App.aplicarRemoto(alteradas, removidas);
     }, falhou);
 
-    return () => { ativo = false; desligar(); gestor?.parar(); pararCombates?.(); pararCena?.(); };
+    return () => { ativo = false; desligar(); gestor?.parar(); pararCombates?.(); pararCena?.(); pararIndice?.(); };
   }
 }

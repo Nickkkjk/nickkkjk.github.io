@@ -134,6 +134,33 @@ service cloud.firestore {
       allow delete: if dono(uid) || admin();
     }
 
+    // Index de criaturas: "indice" guarda a página completa (só o administrador);
+    // "indicePublico" guarda apenas o que está liberado e todos os autorizados leem.
+    match /indice/{paginaId} {
+      allow read, delete: if admin();
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['dados', 'atualizadoEm'])
+        && request.resource.data.dados is string
+        && request.resource.data.dados.size() < 500000;
+    }
+    match /indicePublico/{paginaId} {
+      allow read: if permitido();
+      allow delete: if admin();
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['dados', 'atualizadoEm'])
+        && request.resource.data.dados is string
+        && request.resource.data.dados.size() < 500000;
+    }
+    // Imagens do Index (inclusive WebP animado, até ~650 KB). Abrir exige o código; listar é só do administrador.
+    match /indiceImagens/{imagemId} {
+      allow get: if permitido();
+      allow list, delete: if admin();
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['dados'])
+        && request.resource.data.dados is string
+        && request.resource.data.dados.size() < 900000;
+    }
+
     // Overlay do OBS: quem tem o link (código longo e secreto) lê; só o administrador cria e publica.
     match /overlays/{codigo} {
       allow get: if codigo.size() >= 24;

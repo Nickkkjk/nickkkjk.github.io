@@ -1,5 +1,5 @@
 'use strict';
-/* Tela inicial: fato curioso, botão ShareX e a Cena de tokens.
+/* Tela inicial: fato curioso, botão do Index e a Cena de tokens.
    Roda depois de script.js (usa as funções e variáveis dele) e antes de nuvem.js. */
 
 /* ---------- Fato curioso ---------- */
@@ -45,19 +45,6 @@ function sortearCuriosidade() {
       el('span', {}, curiosidadeAtual.f ? '— ' + curiosidadeAtual.f : 'Dica'),
       el('button', { type: 'button', onclick: sortearCuriosidade }, 'Outra')));
 }
-
-/* ---------- ShareX ---------- */
-
-let somShareX = null;
-$('#btnShareX').addEventListener('click', () => {
-  const botao = $('#btnShareX');
-  somShareX ??= new Audio('sons/ShareX.mp3');
-  somShareX.volume = 0.85;
-  somShareX.currentTime = 0;
-  botao.classList.add('tocando');
-  somShareX.onended = somShareX.onpause = () => botao.classList.remove('tocando');
-  somShareX.play()?.catch(() => botao.classList.remove('tocando'));
-});
 
 /* ---------- Dados da Cena ---------- */
 

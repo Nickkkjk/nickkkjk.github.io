@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=29">
+  <link rel="stylesheet" href="style.css?v=30">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -87,7 +87,7 @@
         <div id="curiosidade"></div>
       </div>
       <div class="painel area-sharex">
-        <button type="button" id="btnShareX" class="sharex"><img src="ui/ShareX.png" alt=""><span>O que é ShareX?</span></button>
+        <button type="button" id="btnIndex" class="sharex"><img src="ui/index.webp" alt=""><span>Index</span></button>
       </div>
     </div>
     <div class="painel" id="painelCena" hidden>
@@ -361,6 +361,18 @@
     </main>
   </div>
 
+  <dialog id="indice" aria-labelledby="indiceTitulo">
+    <div class="cabecalho ind-topo">
+      <button type="button" id="indiceVoltar" hidden>← Index</button>
+      <h2 id="indiceTitulo">Index</h2>
+      <span id="avisoIndice" class="erro" role="status"></span>
+      <button type="button" id="indiceNova" class="primario" hidden>Nova Página</button>
+      <button type="button" id="indiceExcluir" class="perigo" hidden>Excluir página</button>
+      <button type="button" id="indiceFechar" aria-label="Fechar">×</button>
+    </div>
+    <div id="indiceCorpo"></div>
+  </dialog>
+
   <dialog id="modal">
     <form id="modalForm" method="dialog">
       <h2 id="modalTitulo"></h2>
@@ -391,8 +403,9 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=29"></script>
-  <script src="inicio.js?v=29"></script>
-  <script type="module" src="nuvem.js?v=29"></script>
+  <script src="script.js?v=30"></script>
+  <script src="inicio.js?v=30"></script>
+  <script src="indice.js?v=30"></script>
+  <script type="module" src="nuvem.js?v=30"></script>
 </body>
 </html>

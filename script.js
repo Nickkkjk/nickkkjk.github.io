@@ -1814,13 +1814,40 @@ function campoCustos(rotulo, iniciais) {
   };
 }
 
-/* Campo de envio de imagem, com prévia. A imagem só é guardada ao confirmar. */
-function campoImagem(campo, original, foto, controles) {
+/* WebP animado: o cabeçalho VP8X tem o bit de animação. Não dá para recortá-lo no canvas sem perder a animação,
+   então o arquivo original é mantido e o recorte é guardado à parte (usado pelo Index). */
+async function primeirosBytes(origem) {
+  if (typeof origem === 'string') {
+    const i = origem.indexOf(',');
+    if (!origem.startsWith('data:') || i < 0) return new Uint8Array();
+    try { return Uint8Array.from(atob(origem.slice(i + 1, i + 65)), (c) => c.charCodeAt(0)); } catch { return new Uint8Array(); }
+  }
+  return new Uint8Array(await origem.slice(0, 64).arrayBuffer());
+}
+const aTexto = (b, de, ate) => String.fromCharCode(...b.slice(de, ate));
+const ehWebpAnimado = (b) => b.length > 20 && aTexto(b, 0, 4) === 'RIFF' && aTexto(b, 8, 12) === 'WEBP'
+  && aTexto(b, 12, 16) === 'VP8X' && (b[20] & 2) === 2;
+const lerComoDataURL = (arquivo) => new Promise((ok, falha) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result);
+  r.onerror = falha;
+  r.readAsDataURL(arquivo);
+});
+const LIMITE_ANIMACAO = 880000; // caracteres do data URL (documento do Firestore tem 1 MiB)
+
+/* Campo de envio de imagem, com prévia. A imagem só é guardada ao confirmar.
+   "extra" (Index): { obter, previa(dados, corte), quadrado, animacao, crop }. */
+function campoImagem(campo, original, foto, controles, extra = {}) {
   const previa = el('div', { className: 'previa' });
   const arquivo = el('input', { type: 'file', accept: 'image/*' });
   const retirar = el('button', { type: 'button' }, 'Remover imagem');
   foto.desenhar = () => {
     const dados = foto.nova ?? foto.atual;
+    if (extra.previa) {
+      previa.replaceChildren(extra.previa(dados, foto.nova === undefined ? extra.crop : foto.corteAnim));
+      retirar.hidden = !dados;
+      return;
+    }
     if (campo.chave === 'foto') previa.replaceChildren(molduraFoto('', dados));
     else if (campo.chave === 'token') previa.replaceChildren(el('div', { className: 'previa-token' }, dados ? el('img', { src: dados, alt: '' }) : null));
     else previa.replaceChildren(controles.afinidade
@@ -1828,8 +1855,8 @@ function campoImagem(campo, original, foto, controles) {
       : molduraItem({}, dados));
     retirar.hidden = !dados;
   };
-  obterImagem(original?.[campo.chave]).then((dados) => { foto.atual = dados; foto.desenhar(); });
-  const quadrado = campo.chave === 'foto' || !!controles.afinidade; // foto e E.G.O.: moldura redonda
+  (extra.obter ? extra.obter() : obterImagem(original?.[campo.chave])).then((dados) => { foto.atual = dados; foto.desenhar(); });
+  const quadrado = extra.quadrado ?? (campo.chave === 'foto' || !!controles.afinidade); // foto e E.G.O.: moldura redonda
   const tamanho = el('input', { type: 'range', min: 96, max: 480, step: 16, value: 480, ariaLabel: 'Tamanho final máximo' });
   const medida = el('span', {});
   const ajuste = rotulado('Tamanho final (máximo)', tamanho);
@@ -1842,6 +1869,9 @@ function campoImagem(campo, original, foto, controles) {
   let fonteCriada = false;
   let versao = 0;
   let corte = null; // { x, y, w, h } em pixels da imagem original
+  let animada = false; // WebP animado: mantém o arquivo e guarda só o recorte
+  let dadosAnim = '';
+  let dimensoes = null;
 
   const gerar = async () => {
     if (!fonte) return;
@@ -1850,14 +1880,29 @@ function campoImagem(campo, original, foto, controles) {
     $('#modalConfirmar').disabled = true;
     $('#modalErro').textContent = '';
     try {
-      const dados = await prepararImagem(fonte, { limite: Number(tamanho.value), corte });
+      let dados;
+      if (animada) {
+        if (dadosAnim.length > LIMITE_ANIMACAO) throw new Error('animação grande demais');
+        dados = dadosAnim;
+        foto.corteAnim = {
+          x: Math.round(corte.x), y: Math.round(corte.y), w: Math.max(1, Math.round(corte.w)), h: Math.max(1, Math.round(corte.h)),
+          nl: dimensoes.nl, na: dimensoes.na,
+        };
+      } else {
+        foto.corteAnim = null;
+        dados = await prepararImagem(fonte, { limite: Number(tamanho.value), corte });
+      }
       if (minha !== versao) return;
       foto.nova = dados;
-      medida.textContent = `até ${tamanho.value} px · cerca de ${Math.max(1, Math.round(dados.length * 0.75 / 1024))} KB`;
+      medida.textContent = animada
+        ? `Animação mantida · cerca de ${Math.max(1, Math.round(dados.length * 0.75 / 1024))} KB`
+        : `até ${tamanho.value} px · cerca de ${Math.max(1, Math.round(dados.length * 0.75 / 1024))} KB`;
       foto.desenhar();
     } catch (erro) {
       console.error(erro);
-      $('#modalErro').textContent = 'Não foi possível ler essa imagem. Tente PNG, JPG ou WebP.';
+      $('#modalErro').textContent = erro.message === 'animação grande demais'
+        ? 'Animação grande demais (máximo de cerca de 650 KB). Use um arquivo menor.'
+        : 'Não foi possível ler essa imagem. Tente PNG, JPG ou WebP.';
     }
     if (minha === versao) {
       foto.ocupada = false;
@@ -1870,6 +1915,12 @@ function campoImagem(campo, original, foto, controles) {
     if (fonteCriada) URL.revokeObjectURL(fonte);
     fonteCriada = typeof origem !== 'string';
     fonte = fonteCriada ? URL.createObjectURL(origem) : origem;
+    animada = false;
+    dadosAnim = '';
+    if (extra.animacao && ehWebpAnimado(await primeirosBytes(origem))) {
+      animada = true;
+      dadosAnim = fonteCriada ? await lerComoDataURL(origem) : origem;
+    }
     const imagem = new Image();
     imagem.src = fonte;
     try { await imagem.decode(); } catch {
@@ -1878,6 +1929,7 @@ function campoImagem(campo, original, foto, controles) {
       return;
     }
     const [nl, na] = [imagem.naturalWidth, imagem.naturalHeight];
+    dimensoes = { nl, na };
     const escala = Math.min(Math.min(440, window.innerWidth - 90) / nl, 320 / na);
     const [L, A] = [Math.max(1, Math.round(nl * escala)), Math.max(1, Math.round(na * escala))];
     const lado = Math.min(L, A);
@@ -1935,7 +1987,8 @@ function campoImagem(campo, original, foto, controles) {
         ? 'Arraste o quadro para reposicionar e os cantos para ampliar ou reduzir. A moldura é redonda.'
         : 'Arraste o quadro para reposicionar e as bordas ou cantos para recortar livremente.'),
       palco);
-    area.hidden = ajuste.hidden = false;
+    area.hidden = false;
+    ajuste.hidden = animada;
     foto.desenhar();
     gerar();
   };
@@ -1954,6 +2007,7 @@ function campoImagem(campo, original, foto, controles) {
     foto.ocupada = false;
     $('#modalConfirmar').disabled = false;
     foto.nova = '';
+    foto.corteAnim = null;
     arquivo.value = '';
     fonte = '';
     ajuste.hidden = area.hidden = true;
@@ -2051,6 +2105,7 @@ $('#modalExcluir').addEventListener('click', () => {
 });
 
 $('#modalForm').addEventListener('submit', (evento) => {
+  if (window.edicaoIndice) { window.edicaoIndice(evento); return; } // edição de páginas do Index
   evento.preventDefault();
   const { tipo, original, controles, foto, destino } = edicao;
   if (foto.ocupada) return;
@@ -3119,6 +3174,7 @@ window.App = {
     visitada = null;
     contaAberta = null;
     window.App.sairCena?.();
+    window.App.sairIndice?.();
     semPerfil = [];
     alheias.clear();
     donos = new Map();
