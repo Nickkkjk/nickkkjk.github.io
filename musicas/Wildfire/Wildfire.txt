@@ -1,0 +1,8 @@
+# Música de teste. Apague esta pasta e a linha em lista.txt quando tiver músicas de verdade.
+titulo: Wildfire
+artista: HOYO-MIX
+audio: Wildfire.mp3
+# video: fundo.mp4   (opcional; fica em loop até o fim da música)
+bpm: 144
+offset: 0
+queda: 1.8
