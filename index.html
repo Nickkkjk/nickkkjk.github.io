@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=34">
+  <link rel="stylesheet" href="style.css?v=35">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -70,6 +70,17 @@
   <span id="status" role="status"></span>
 
   <section class="fichas">
+    <div class="inicio-externo">
+    <aside class="painel area-minigames" id="areaMinigames">
+      <h2>Treinar Minigames</h2>
+      <label class="mg-trava" id="mgTrava" hidden><input type="checkbox" id="mgBloquear"> Bloquear para jogadores</label>
+      <p id="mgAviso" class="dica" role="status"></p>
+      <button type="button" id="btnSinging" class="minigame-cartao">
+        <img src="ui/musicabanner.webp" alt="">
+        <strong>Singing Machine</strong>
+        <small>Ritmo · 5 notas</small>
+      </button>
+    </aside>
     <div class="inicio">
       <div class="painel area-fichas">
         <div class="cabecalho">
@@ -90,6 +101,7 @@
         <button type="button" id="btnIndex" class="sharex"><img src="ui/index.webp" alt=""><span>Index</span></button>
       </div>
     </div>
+    </div>
     <div class="painel" id="painelCena" hidden>
       <h2>Cena (administrador)</h2>
       <p class="dica">Escolha quais tokens aparecem na Cena. Nos seus IDs, defina também o que os jogadores veem.</p>
@@ -99,6 +111,23 @@
       <h2>Contas registradas</h2>
       <p id="avisoAlheias" class="erro" role="status"></p>
       <div id="listaAlheias"></div>
+    </div>
+    <div class="painel" id="painelMinigames" hidden>
+      <h2>Minigames (administrador)</h2>
+      <p class="dica">Marque os jogadores e force-os a jogar. A janela só fecha depois que o jogador terminar a música (vitória ou derrota). A aba também pode ser bloqueada para todos pelo botão na própria aba.</p>
+      <p id="avisoMinigames" class="erro" role="status"></p>
+      <div class="linha-form">
+        <label class="campo">Minigame
+          <select id="mgForcarJogo"><option value="singing">Singing Machine</option></select>
+        </label>
+        <label class="campo cresce">Música
+          <select id="mgForcarMusica"></select>
+        </label>
+        <button type="button" id="mgRecarregar">Recarregar lista</button>
+        <button type="button" class="primario" id="mgForcar">Forçar marcados</button>
+      </div>
+      <div class="acoes-lista"><button type="button" id="mgTodos">Marcar todos</button><button type="button" id="mgNenhum">Desmarcar</button></div>
+      <div id="mgJogadores" class="mg-jogadores"></div>
     </div>
     <div class="painel" id="painelCombates" hidden>
       <h2>Combates</h2>
@@ -373,6 +402,12 @@
     <div id="indiceCorpo"></div>
   </dialog>
 
+  <dialog id="minigame" aria-label="Minigame">
+    <video id="mgVideo" muted loop playsinline></video>
+    <canvas id="mgTela"></canvas>
+    <div id="mgCamada"></div>
+  </dialog>
+
   <dialog id="aviso" aria-live="assertive">
     <p id="avisoTexto"></p>
     <div class="botoes"><button type="button" id="avisoNao"></button><button type="button" id="avisoSim">OK</button></div>
@@ -408,9 +443,10 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=34"></script>
-  <script src="inicio.js?v=34"></script>
-  <script src="indice.js?v=34"></script>
-  <script type="module" src="nuvem.js?v=34"></script>
+  <script src="script.js?v=35"></script>
+  <script src="inicio.js?v=35"></script>
+  <script src="indice.js?v=35"></script>
+  <script src="minigames.js?v=35"></script>
+  <script type="module" src="nuvem.js?v=35"></script>
 </body>
 </html>

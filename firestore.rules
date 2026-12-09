@@ -161,6 +161,32 @@ service cloud.firestore {
         && request.resource.data.dados.size() < 900000;
     }
 
+    // Minigames: o administrador bloqueia a aba para todos ("config") e força jogadores a jogar.
+    // Cada jogador só lê a própria convocação e, ao terminar, marca "concluido" com o resultado.
+    match /minigames/{docId} {
+      allow read: if permitido();
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['bloqueado', 'atualizadoEm'])
+        && request.resource.data.bloqueado is bool;
+      allow delete: if admin();
+    }
+    match /minigamesForcados/{uid} {
+      allow read: if admin() || dono(uid);
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['jogo', 'musica', 'nonce', 'status', 'resultado', 'pontos', 'atualizadoEm'])
+        && request.resource.data.jogo is string && request.resource.data.jogo.size() < 40
+        && request.resource.data.musica is string && request.resource.data.musica.size() < 200
+        && request.resource.data.nonce is string && request.resource.data.nonce.size() < 60
+        && request.resource.data.status in ['pendente', 'concluido'];
+      allow update: if dono(uid)
+        && resource.data.status == 'pendente'
+        && request.resource.data.status == 'concluido'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resultado', 'pontos', 'atualizadoEm'])
+        && request.resource.data.resultado in ['vitoria', 'derrota']
+        && request.resource.data.pontos is number;
+      allow delete: if admin();
+    }
+
     // Overlay do OBS: quem tem o link (código longo e secreto) lê; só o administrador cria e publica.
     match /overlays/{codigo} {
       allow get: if codigo.size() >= 24;

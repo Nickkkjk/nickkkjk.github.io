@@ -3204,6 +3204,7 @@ window.App = {
     contaAberta = null;
     window.App.sairCena?.();
     window.App.sairIndice?.();
+    window.App.sairMinigames?.();
     semPerfil = [];
     alheias.clear();
     donos = new Map();
@@ -3266,6 +3267,14 @@ window.App = {
     donos = novos;
     renderAlheias();
     renderCombates();
+    window.App.contasMudaram?.();
+  },
+
+  /* Contas conhecidas pelo administrador (para forçar minigames). */
+  contas() {
+    return [...new Set([...donos.keys(), ...semPerfil])]
+      .map((uid) => ({ uid, nome: nomeDoDono(uid), email: donos.get(uid)?.email || '' }))
+      .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
   },
 
   definirOverlay(info) {
@@ -3314,6 +3323,7 @@ window.App = {
     semPerfil = uids;
     renderAlheias();
     renderCombates();
+    window.App.contasMudaram?.();
   },
 
   avisoAlheias(mensagem) { $('#avisoAlheias').textContent = mensagem; },

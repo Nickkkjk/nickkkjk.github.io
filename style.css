@@ -729,3 +729,54 @@ dialog::backdrop { background: rgba(5, 2, 2, .78); backdrop-filter: blur(2px); }
 dialog#aviso { width: min(420px, 92vw); border: 1px solid var(--destaque); border-radius: 10px; background: var(--painel); padding: 18px; box-shadow: 0 10px 40px #000c; }
 dialog#aviso p { margin: 0 0 16px; white-space: pre-wrap; line-height: 1.5; }
 dialog#aviso .botoes { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+/* ---------- Treinar Minigames ---------- */
+.fichas { max-width: 1640px; }
+.inicio-externo { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.inicio-externo > .inicio { min-width: 0; }
+.inicio-externo ~ .painel { margin-top: 16px; }
+.area-minigames { display: flex; flex-direction: column; gap: 10px; margin: 0; min-width: 0; }
+.area-minigames h2 { margin-bottom: 0; }
+.mg-trava { display: flex; align-items: center; gap: 8px; font-size: .85rem; cursor: pointer; }
+.mg-trava[hidden] { display: none; }
+#mgAviso:empty { display: none; }
+.minigame-cartao { display: grid; gap: 6px; justify-items: center; padding: 10px; text-align: center; white-space: normal; }
+.minigame-cartao img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; border: 2px solid #a87945; }
+.minigame-cartao strong { font: 700 1.05rem var(--titulo); text-transform: uppercase; color: var(--destaque); }
+.minigame-cartao small { color: var(--fraco); }
+.minigame-cartao:disabled { filter: grayscale(.9) brightness(.6); cursor: not-allowed; }
+.mg-jogadores { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 6px; margin-top: 10px; }
+.mg-jogador { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--borda); background: #140a07; flex-wrap: wrap; }
+.mg-jogador .quem { flex: 1; min-width: 120px; display: grid; }
+.mg-jogador small { color: var(--fraco); overflow-wrap: anywhere; }
+.mg-estado { font-size: .8rem; padding: 1px 8px; border: 1px solid var(--borda); }
+.mg-estado.pendente { color: #ffe3a6; border-color: var(--destaque); }
+.mg-estado.vitoria { color: #7be07b; border-color: #4dd04d; }
+.mg-estado.derrota { color: #ff8a8a; border-color: #ff4a4a; }
+@media (max-width: 1060px) { .inicio-externo { grid-template-columns: 1fr; } .minigame-cartao { grid-template-columns: 90px 1fr; justify-items: start; align-items: center; text-align: left; } .minigame-cartao img { grid-row: span 2; } }
+
+dialog#minigame { position: fixed; inset: 0; width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; background: #000; overflow: hidden; color: #fff; }
+dialog#minigame:not([open]) { display: none; }
+dialog#minigame::backdrop { background: #000; }
+#mgVideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+#mgVideo:not([src]) { display: none; }
+#mgTela { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; }
+#mgCamada { position: absolute; inset: 0; display: grid; pointer-events: none; }
+#mgCamada > * { pointer-events: auto; }
+.mg-tela { place-self: center; width: min(560px, 94vw); max-height: 94dvh; overflow-y: auto; display: grid; gap: 10px; padding: 16px; background: #0b0605ee; border: 2px solid #a87945; text-align: center; box-shadow: 0 10px 40px #000c; }
+.mg-tela h2, .mg-tela h3 { margin: 0; font-family: var(--titulo); text-transform: uppercase; letter-spacing: .05em; }
+.mg-tela p { margin: 0; }
+.mg-tela .botoes { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.mg-banner { width: min(150px, 40%); aspect-ratio: 1; object-fit: cover; border-radius: 50%; border: 2px solid #a87945; justify-self: center; }
+.mg-musicas { display: grid; gap: 6px; text-align: left; }
+.mg-musica { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--borda); background: #140a07; }
+.mg-musica .info { flex: 1; min-width: 0; display: grid; }
+.mg-musica .info strong { font: 700 1rem var(--titulo); text-transform: uppercase; color: var(--destaque); overflow-wrap: anywhere; }
+.mg-musica .info small { color: var(--fraco); }
+.mg-ajuste { display: grid; gap: 4px; text-align: left; font-size: .85rem; }
+.mg-erro { color: #ff8a8a; }
+.mg-resultado { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; text-align: left; }
+.mg-resultado b { text-align: right; }
+.mg-rank { font: 700 3.2rem/1 var(--titulo); color: var(--destaque); }
+.mg-topo { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; pointer-events: auto; z-index: 2; }
+.mg-gravacao { width: 100%; min-height: 160px; font: .85rem ui-monospace, monospace; text-align: left; }

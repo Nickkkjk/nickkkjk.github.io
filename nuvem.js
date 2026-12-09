@@ -451,6 +451,42 @@ async function iniciar() {
     return () => parar();
   }
 
+  /* Minigames: bloqueio da aba, convocações do administrador e resultados. */
+  function acompanharMinigames(meuUid, ehAdmin, vivo) {
+    const falhou = (erro) => {
+      console.error(erro);
+      if (vivo()) App.avisoMinigames?.(`Erro nos minigames (${erro.code}). Publique o firestore.rules atualizado.`);
+    };
+    App.entrarMinigames({
+      meuUid,
+      ehAdmin,
+      bloquear(bloqueado) {
+        db.setDoc(db.doc(banco, 'minigames', 'config'), { bloqueado: !!bloqueado, atualizadoEm: Date.now() }).catch(falhou);
+      },
+      forcar(uids, jogo, musica) {
+        const nonce = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        for (const uid of uids) {
+          db.setDoc(db.doc(banco, 'minigamesForcados', uid), { jogo, musica, nonce, status: 'pendente', atualizadoEm: Date.now() }).catch(falhou);
+        }
+      },
+      cancelar(uid) {
+        db.deleteDoc(db.doc(banco, 'minigamesForcados', uid)).catch(falhou);
+      },
+      concluir(resultado, pontos) {
+        db.updateDoc(db.doc(banco, 'minigamesForcados', meuUid), { status: 'concluido', resultado, pontos, atualizadoEm: Date.now() }).catch(falhou);
+      },
+    });
+    const paradas = [
+      db.onSnapshot(db.doc(banco, 'minigames', 'config'), (d) => App.definirMinigames(d.exists() ? d.data() : {}), falhou),
+      ehAdmin
+        ? db.onSnapshot(db.collection(banco, 'minigamesForcados'),
+          (foto) => App.definirForcados(foto.docs.map((d) => ({ uid: d.id, ...d.data() }))), falhou)
+        : db.onSnapshot(db.doc(banco, 'minigamesForcados', meuUid),
+          (d) => App.definirForcado(d.exists() ? d.data() : null), falhou),
+    ];
+    return () => paradas.forEach((parar) => parar());
+  }
+
   /* Liga a coleção de fichas do usuário ao site. Retorna a função que desliga. */
   function sincronizar(uid, ehAdmin) {
     let ligado = false;
@@ -459,6 +495,7 @@ async function iniciar() {
     let pararCombates = null;
     let pararCena = null;
     let pararIndice = null;
+    let pararMinigames = null;
     const vivo = () => ativo;
 
     const falhou = (erro) => {
@@ -497,6 +534,7 @@ async function iniciar() {
       pararCombates = acompanharCombates(uid, ehAdmin, vivo);
       pararCena = acompanharCena(uid, ehAdmin, vivo);
       pararIndice = acompanharIndice(ehAdmin, vivo);
+      pararMinigames = acompanharMinigames(uid, ehAdmin, vivo);
     }
 
     aviso('Carregando IDs da nuvem…');
@@ -524,6 +562,6 @@ async function iniciar() {
       if (alteradas.length || removidas.length) App.aplicarRemoto(alteradas, removidas);
     }, falhou);
 
-    return () => { ativo = false; desligar(); gestor?.parar(); pararCombates?.(); pararCena?.(); pararIndice?.(); };
+    return () => { ativo = false; desligar(); gestor?.parar(); pararCombates?.(); pararCena?.(); pararIndice?.(); pararMinigames?.(); };
   }
 }
