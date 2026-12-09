@@ -150,7 +150,7 @@ async function iniciar() {
       enviarImagem(id, dados) {
         db.setDoc(db.doc(fotos, id), { dados }).catch((erro) => {
           console.error(erro);
-          alert('A imagem não foi salva na nuvem. Confira se as regras novas (firestore.rules) foram publicadas.');
+          (window.avisar || alert)('A imagem não foi salva na nuvem. Confira se as regras novas (firestore.rules) foram publicadas.');
         });
       },
       excluirImagem(id) {

@@ -1655,8 +1655,8 @@ const RENDER = {
   combate: () => renderCombates(),
 };
 
-function remover(tipo, item) {
-  if (item.nome && !confirm(`Excluir "${item.nome}"?`)) return false;
+async function remover(tipo, item) {
+  if (item.nome && !(await confirmar(`Excluir "${item.nome}"?`))) return false;
   ficha[tipo] = ficha[tipo].filter((x) => x !== item);
   liberarImagens([item.imagem]);
   RENDER[tipo]();
@@ -1815,6 +1815,31 @@ function campoCustos(rotulo, iniciais) {
     controle: { get value() { return contagemPecados(Object.fromEntries(entradas.map((e) => [e.nome, e.input.value]))); } },
   };
 }
+
+/* Avisos e confirmações no estilo do site (no lugar de alert/confirm do navegador). */
+let filaAviso = Promise.resolve();
+function perguntar(mensagem, { sim = 'OK', nao = null, perigo = false } = {}) {
+  const vez = filaAviso.then(() => new Promise((resolver) => {
+    const caixa = $('#aviso');
+    $('#avisoTexto').textContent = mensagem;
+    const ok = $('#avisoSim');
+    const cancelar = $('#avisoNao');
+    ok.textContent = sim;
+    ok.className = perigo ? 'perigo' : 'primario';
+    cancelar.hidden = !nao;
+    cancelar.textContent = nao || '';
+    ok.onclick = () => caixa.close('sim');
+    cancelar.onclick = () => caixa.close('nao');
+    caixa.returnValue = '';
+    caixa.addEventListener('close', () => resolver(caixa.returnValue === 'sim'), { once: true });
+    caixa.showModal();
+    (nao ? cancelar : ok).focus();
+  }));
+  filaAviso = vez.catch(() => {});
+  return vez;
+}
+const confirmar = (mensagem, sim = 'Excluir') => perguntar(mensagem, { sim, nao: 'Cancelar', perigo: true });
+const avisar = (mensagem) => perguntar(mensagem);
 
 /* WebP animado: o cabeçalho VP8X tem o bit de animação. Não dá para recortá-lo no canvas sem perder a animação,
    então o arquivo original é mantido e o recorte é guardado à parte (usado pelo Index). */
@@ -2090,19 +2115,19 @@ function abrirModal(tipo, original = null, { destino = null, base = null } = {})
   $('#modal').showModal();
 }
 
-$('#modalExcluir').addEventListener('click', () => {
+$('#modalExcluir').addEventListener('click', async () => {
   const { tipo, original } = edicao;
   if (!original) return;
   let feito = false;
   if (tipo === 'variantes') {
     const pai = ficha.ataques.find((a) => a.variantes.includes(original));
-    if (pai && confirm(`Excluir a variante "${original.nome}"?`)) {
+    if (pai && await confirmar(`Excluir a variante "${original.nome}"?`)) {
       pai.variantes = pai.variantes.filter((x) => x !== original);
       renderAtaques();
       salvar();
       feito = true;
     }
-  } else feito = remover(tipo, original);
+  } else feito = await remover(tipo, original);
   if (feito) $('#modal').close();
 });
 
@@ -2311,8 +2336,8 @@ $('#btnDuplicar').addEventListener('click', () => {
   copia.nome = (copia.nome || 'ID sem nome') + ' (cópia)';
   adicionarFicha(normalizar(copia));
 });
-$('#btnExcluir').addEventListener('click', () => {
-  if (!confirm(`Excluir o ID "${ficha.nome || 'sem nome'}"? Isso não pode ser desfeito.`)) return;
+$('#btnExcluir').addEventListener('click', async () => {
+  if (!(await confirmar(`Excluir o ID "${ficha.nome || 'sem nome'}"? Isso não pode ser desfeito.`))) return;
   nuvem?.excluir(ficha.id);
   const usadas = idsImagens(ficha);
   estado.fichas = estado.fichas.filter((f) => f !== ficha);
@@ -2330,7 +2355,7 @@ $('#btnExportar').addEventListener('click', async () => {
   for (const imagem of idsImagens(copia)) {
     const dados = await obterImagem(imagem);
     if (dados) copia.imagens[imagem] = dados;
-    else if (!confirm('Uma imagem não pôde ser carregada. Exportar sem ela?')) return;
+    else if (!(await confirmar('Uma imagem não pôde ser carregada. Exportar sem ela?', 'Exportar sem ela'))) return;
   }
   const url = URL.createObjectURL(new Blob([JSON.stringify(copia, null, 2)], { type: 'application/json' }));
   const nome = (copia.nome || 'ficha').replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'ficha';
@@ -2358,7 +2383,7 @@ $('#arquivoImportar').addEventListener('change', async (e) => {
     if (imagemValida(dados.imagens?.[nova.foto])) nova.foto = guardarImagem(dados.imagens[nova.foto]);
     adicionarFicha(nova);
   } catch {
-    alert('Arquivo inválido: escolha um ID exportado por este site.');
+    avisar('Arquivo inválido: escolha um ID exportado por este site.');
   }
 });
 
@@ -2390,7 +2415,7 @@ $('#formPericia').addEventListener('submit', (e) => {
   const nome = campos.namedItem('nome').value.trim();
   if (!nome) return;
   if (PERICIAS_FIXAS.some((p) => p.toLowerCase() === nome.toLowerCase())) {
-    alert(`"${nome}" já é uma perícia fixa. Edite a que está na lista.`);
+    avisar(`"${nome}" já é uma perícia fixa. Edite a que está na lista.`);
     return;
   }
   ficha.pericias.push({
@@ -2700,8 +2725,8 @@ function linhaMembro(combate, m, atual) {
         : null,
       admin ? el('button', {
         type: 'button', className: 'perigo',
-        onclick: () => {
-          if (!confirm(`Tirar ${nome} do combate?`)) return;
+        onclick: async () => {
+          if (!(await confirmar(`Tirar ${nome} do combate?`, 'Tirar'))) return;
           combate.membros = combate.membros.filter((x) => x !== m);
           acessoCombate.remover(combate.id, m.id, [...new Set(combate.membros.map((x) => x.uid))]);
           renderCombates(true);
@@ -2732,7 +2757,7 @@ function formParticipante(combate) {
       if (escolha.uid === uid) escolha.fichas = fichas;
     } catch (erro) {
       console.error(erro);
-      alert('Não foi possível ler os IDs dessa conta.');
+      avisar('Não foi possível ler os IDs dessa conta.');
     }
     renderCombates(true);
   });
@@ -2791,7 +2816,7 @@ function blocoCombate(combate) {
       el('button', { type: 'button', className: 'primario', disabled: !ordem.length, onclick: () => proximoTurno(combate) }, 'Próximo turno'),
       el('button', {
         type: 'button',
-        onclick: () => { if (confirm('Voltar para a rodada 1, turno 1?')) mudarCombate(combate, { rodada: 1, turno: 0 }); },
+        onclick: async () => { if (await confirmar('Voltar para a rodada 1, turno 1?', 'Reiniciar')) mudarCombate(combate, { rodada: 1, turno: 0 }); },
       }, 'Reiniciar'),
       el('label', { className: 'auto-rolar' },
         el('input', { type: 'checkbox', checked: combate.autoRolar, onchange: (e) => mudarCombate(combate, { autoRolar: e.target.checked }) }),
@@ -2813,8 +2838,8 @@ function blocoCombate(combate) {
       }, overlayInfo.combate === combate.id ? '✓ No overlay (tirar)' : 'Mostrar no overlay') : null,
       admin ? el('button', {
         type: 'button', className: 'perigo',
-        onclick: () => {
-          if (!confirm(`Apagar o combate "${combate.nome}"?`)) return;
+        onclick: async () => {
+          if (!(await confirmar(`Apagar o combate "${combate.nome}"?`, 'Apagar'))) return;
           combates = combates.filter((c) => c !== combate);
           acessoCombate.apagar(combate.id, combate.membros.map((m) => m.id));
           renderCombates(true);
@@ -2974,7 +2999,7 @@ function renderOverlayAdmin() {
       el('button', {
         type: 'button', className: 'perigo',
         onclick: async () => {
-          if (confirm('Gerar um novo link? O link atual deixa de funcionar.')) {
+          if (await confirmar('Gerar um novo link? O link atual deixa de funcionar.', 'Gerar novo link')) {
             await acessoCombate.overlay.apagar(overlayInfo.token);
             acessoCombate.overlay.criar();
           }
@@ -3213,7 +3238,7 @@ window.App = {
         $('#modal').close();
         abrirFicha(estado.atual);
         mostrarLista();
-        alert('O jogador excluiu o ID que estava aberto.');
+        avisar('O jogador excluiu o ID que estava aberto.');
       }
       alheias.delete(chave);
     }

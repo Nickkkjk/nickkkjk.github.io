@@ -286,8 +286,8 @@ function editarBloco(p, bloco) {
     if (!regra) return;
     const t = campoTextoIndice('Regra', regra.texto, { longo: true, max: 1500 });
     const excluir = el('button', {
-      type: 'button', className: 'perigo', onclick: () => {
-        if (!confirm('Excluir esta regra?')) return;
+      type: 'button', className: 'perigo', onclick: async () => {
+        if (!(await confirmar('Excluir esta regra?'))) return;
         p.regras = p.regras.filter((r) => r !== regra);
         delete p.ocultos['regra:' + regra.id];
         $('#modal').close();
@@ -440,9 +440,9 @@ $('#indiceNova').addEventListener('click', () => {
   desenharIndice();
   editarBloco(p, 'basico');
 });
-$('#indiceExcluir').addEventListener('click', () => {
+$('#indiceExcluir').addEventListener('click', async () => {
   const p = paginasIndice.get(vistaIndice);
-  if (!p || !souAdmin() || !confirm('Excluir esta página do Index? Isso não pode ser desfeito.')) return;
+  if (!p || !souAdmin() || !(await confirmar('Excluir esta página do Index? Isso não pode ser desfeito.', 'Excluir página'))) return;
   apagarImagensIndice(idsImagensPagina(p));
   paginasIndice.delete(p.id);
   acessoIndice.excluirPagina(p.id);
