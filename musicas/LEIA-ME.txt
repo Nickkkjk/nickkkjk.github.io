@@ -1,0 +1,44 @@
+COMO ADICIONAR MÚSICAS AO SINGING MACHINE
+=========================================
+
+1) Crie uma pasta dentro de "musicas" (ex.: musicas/minha-musica/) e coloque lá:
+   - o áudio (.mp3, .ogg ou .wav)
+   - o beatmap (um .txt, formato abaixo)
+   - opcionalmente um vídeo de fundo (.mp4 ou .webm)
+
+2) Registre a música em musicas/lista.txt, uma por linha:
+   minha-musica/mapa.txt | Nome da música | Artista | Dificuldade
+   (só o caminho é obrigatório)
+
+Nada disso é baixado quando o jogador entra no site: o beatmap, o áudio e o vídeo
+só são carregados quando alguém escolhe a música (ou o administrador a força).
+
+FORMATO DO BEATMAP
+------------------
+Cabeçalho (chave: valor):
+  titulo: Nome            (opcional)
+  artista: Fulano         (opcional)
+  audio: musica.mp3       (obrigatório; caminho relativo à pasta do beatmap)
+  video: fundo.mp4        (opcional; sem ele o fundo é preto. Fica em loop até a música acabar)
+  bpm: 120                (necessário só se usar tempos em batidas)
+  offset: 0.5             (segundos até a batida 0; só vale para tempos em batidas)
+  queda: 1.8              (segundos que a nota leva para cair; menor = mais rápido)
+
+Notas, uma por linha:  TEMPO  NOTAS  [:DURAÇÃO]
+  TEMPO   segundos (12.5) ou batidas com "b" (16b, 16.5b)
+  NOTAS   1 a 5 (esquerda para direita). Acorde: 1+3+5
+  DURAÇÃO opcional, vira nota longa (segurar): 1:2b  ou  3:1.5  (segundos)
+Linhas começadas por # ou // são comentários.
+
+Exemplos:
+  12.5 1        nota 1 aos 12,5 s
+  16b 2+4       notas 2 e 4 juntas na batida 16
+  20b 3:2b      nota 3 longa, dura 2 batidas
+
+DICA: GRAVADOR
+--------------
+Entrando como administrador, em Treinar Minigames > Singing Machine, cada música tem um
+botão "Gravar": você ouve a música e aperta A S D F G (ou 1 a 5) no ritmo. No fim, as
+linhas prontas aparecem para copiar e colar no beatmap. Depois é só ajustar à mão.
+
+TECLAS NO JOGO: A S D F G (ou 1 a 5), ou toque nas 5 faixas.
