@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=35">
+  <link rel="stylesheet" href="style.css?v=36">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -124,6 +124,7 @@
           <select id="mgForcarMusica"></select>
         </label>
         <button type="button" id="mgRecarregar">Recarregar lista</button>
+        <button type="button" id="btnEditorMapas" hidden>Editor de beatmaps</button>
         <button type="button" class="primario" id="mgForcar">Forçar marcados</button>
       </div>
       <div class="acoes-lista"><button type="button" id="mgTodos">Marcar todos</button><button type="button" id="mgNenhum">Desmarcar</button></div>
@@ -408,6 +409,8 @@
     <div id="mgCamada"></div>
   </dialog>
 
+  <dialog id="editorMapa" aria-label="Editor de beatmaps"></dialog>
+
   <dialog id="aviso" aria-live="assertive">
     <p id="avisoTexto"></p>
     <div class="botoes"><button type="button" id="avisoNao"></button><button type="button" id="avisoSim">OK</button></div>
@@ -443,10 +446,11 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=35"></script>
-  <script src="inicio.js?v=35"></script>
-  <script src="indice.js?v=35"></script>
-  <script src="minigames.js?v=35"></script>
-  <script type="module" src="nuvem.js?v=35"></script>
+  <script src="script.js?v=36"></script>
+  <script src="inicio.js?v=36"></script>
+  <script src="indice.js?v=36"></script>
+  <script src="minigames.js?v=36"></script>
+  <script src="editor-mapas.js?v=36"></script>
+  <script type="module" src="nuvem.js?v=36"></script>
 </body>
 </html>

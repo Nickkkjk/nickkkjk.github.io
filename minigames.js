@@ -238,7 +238,7 @@ async function telaSelecao() {
       admin ? botao('Gravar', () => iniciarMusica(m.id, true), '') : null))),
     el('label', { className: 'mg-ajuste' }, el('span', {}, 'Ajuste de latência: ', latenciaTexto,
       ' (se você acerta sempre atrasado, por exemplo com fone Bluetooth, aumente)'), latencia),
-    el('div', { className: 'botoes' }, fecharTopo()),
+    el('div', { className: 'botoes' }, admin ? botao('Editor de beatmaps', () => { encerrar(true); emAbrir(); }) : null, fecharTopo()),
   );
 }
 
