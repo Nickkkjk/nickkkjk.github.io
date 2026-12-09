@@ -1,3 +1,3 @@
 # Uma música por linha:  pasta/beatmap.txt | Nome | Artista | Dificuldade
 # Linhas começadas por # são ignoradas.
-exemplo/exemplo.txt | Exemplo de Teste | Limbus RPG | Fácil
+Wildfire/Wildfire.txt | Wildfire (Tema do Adrian & Welt) | HOYO-MIX | Díficil
