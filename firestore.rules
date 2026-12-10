@@ -187,6 +187,36 @@ service cloud.firestore {
       allow delete: if admin();
     }
 
+    // Placar ao vivo da música forçada: cada jogador convocado grava o próprio; o administrador lê e repassa ao overlay.
+    match /minigamesAoVivo/{uid} {
+      allow read: if admin() || dono(uid);
+      allow create, update: if dono(uid)
+        && request.resource.data.keys().hasOnly(['musica', 'nonce', 'fase', 'pontos', 'combo', 'maxCombo', 'saude', 't', 'dur', 'resultado', 'atualizadoEm'])
+        && request.resource.data.musica is string && request.resource.data.musica.size() < 200
+        && request.resource.data.nonce is string && request.resource.data.nonce.size() < 60
+        && request.resource.data.fase in ['contagem', 'jogando', 'pausa', 'fim']
+        && request.resource.data.pontos is number
+        && request.resource.data.combo is number
+        && request.resource.data.maxCombo is number
+        && request.resource.data.saude is number
+        && request.resource.data.t is number
+        && request.resource.data.dur is number
+        && request.resource.data.resultado in ['', 'vitoria', 'derrota'];
+      allow delete: if admin() || dono(uid);
+    }
+
+    // Overlay do OBS da música: mesmo esquema do overlay de combate (link secreto; só o administrador publica).
+    match /overlaysMusica/{codigo} {
+      allow get: if codigo.size() >= 24;
+      allow list: if admin();
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['dono', 'dados', 'atualizadoEm'])
+        && request.resource.data.dono == request.auth.uid
+        && request.resource.data.dados is string
+        && request.resource.data.dados.size() < 20000;
+      allow delete: if admin();
+    }
+
     // Overlay do OBS: quem tem o link (código longo e secreto) lê; só o administrador cria e publica.
     match /overlays/{codigo} {
       allow get: if codigo.size() >= 24;

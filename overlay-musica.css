@@ -1,0 +1,29 @@
+/* Overlay da música (OBS, 1920x1080): jogadores à esquerda, pista no centro, maior combo e tempo à direita. */
+#jogadores { position: fixed; left: 1.2rem; top: 1.2rem; width: 26rem; }
+#jogadores h2 { margin: 0 0 .5rem; padding: .25rem 1.4rem; background: url("ui/Label_UI.webp") center / 100% 100% no-repeat; font-size: 1.15rem; letter-spacing: .08em; text-transform: uppercase; color: #fff1cf; }
+.jogador { display: grid; grid-template-columns: 2.2rem 1fr auto; grid-template-areas: "pos nome pts" "pos info combo"; align-items: center; column-gap: .6rem; padding: .3rem .7rem .3rem .3rem; margin-bottom: .35rem; background: linear-gradient(90deg, #120d0bd9, #120d0bb0); border-left: .25rem solid #5a4330; text-transform: uppercase; letter-spacing: .03em; transition: border-color .3s, opacity .3s; }
+.jogador .pos { grid-area: pos; display: grid; place-items: center; height: 2.2rem; background: #000a; border: .1rem solid #8a653f; font-size: 1.3rem; font-weight: 700; }
+.jogador .nome { grid-area: nome; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1.15rem; }
+.jogador .pts { grid-area: pts; font-size: 1.5rem; font-weight: 700; color: #ffd982; text-align: right; }
+.jogador .info { grid-area: info; font-size: .75rem; letter-spacing: .1em; color: var(--fraco); }
+.jogador .combo { grid-area: combo; font-size: .95rem; text-align: right; color: var(--fraco); }
+.jogador .combo b { color: #fff1cf; font-size: 1.25rem; }
+.jogador.jogando { border-left-color: #5fd35f; }
+.jogador.pausa { border-left-color: #e8c74a; }
+.jogador.fim.vitoria { border-left-color: var(--ouro); }
+.jogador.fim.derrota { border-left-color: #c0463a; opacity: .8; }
+.jogador.espera { opacity: .6; }
+.jogador.foco { box-shadow: 0 0 1rem #e3b26188; background: linear-gradient(90deg, #6a4a14f0, #2a1c0cf0); }
+
+#palco { position: fixed; left: 50%; top: 0; width: 60rem; height: 100vh; transform: translateX(-50%); }
+#palco h1 { position: absolute; left: 0; right: 0; top: 1.2rem; margin: 0; text-align: center; font-size: 1.5rem; letter-spacing: .1em; text-transform: uppercase; color: #fff1cf; }
+#palco h1:empty { display: none; }
+#pista { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+#resumo { position: fixed; right: 1.2rem; top: 1.2rem; width: 15rem; display: grid; gap: .8rem; }
+#resumo .caixa { display: grid; justify-items: center; gap: .2rem; padding: .7rem .6rem; background: #120d0bd9; border-right: .25rem solid #8a653f; text-align: center; }
+#resumo small { font-size: .9rem; letter-spacing: .2em; text-transform: uppercase; color: var(--fraco); }
+#resumo strong { font-size: 4rem; line-height: 1; color: #ffe3a6; text-shadow: 0 0 1rem #e3b26188; font-variant-numeric: tabular-nums; }
+#resumo span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; text-transform: uppercase; color: var(--fraco); }
+#resumo span:empty { display: none; }
+#tempo.curto strong { color: #ff8a80; }

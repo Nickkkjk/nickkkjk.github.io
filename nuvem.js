@@ -485,14 +485,34 @@ async function iniciar() {
       forcar(uids, jogo, musica) {
         const nonce = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
         for (const uid of uids) {
+          db.deleteDoc(db.doc(banco, 'minigamesAoVivo', uid)).catch(() => {});
           db.setDoc(db.doc(banco, 'minigamesForcados', uid), { jogo, musica, nonce, status: 'pendente', atualizadoEm: Date.now() }).catch(falhou);
         }
       },
       cancelar(uid) {
         db.deleteDoc(db.doc(banco, 'minigamesForcados', uid)).catch(falhou);
+        db.deleteDoc(db.doc(banco, 'minigamesAoVivo', uid)).catch(() => {});
       },
       concluir(resultado, pontos) {
         db.updateDoc(db.doc(banco, 'minigamesForcados', meuUid), { status: 'concluido', resultado, pontos, atualizadoEm: Date.now() }).catch(falhou);
+      },
+      // Placar ao vivo (jogador convocado) e overlay da música (administrador).
+      publicarAoVivo(dados) {
+        db.setDoc(db.doc(banco, 'minigamesAoVivo', meuUid), { ...dados, atualizadoEm: Date.now() }).catch((erro) => console.warn('Placar não publicado:', erro.code));
+      },
+      limparAoVivo(uid) {
+        db.deleteDoc(db.doc(banco, 'minigamesAoVivo', uid)).catch(() => {});
+      },
+      overlayMusica: !ehAdmin ? null : {
+        apagar: (codigo) => db.deleteDoc(db.doc(banco, 'overlaysMusica', codigo)).catch(falhou),
+        criar() {
+          const bytes = crypto.getRandomValues(new Uint8Array(24));
+          const codigo = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+          return db.setDoc(db.doc(banco, 'overlaysMusica', codigo), { dono: meuUid, dados: '', atualizadoEm: Date.now() }).catch(falhou);
+        },
+        publicar(codigo, dados) {
+          return db.setDoc(db.doc(banco, 'overlaysMusica', codigo), { dono: meuUid, dados, atualizadoEm: Date.now() }).catch(falhou);
+        },
       },
     });
     const paradas = [
@@ -503,6 +523,13 @@ async function iniciar() {
         : db.onSnapshot(db.doc(banco, 'minigamesForcados', meuUid),
           (d) => App.definirForcado(d.exists() ? d.data() : null), falhou),
     ];
+    if (ehAdmin) {
+      paradas.push(
+        db.onSnapshot(db.collection(banco, 'minigamesAoVivo'),
+          (foto) => App.definirAoVivo?.(foto.docs.map((d) => ({ uid: d.id, ...d.data() }))), falhou),
+        db.onSnapshot(db.query(db.collection(banco, 'overlaysMusica'), db.where('dono', '==', meuUid)),
+          (foto) => App.definirOverlayMusica?.(foto.docs[0] ? { token: foto.docs[0].id } : null), falhou));
+    }
     return () => paradas.forEach((parar) => parar());
   }
 

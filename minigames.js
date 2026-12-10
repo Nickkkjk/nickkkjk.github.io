@@ -24,6 +24,8 @@ const mg = {
   forcado: null, // convocação do próprio jogador
   feito: '', // nonce da última convocação já jogada aqui
   forcados: new Map(), // uid -> convocação (administrador)
+  aoVivo: new Map(), // uid -> placar ao vivo publicado pelo jogador convocado (administrador)
+  overlay: '', // código do link do overlay da música (administrador)
   marcados: new Set(),
   lista: null,
 };
@@ -580,6 +582,7 @@ function terminar() {
   const recordes = lerLocal(CHAVE_RECORDES, {});
   const novoRecorde = vitoria && pontos > (recordes[s.entrada.id] || 0);
   if (novoRecorde) { recordes[s.entrada.id] = pontos; gravarLocal(CHAVE_RECORDES, recordes); }
+  aoVivo(s, true, vitoria ? 'vitoria' : 'derrota'); // só vale na primeira partida da convocação
   // Resultado da convocação do administrador: só a primeira partida conta.
   if (s.travado) {
     mg.feito = s.nonce;
@@ -990,6 +993,24 @@ function desenhar() {
   }
 }
 
+/* Placar ao vivo: só quem foi convocado pelo administrador publica (para o overlay do OBS). */
+function aoVivo(s, forcar = false, resultado = '') {
+  if (!s.nonce || mg.feito === s.nonce || s.gravando || !mg.acesso?.publicarAoVivo || !s.mapa) return;
+  const fase = s.fase === 'resultado' ? 'fim' : s.fase === 'retomando' ? 'pausa' : s.fase;
+  if (!['contagem', 'jogando', 'pausa', 'fim'].includes(fase)) return;
+  const agora = performance.now();
+  const mudou = fase !== s.aoVivoFase;
+  if (!forcar && !mudou && (fase === 'pausa' || agora - s.aoVivoEm < 800)) return;
+  s.aoVivoFase = fase;
+  s.aoVivoEm = agora;
+  const dur = s.audio && Number.isFinite(s.audio.duration) && s.audio.duration > 0 ? s.audio.duration : s.fim + 1;
+  mg.acesso.publicarAoVivo({
+    musica: s.entrada?.id || '', nonce: s.nonce, fase,
+    pontos: Math.round(s.pontos), combo: s.combo, maxCombo: s.maxCombo, saude: Math.round(limitar(s.saude, 0, 100)),
+    t: Math.round(Math.max(-5, s.ultimoT) * 100) / 100, dur: Math.round(dur * 10) / 10, resultado,
+  });
+}
+
 let mgUltimoQuadro = 0;
 function mgQuadro(agora) {
   const s = sessao;
@@ -999,7 +1020,7 @@ function mgQuadro(agora) {
   const dt = Math.min(0.1, Math.max(0, (agora - mgUltimoQuadro) / 1000));
   mgUltimoQuadro = agora;
   atualizar(dt);
-  if (sessao === s && s.fase !== 'resultado') desenhar();
+  if (sessao === s && s.fase !== 'resultado') { desenhar(); aoVivo(s); }
 }
 
 /* ---------- Entradas ---------- */
@@ -1106,6 +1127,81 @@ $('#mgForcar').addEventListener('click', async () => {
   mg.acesso.forcar(uids, $('#mgForcarJogo').value, musica);
 });
 
+/* ---------- Overlay da música (administrador) ---------- */
+
+const ROTULO_FASE = { espera: 'Aguardando', contagem: 'Começando', jogando: 'Jogando', pausa: 'Pausado', fim: 'Terminou' };
+const nomeDaConta = (uid) => App.contas().find((c) => c.uid === uid)?.nome || 'Jogador';
+
+/* Junta a convocação mais recente com o placar ao vivo de cada convocado. */
+function montarOverlayMusica() {
+  const todos = [...mg.forcados.values()].filter((f) => f.jogo === 'singing' && typeof f.nonce === 'string');
+  if (!todos.length) return null;
+  const nonce = todos.reduce((a, f) => (f.nonce > a ? f.nonce : a), '');
+  const grupo = todos.filter((f) => f.nonce === nonce);
+  let dur = 0;
+  const jogadores = grupo.map((f) => {
+    const v = mg.aoVivo.get(f.uid);
+    const vivo = v && v.nonce === nonce;
+    if (vivo && v.dur > dur) dur = v.dur;
+    if (vivo) return { n: nomeDaConta(f.uid), s: v.fase, p: v.pontos, c: v.combo, m: v.maxCombo, t: v.t, x: v.resultado || '' };
+    if (f.status === 'concluido') return { n: nomeDaConta(f.uid), s: 'fim', p: Math.round(Number(f.pontos) || 0), c: 0, m: 0, t: 0, x: f.resultado || '' };
+    return { n: nomeDaConta(f.uid), s: 'espera', p: 0, c: 0, m: 0, t: 0, x: '' };
+  }).sort((a, b) => a.n.localeCompare(b.n));
+  return { v: 1, musica: grupo[0].musica, dur, jogadores };
+}
+
+let ovTemporizador = 0;
+let ovUltimo = null;
+function agendarOverlayMusica() {
+  if (!mg.acesso?.ehAdmin) return;
+  renderOverlayMusica();
+  clearTimeout(ovTemporizador);
+  ovTemporizador = setTimeout(() => {
+    if (!mg.overlay || !mg.acesso?.overlayMusica) return;
+    const dados = montarOverlayMusica();
+    const texto = dados ? JSON.stringify(dados) : '';
+    const chave = mg.overlay + '|' + texto;
+    if (chave === ovUltimo) return;
+    ovUltimo = chave;
+    mg.acesso.overlayMusica.publicar(mg.overlay, texto);
+  }, 350);
+}
+
+function renderOverlayMusica() {
+  const admin = !!mg.acesso?.ehAdmin;
+  $('#painelOverlay').hidden = !admin;
+  if (!admin) return;
+  const caixa = $('#ovMusica');
+  if (!mg.overlay) {
+    caixa.replaceChildren(
+      el('p', { className: 'dica' }, 'Cria um link secreto para usar como Fonte de Navegador no OBS. Ele mostra, ao vivo, os jogadores forçados a jogar uma música.'),
+      botao('Criar link do overlay', () => mg.acesso.overlayMusica.criar(), 'primario'));
+  } else if (!caixa.querySelector('input')) {
+    const endereco = new URL('overlay-musica.html', location.href);
+    endereco.search = '?k=' + mg.overlay;
+    endereco.hash = '';
+    const campo = el('input', { type: 'text', readOnly: true, value: endereco.href, ariaLabel: 'Link do overlay da música' });
+    campo.addEventListener('focus', () => campo.select());
+    caixa.replaceChildren(
+      el('div', { className: 'mg-barra' }, campo,
+        botao('Copiar', async () => { try { await navigator.clipboard.writeText(endereco.href); App.status('Link copiado.'); } catch { campo.select(); } }),
+        botao('Gerar novo link', async () => {
+          if (!(await confirmar('Gerar um novo link? O link atual deixa de funcionar.', 'Gerar novo link'))) return;
+          const antigo = mg.overlay;
+          ovUltimo = null;
+          await mg.acesso.overlayMusica.apagar(antigo);
+          mg.acesso.overlayMusica.criar();
+        }, 'perigo')),
+      el('p', { className: 'dica' }, 'Fonte de Navegador, 1920x1080. O overlay atualiza enquanto esta página estiver aberta.'));
+  }
+  const grupo = montarOverlayMusica();
+  const lista = $('#ovAoVivo');
+  lista.replaceChildren(...(grupo ? grupo.jogadores.map((j) => el('div', { className: 'mg-jogador' },
+    el('span', { className: 'quem' }, el('strong', {}, j.n)),
+    el('span', { className: `mg-estado ${j.s === 'fim' ? (j.x === 'vitoria' ? 'vitoria' : 'derrota') : j.s === 'espera' ? 'pendente' : ''}` },
+      `${ROTULO_FASE[j.s] || j.s} · ${j.p} pts${j.s === 'jogando' ? ` · x${j.c}` : ''}`))) : [el('p', { className: 'dica' }, 'Nenhum jogador convocado agora.')]));
+}
+
 /* ---------- Convocação do jogador ---------- */
 
 function convocar(doc) {
@@ -1122,7 +1218,7 @@ Object.assign(window.App, {
   entrarMinigames(acesso) {
     mg.acesso = acesso;
     renderAba();
-    if (acesso.ehAdmin) { renderAdminMinigames(); carregarListaAdmin(); }
+    if (acesso.ehAdmin) { renderAdminMinigames(); carregarListaAdmin(); renderOverlayMusica(); }
   },
 
   sairMinigames() {
@@ -1131,6 +1227,11 @@ Object.assign(window.App, {
     mg.forcado = null;
     mg.feito = '';
     mg.forcados.clear();
+    mg.aoVivo.clear();
+    mg.overlay = '';
+    ovUltimo = null;
+    clearTimeout(ovTemporizador);
+    $('#painelOverlay').hidden = true;
     mg.marcados.clear();
     encerrar(true);
     renderAba();
@@ -1158,14 +1259,26 @@ Object.assign(window.App, {
   definirForcados(lista) {
     mg.forcados = new Map(lista.map((d) => [d.uid, d]));
     renderAdminMinigames();
+    agendarOverlayMusica();
   },
 
-  contasMudaram() { renderAdminMinigames(); },
+  definirAoVivo(lista) {
+    mg.aoVivo = new Map(lista.map((d) => [d.uid, d]));
+    agendarOverlayMusica();
+  },
+
+  definirOverlayMusica(info) {
+    const novo = info?.token || '';
+    if (novo !== mg.overlay) { mg.overlay = novo; ovUltimo = null; $('#ovMusica').replaceChildren(); }
+    agendarOverlayMusica();
+  },
+
+  contasMudaram() { renderAdminMinigames(); agendarOverlayMusica(); },
 });
 
 renderAba();
 
-/* ---------- Abas da administração (Cena, Contas, Combates, Minigames) ---------- */
+/* ---------- Abas da administração (Cena, Contas, Combates, Minigames, Overlay) ---------- */
 
 (() => {
   const barra = $('#abasAdmin');

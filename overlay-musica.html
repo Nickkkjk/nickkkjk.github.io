@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Limbus RPG · Overlay da música</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
+  <link rel="stylesheet" href="overlay.css?v=6">
+  <link rel="stylesheet" href="overlay-musica.css?v=1">
+</head>
+<body>
+  <aside id="jogadores" hidden></aside>
+  <section id="palco" hidden>
+    <h1 id="titulo"></h1>
+    <canvas id="pista"></canvas>
+  </section>
+  <aside id="resumo" hidden>
+    <div class="caixa" id="maiorCombo"><small>Maior combo</small><strong>0</strong><span></span></div>
+    <div class="caixa" id="tempo"><small>Tempo restante</small><strong>--:--</strong><span></span></div>
+  </aside>
+  <p id="aviso"></p>
+  <script type="module" src="overlay-musica.js?v=1"></script>
+</body>
+</html>

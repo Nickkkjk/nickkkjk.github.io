@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=40">
+  <link rel="stylesheet" href="style.css?v=41">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -107,6 +107,7 @@
       <button type="button" role="tab" data-alvo="painelAlheias">Contas</button>
       <button type="button" role="tab" data-alvo="painelCombates">Combates</button>
       <button type="button" role="tab" data-alvo="painelMinigames">Minigames</button>
+      <button type="button" role="tab" data-alvo="painelOverlay">Overlay</button>
     </nav>
     <div class="painel" id="painelCena" hidden>
       <h2>Cena (administrador)</h2>
@@ -132,6 +133,12 @@
       <details class="mg-ajuda"><summary>Como funciona</summary>
         <p class="dica">Marque os jogadores e force-os a jogar: a janela deles só fecha depois que terminarem a música (vitória ou derrota). A aba "Treinar Minigames" também pode ser bloqueada para todos pelo botão dentro dela.</p>
       </details>
+    </div>
+    <div class="painel" id="painelOverlay" hidden>
+      <h2>Overlay da música</h2>
+      <div id="ovMusica"></div>
+      <div class="mg-lista-cab"><span>Jogadores convocados</span></div>
+      <div id="ovAoVivo" class="mg-jogadores"></div>
     </div>
     <div class="painel" id="painelCombates" hidden>
       <h2>Combates</h2>
@@ -449,11 +456,11 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=40"></script>
-  <script src="inicio.js?v=40"></script>
-  <script src="indice.js?v=40"></script>
-  <script src="minigames.js?v=40"></script>
-  <script src="editor-mapas.js?v=40"></script>
-  <script type="module" src="nuvem.js?v=40"></script>
+  <script src="script.js?v=41"></script>
+  <script src="inicio.js?v=41"></script>
+  <script src="indice.js?v=41"></script>
+  <script src="minigames.js?v=41"></script>
+  <script src="editor-mapas.js?v=41"></script>
+  <script type="module" src="nuvem.js?v=41"></script>
 </body>
 </html>
