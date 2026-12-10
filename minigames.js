@@ -7,8 +7,11 @@
 
 const NOTAS_IMG = ['primeiranota', 'segundanota', 'terceiranota', 'quartanota', 'quintanota'].map((n) => `ui/${n}.webp`);
 const COR_NOTA = ['#5fb36a', '#ff8a3a', '#b36bff', '#5ab8ff', '#f2c14e'];
-const TECLAS_NOTA = [['KeyA', 'Digit1'], ['KeyS', 'Digit2'], ['KeyD', 'Digit3'], ['KeyF', 'Digit4'], ['KeyG', 'Digit5']];
-const ROTULO_TECLA = ['A', 'S', 'D', 'F', 'G'];
+const TECLAS_PADRAO = [['KeyA', 'Digit1'], ['KeyS', 'Digit2'], ['KeyD', 'Digit3'], ['KeyF', 'Digit4'], ['KeyG', 'Digit5']];
+const ROTULO_PADRAO = ['A', 'S', 'D', 'F', 'G'];
+const TECLAS_NOTA = TECLAS_PADRAO.map((t) => [...t]); // mudam conforme a configuração do jogador
+const ROTULO_TECLA = [...ROTULO_PADRAO];
+const CHAVE_TECLAS = 'limbus.mg.teclas';
 const JANELA = { perfeito: 0.05, bom: 0.095, ok: 0.14 };
 const PONTOS = { perfeito: 100, bom: 70, ok: 40 };
 const SAUDE = { perfeito: 2.5, bom: 1.8, ok: 1, erro: -8, errado: -4 };
@@ -42,6 +45,75 @@ function gravarLocal(chave, valor) {
 }
 
 /* ---------- Lista de músicas e beatmaps ---------- */
+
+/* ---------- Teclas configuráveis ---------- */
+
+function aplicarTeclas(pares) {
+  for (let i = 0; i < 5; i++) {
+    if (pares) { TECLAS_NOTA[i] = [pares[i].c]; ROTULO_TECLA[i] = pares[i].l; } else { TECLAS_NOTA[i] = [...TECLAS_PADRAO[i]]; ROTULO_TECLA[i] = ROTULO_PADRAO[i]; }
+  }
+}
+(function carregarTeclas() {
+  const salvo = lerLocal(CHAVE_TECLAS, null);
+  const valido = Array.isArray(salvo) && salvo.length === 5 && salvo.every((x) => x && typeof x.c === 'string' && typeof x.l === 'string')
+    && new Set(salvo.map((x) => x.c)).size === 5;
+  if (valido) aplicarTeclas(salvo.map((x) => ({ c: x.c.slice(0, 30), l: x.l.slice(0, 6) })));
+})();
+
+const rotuloDaTecla = (e) => {
+  if (e.key.length === 1) return e.key === ' ' ? 'Espaço' : e.key.toUpperCase();
+  return { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓' }[e.key] || e.code.replace(/^(Key|Digit|Numpad)/, '');
+};
+let capturaTecla = null; // { lane, aoMudar }
+
+function pararCaptura() {
+  if (!capturaTecla) return;
+  document.removeEventListener('keydown', aoCapturar, true);
+  capturaTecla = null;
+}
+function aoCapturar(e) {
+  if (!capturaTecla) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const { lane, aoMudar } = capturaTecla;
+  if (e.code === 'Escape') { setTimeout(() => { pararCaptura(); aoMudar(); }, 0); return; }
+  if (/^(Tab|Enter|Shift|Control|Alt|Meta|ContextMenu|CapsLock|F\d+)/.test(e.code)) return; // teclas reservadas
+  const atuais = ROTULO_TECLA.map((l, i) => ({ c: TECLAS_NOTA[i][0], l }));
+  const outra = TECLAS_NOTA.findIndex((t, i) => i !== lane && t.includes(e.code));
+  const novo = atuais.map((x) => ({ ...x }));
+  novo[lane] = { c: e.code, l: rotuloDaTecla(e) };
+  if (outra >= 0) novo[outra] = atuais[lane]; // troca com a faixa que já usava essa tecla
+  aplicarTeclas(novo);
+  gravarLocal(CHAVE_TECLAS, novo);
+  pararCaptura();
+  aoMudar();
+}
+
+/* Linha de botões "Suas teclas" para a tela de seleção e a de preparo. */
+function blocoTeclas() {
+  const caixa = el('div', { className: 'mg-teclas' });
+  const desenhar = () => {
+    const personalizado = lerLocal(CHAVE_TECLAS, null) !== null;
+    caixa.replaceChildren(
+      el('span', { className: 'dica' }, capturaTecla
+        ? `Aperte a nova tecla da faixa ${capturaTecla.lane + 1} (Esc cancela)…`
+        : 'Suas teclas (clique para mudar; também dá para tocar nas faixas):'),
+      el('div', { className: 'mg-teclas-lista' }, ...ROTULO_TECLA.map((l, i) => {
+        const b = el('button', { type: 'button', className: 'mg-tecla' + (capturaTecla?.lane === i ? ' ouvindo' : ''), onclick: () => {
+          pararCaptura();
+          capturaTecla = { lane: i, aoMudar: desenhar };
+          document.addEventListener('keydown', aoCapturar, true);
+          desenhar();
+        } }, capturaTecla?.lane === i ? '?' : l);
+        b.style.borderColor = COR_NOTA[i];
+        return b;
+      })),
+      personalizado ? el('button', { type: 'button', onclick: () => { pararCaptura(); aplicarTeclas(null); try { localStorage.removeItem(CHAVE_TECLAS); } catch { /* sem armazenamento */ } desenhar(); } }, 'Restaurar padrão') : null,
+    );
+  };
+  desenhar();
+  return caixa;
+}
 
 const caminhoSeguro = (p) => typeof p === 'string' && p.length < 200 && /^[\w\-. À-ÿ/]+$/.test(p) && !p.includes('..') && !p.startsWith('/');
 const urlMusica = (p) => 'musicas/' + p.split('/').map(encodeURIComponent).join('/');
@@ -104,7 +176,8 @@ function lerMapa(bruto, id) {
   }
   m.notas.sort((a, b) => a.t - b.t || a.lane - b.lane);
   if (m.audio && caminhoSeguro(pasta + m.audio)) m.audioUrl = urlMusica(pasta + m.audio);
-  if (m.video && caminhoSeguro(pasta + m.video)) m.videoUrl = urlMusica(pasta + m.video);
+  if (/^https:\/\/\S+$/i.test(m.video)) m.videoUrl = m.video; // vídeo hospedado fora do site
+  else if (m.video && caminhoSeguro(pasta + m.video)) m.videoUrl = urlMusica(pasta + m.video);
   return m;
 }
 
@@ -125,13 +198,14 @@ function carregarAudio(mapa) {
 function carregarVideo(mapa) {
   return new Promise((resolve) => {
     if (!mapa.videoUrl) { resolve(false); return; }
+    // Sem limite de tamanho nem de tempo: basta o primeiro quadro chegar, o restante é baixado enquanto toca.
     let pronto = false;
-    const fim = (ok) => { if (pronto) return; pronto = true; clearTimeout(espera); resolve(ok); };
-    const espera = setTimeout(() => fim(mgVideo.readyState >= 2), 15000);
+    const fim = (ok) => { if (pronto) return; pronto = true; resolve(ok); };
     mgVideo.addEventListener('loadeddata', () => fim(true), { once: true });
     mgVideo.addEventListener('error', () => fim(false), { once: true });
     mgVideo.loop = true;
     mgVideo.muted = true;
+    mgVideo.preload = 'auto';
     mgVideo.src = mapa.videoUrl;
     mgVideo.load();
   });
@@ -171,6 +245,7 @@ function abrirJanela(travado, nonce = '') {
 
 /* Fecha o jogo atual. "fechar" também fecha a janela. */
 function encerrar(fechar = true) {
+  pararCaptura();
   if (sessao) {
     cancelAnimationFrame(sessao.raf);
     sessao.cancelado = true;
@@ -193,6 +268,7 @@ function telaMensagem(titulo, mensagem, ...botoes) {
 
 mgDlg.addEventListener('cancel', (e) => {
   e.preventDefault();
+  if (capturaTecla) return; // Esc só cancela a escolha da tecla
   if (!sessao) { mgDlg.close(); return; }
   if (sessao.fase === 'jogando' || sessao.fase === 'contagem') pausar();
   else if (sessao.fase === 'pausa') retomar();
@@ -228,7 +304,7 @@ async function telaSelecao() {
   tela(
     el('img', { className: 'mg-banner', src: 'ui/musicabanner.webp', alt: '' }),
     el('h2', {}, 'Singing Machine'),
-    el('p', { className: 'dica' }, `Teclas: ${ROTULO_TECLA.join(' ')} (ou 1 a 5), ou toque nas 5 faixas.`),
+    blocoTeclas(),
     erro ? el('p', { className: 'mg-erro' }, erro) : null,
     !erro && !lista.length ? el('p', { className: 'dica' }, 'Nenhuma música na lista ainda.') : null,
     el('div', { className: 'mg-musicas' }, ...lista.map((m) => el('div', { className: 'mg-musica' },
@@ -291,6 +367,7 @@ function telaPronto() {
     el('p', { className: 'dica' }, [m.artista, `${m.notas.length} notas`, s.temVideo ? 'com vídeo' : ''].filter(Boolean).join(' · ')),
     s.travado ? el('p', {}, 'O administrador pediu que você jogue esta música. A janela só fecha depois que você terminar (vitória ou derrota).') : null,
     gravando ? el('p', { className: 'dica' }, 'Modo gravação: ouça a música e aperte as teclas nas batidas. No fim, você recebe as linhas prontas para colar no beatmap.') : null,
+    gravando ? null : blocoTeclas(),
     m.avisos.length ? el('p', { className: 'mg-erro' }, `Avisos do beatmap: ${m.avisos.slice(0, 3).join('; ')}${m.avisos.length > 3 ? '…' : ''}`) : null,
     el('div', { className: 'botoes' },
       botao(gravando ? 'Começar a gravar' : 'Começar', () => comecar(gravando), 'primario'),
@@ -572,131 +649,345 @@ function layout() {
   mgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
+/* Pista em perspectiva (como no Guitar Hero 3): "d" é a distância em segundos de queda
+   (0 = linha de acerto, 1 = fundo da pista). A posição vertical é linear na escala 1/(1+K·d). */
+const PERSPECTIVA_K = 1.7;
 function geometria() {
   const { w, h } = tamanho;
-  const larg = Math.min(w * 0.96, 520);
-  return { x0: (w - larg) / 2, larg, lw: larg / 5, hitY: h * 0.84, w, h };
+  const larg = Math.min(w * 0.9, 600);
+  return { cx: w / 2, larg, lw: larg / 5, hitY: h * 0.84, topY: h * 0.07, sFar: 1 / (1 + PERSPECTIVA_K), w, h };
+}
+const escalaDeD = (d) => 1 / (1 + PERSPECTIVA_K * Math.max(d, -0.3));
+const yDeEscala = (g, sc) => g.topY + ((g.hitY - g.topY) * (sc - g.sFar)) / (1 - g.sFar);
+const escalaDeY = (g, y) => Math.max(g.sFar, g.sFar + ((y - g.topY) / (g.hitY - g.topY)) * (1 - g.sFar));
+
+/* ---------- Medidor de estilo (inspirado no style meter do Devil May Cry 5) ---------- */
+
+const ESTILOS_COMBO = [
+  { l: 'D', nome: 'Dismal', min: 3, cor: '#9aa0a6' },
+  { l: 'C', nome: 'Crazy', min: 10, cor: '#5fc0ff' },
+  { l: 'B', nome: 'Badass', min: 20, cor: '#7be07b' },
+  { l: 'A', nome: 'Apocalyptic', min: 35, cor: '#ffd24a' },
+  { l: 'S', nome: 'Savage', min: 55, cor: '#ff9a3a' },
+  { l: 'SS', nome: 'Sick Style', min: 80, cor: '#ff5a3a' },
+  { l: 'SSS', nome: "Smokin' Sexy Style", min: 110, cor: '#ff2a4a' },
+];
+let mgFonteTitulo = '';
+
+function desenharEstilo(c, s, g, agora) {
+  mgFonteTitulo ||= getComputedStyle(document.documentElement).getPropertyValue('--titulo').trim() || 'Impact, sans-serif';
+  const e = (s.estilo ??= { idx: -1, subiu: 0, bump: 0, combo: 0, quebra: null });
+  let idx = -1;
+  for (let i = 0; i < ESTILOS_COMBO.length; i++) if (s.combo >= ESTILOS_COMBO[i].min) idx = i;
+  if (idx > e.idx && idx >= 0) e.subiu = agora;
+  if (s.combo > e.combo) e.bump = agora;
+  if (s.combo < e.combo && e.combo >= ESTILOS_COMBO[0].min) {
+    const anterior = ESTILOS_COMBO[Math.max(0, e.idx)];
+    e.quebra = { ...anterior, t0: agora };
+  }
+  e.idx = idx;
+  e.combo = s.combo;
+  const esc = limitar(g.h / 850, 0.6, 1.15);
+  const livre = g.w - (g.cx + g.larg / 2);
+  const cx = Math.min(g.w - 105 * esc, g.cx + g.larg / 2 + 30 + 100 * esc);
+  const cy = g.h * 0.3;
+  const compacto = livre < 150 * esc;
+  c.save();
+  c.globalAlpha = compacto ? 0.9 : 1;
+  c.translate(cx, cy);
+  c.scale(esc, esc);
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  const letra = (txt, cor, tamanho, extra = {}) => {
+    c.save();
+    c.transform(1, 0, -0.2, 1, 0, 0);
+    c.font = `700 italic ${tamanho}px ${mgFonteTitulo}`;
+    c.lineJoin = 'round';
+    c.lineWidth = tamanho * 0.12;
+    c.strokeStyle = '#120405';
+    c.strokeText(txt, 0, 0);
+    c.fillStyle = extra.sombra || '#0000';
+    if (extra.sombra) c.fillText(txt, 5, 5);
+    const gr = c.createLinearGradient(0, -tamanho * 0.5, 0, tamanho * 0.5);
+    gr.addColorStop(0, '#ffffff');
+    gr.addColorStop(0.45, cor);
+    gr.addColorStop(1, '#3a0a0a');
+    c.fillStyle = gr;
+    c.fillText(txt, 0, 0);
+    c.restore();
+  };
+  if (e.quebra) {
+    const k = (agora - e.quebra.t0) / 700;
+    if (k >= 1) e.quebra = null;
+    else {
+      for (const metade of [-1, 1]) {
+        c.save();
+        c.beginPath();
+        c.rect(-150, metade < 0 ? -150 : 0, 300, 150);
+        c.clip();
+        c.globalAlpha = (1 - k) * 0.9;
+        c.translate(metade * k * 26, metade * k * 40);
+        c.rotate(metade * k * 0.35);
+        letra(e.quebra.l, '#ff4a4a', 120, {});
+        c.restore();
+      }
+    }
+  }
+  if (idx >= 0) {
+    const r = ESTILOS_COMBO[idx];
+    const tSubiu = (agora - e.subiu) / 450;
+    const tBump = (agora - e.bump) / 160;
+    const escala = 1 + (tSubiu < 1 ? 0.55 * (1 - tSubiu) : 0) + (tBump < 1 ? 0.1 * (1 - tBump) : 0);
+    // faixas de fundo, no estilo "pincelada"
+    c.save();
+    c.transform(1, 0, -0.2, 1, 0, 0);
+    c.fillStyle = 'rgba(10,2,3,.55)';
+    c.fillRect(-120, -95, 240, 190);
+    c.fillStyle = r.cor + '55';
+    c.fillRect(-120, 78, 240, 6);
+    c.fillRect(-120, -95, 240, 3);
+    c.restore();
+    c.save();
+    c.scale(escala, escala);
+    if (tSubiu < 1) { c.shadowColor = r.cor; c.shadowBlur = 30 * (1 - tSubiu); }
+    letra(r.l, r.cor, r.l.length > 2 ? 104 : 124, { sombra: r.cor + '88' });
+    c.restore();
+    // nome do estilo
+    c.save();
+    c.transform(1, 0, -0.2, 1, 0, 0);
+    c.font = `700 italic ${r.nome.length > 12 ? 17 : 24}px ${mgFonteTitulo}`;
+    c.textBaseline = 'middle';
+    c.lineWidth = 4;
+    c.strokeStyle = '#120405';
+    c.strokeText(r.nome.toUpperCase() + '!', 0, 70);
+    c.fillStyle = '#fff';
+    c.fillText(r.nome.toUpperCase() + '!', 0, 70);
+    c.restore();
+    // medidor vertical (progresso até o próximo estilo)
+    const prox = ESTILOS_COMBO[idx + 1];
+    const prog = prox ? limitar((s.combo - r.min) / (prox.min - r.min), 0, 1) : 1;
+    c.save();
+    c.transform(1, 0, -0.2, 1, 0, 0);
+    const bx = 112;
+    c.fillStyle = 'rgba(0,0,0,.65)';
+    c.fillRect(bx, -80, 12, 160);
+    const seg = 16;
+    for (let i = 0; i < seg; i++) {
+      const cheio = i / seg < prog;
+      c.fillStyle = cheio ? r.cor : 'rgba(255,255,255,.12)';
+      c.fillRect(bx + 2, 76 - (i + 1) * (156 / seg), 8, 156 / seg - 2);
+    }
+    c.restore();
+  }
+  // contador de combo
+  if (s.combo >= 2) {
+    c.save();
+    c.textAlign = 'center';
+    c.font = `700 italic 46px ${mgFonteTitulo}`;
+    c.lineWidth = 6;
+    c.strokeStyle = '#120405';
+    const y = idx >= 0 ? 118 : 0;
+    const tBump = (agora - e.bump) / 160;
+    c.translate(0, y);
+    if (tBump < 1) c.scale(1 + 0.15 * (1 - tBump), 1 + 0.15 * (1 - tBump));
+    c.strokeText(String(s.combo), 0, 0);
+    c.fillStyle = '#fff';
+    c.fillText(String(s.combo), 0, 0);
+    c.font = `700 italic 16px ${mgFonteTitulo}`;
+    c.fillStyle = '#e8c27a';
+    c.strokeText(`COMBO · x${multiplicador(s.combo)}`, 0, 30);
+    c.fillText(`COMBO · x${multiplicador(s.combo)}`, 0, 30);
+    c.restore();
+  }
+  c.restore();
 }
 
 function desenhar() {
   const s = sessao;
   const g = geometria();
-  const { x0, larg, lw, hitY, w, h } = g;
+  const { cx, larg, lw, hitY, topY, sFar, w, h } = g;
+  const c = mgCtx;
   const agora = performance.now();
   const T = s.fase === 'contagem' ? tempoJogo() : s.audio ? s.ultimoT : 0;
-  mgCtx.clearRect(0, 0, w, h);
-  // Pista
-  mgCtx.fillStyle = 'rgba(0,0,0,.6)';
-  mgCtx.fillRect(x0, 0, larg, h);
+  const queda = s.mapa.queda;
+  const sBase = escalaDeY(g, h);
+  const xLado = (lado, sc) => cx + lado * (larg / 2) * sc; // lado: -1 esquerda, +1 direita
+  c.clearRect(0, 0, w, h);
+
+  // Pista em trapézio, esmaecendo no fundo
+  const grad = c.createLinearGradient(0, topY, 0, h);
+  grad.addColorStop(0, 'rgba(0,0,0,0)');
+  grad.addColorStop(0.35, 'rgba(0,0,0,.5)');
+  grad.addColorStop(1, 'rgba(0,0,0,.78)');
+  c.beginPath();
+  c.moveTo(xLado(-1, sFar), topY);
+  c.lineTo(xLado(1, sFar), topY);
+  c.lineTo(xLado(1, sBase), h);
+  c.lineTo(xLado(-1, sBase), h);
+  c.closePath();
+  c.fillStyle = grad;
+  c.fill();
+  // linhas das faixas e bordas
   for (let i = 0; i <= 5; i++) {
-    mgCtx.fillStyle = 'rgba(255,255,255,.12)';
-    mgCtx.fillRect(x0 + i * lw - 1, 0, 2, h);
+    const lado = (i - 2.5) / 2.5;
+    const borda = i === 0 || i === 5;
+    const lg = c.createLinearGradient(0, topY, 0, h);
+    lg.addColorStop(0, borda ? 'rgba(232,194,122,0)' : 'rgba(255,255,255,0)');
+    lg.addColorStop(0.5, borda ? 'rgba(232,194,122,.85)' : 'rgba(255,255,255,.2)');
+    lg.addColorStop(1, borda ? 'rgba(232,194,122,.95)' : 'rgba(255,255,255,.28)');
+    c.strokeStyle = lg;
+    c.lineWidth = borda ? 3 : 1.5;
+    c.beginPath();
+    c.moveTo(xLado(lado, sFar), topY);
+    c.lineTo(xLado(lado, sBase), h);
+    c.stroke();
   }
-  mgCtx.fillStyle = 'rgba(255,255,255,.18)';
-  mgCtx.fillRect(x0, hitY - 2, larg, 4);
-  // Alvos
+  // marcas de tempo que correm pela pista (batidas, ou segundos se não houver BPM)
+  const passo = s.mapa.bpm > 0 ? 60 / s.mapa.bpm : 1;
+  const origem = s.mapa.bpm > 0 ? s.mapa.offset : 0;
+  for (let k = Math.max(0, Math.ceil((T - 0.25 - origem) / passo)); origem + k * passo <= T + queda; k++) {
+    const d = (origem + k * passo - T) / queda;
+    const sc = escalaDeD(d);
+    const y = yDeEscala(g, sc);
+    c.strokeStyle = `rgba(255,255,255,${(k % 4 === 0 ? 0.22 : 0.1) * Math.min(1, (1 - d) * 2)})`;
+    c.lineWidth = k % 4 === 0 ? 2 : 1;
+    c.beginPath();
+    c.moveTo(xLado(-1, sc), y);
+    c.lineTo(xLado(1, sc), y);
+    c.stroke();
+  }
+  // linha de acerto
+  c.fillStyle = 'rgba(255,255,255,.3)';
+  c.fillRect(xLado(-1, 1), hitY - 2, larg, 4);
+
+  // Alvos (elipses, vistos em ângulo)
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
   for (let l = 0; l < 5; l++) {
-    const cx = x0 + l * lw + lw / 2;
+    const x = cx + (l - 2) * lw;
     const ativo = s.press[l] > 0;
     const brilho = Math.max(0, 1 - (agora - s.luzes[l]) / 220);
-    mgCtx.beginPath();
-    mgCtx.arc(cx, hitY, lw * 0.38, 0, Math.PI * 2);
-    mgCtx.fillStyle = ativo ? COR_NOTA[l] + 'cc' : `rgba(0,0,0,${0.55})`;
-    mgCtx.fill();
-    mgCtx.lineWidth = 3;
-    mgCtx.strokeStyle = COR_NOTA[l];
-    mgCtx.globalAlpha = 0.55 + 0.45 * Math.max(brilho, ativo ? 1 : 0);
-    mgCtx.stroke();
-    mgCtx.globalAlpha = 1;
-    mgCtx.fillStyle = ativo ? '#000' : '#ffffffcc';
-    mgCtx.font = `700 ${Math.round(lw * 0.3)}px system-ui, sans-serif`;
-    mgCtx.textAlign = 'center';
-    mgCtx.textBaseline = 'middle';
-    mgCtx.fillText(ROTULO_TECLA[l], cx, hitY);
+    c.beginPath();
+    c.ellipse(x, hitY, lw * 0.4, lw * 0.27, 0, 0, Math.PI * 2);
+    c.fillStyle = ativo ? COR_NOTA[l] + 'cc' : 'rgba(0,0,0,.6)';
+    c.fill();
+    c.lineWidth = 3;
+    c.strokeStyle = COR_NOTA[l];
+    c.globalAlpha = 0.55 + 0.45 * Math.max(brilho, ativo ? 1 : 0);
+    c.stroke();
+    c.globalAlpha = 1;
+    c.fillStyle = ativo ? '#000' : '#ffffffcc';
+    c.font = `700 ${Math.round(lw * 0.24)}px system-ui, sans-serif`;
+    c.fillText(ROTULO_TECLA[l], x, hitY + lw * 0.02);
   }
-  // Notas
-  const queda = s.mapa.queda;
-  const vel = (hitY + lw) / queda;
-  const lat = latenciaS();
+
+  // Notas: das mais distantes para as mais próximas
   if (!s.gravando) {
+    const visiveis = [];
     for (let i = s.ini; i < s.notas.length; i++) {
       const n = s.notas[i];
-      if (n.t - T > queda + 0.1) break;
-      const y = hitY - (n.t - T) * vel;
-      if (n.estado === 'acertada') continue;
-      const cx = x0 + n.lane * lw + lw / 2;
+      if (n.t - T > queda + 0.05) break;
+      if (n.estado !== 'acertada') visiveis.push(n);
+    }
+    for (let i = visiveis.length - 1; i >= 0; i--) {
+      const n = visiveis[i];
+      const d = (n.t - T) / queda;
+      const sc = escalaDeD(d);
+      const x = cx + (n.lane - 2) * lw * sc;
+      const y = yDeEscala(g, sc);
+      if (y > h + lw * sc) continue;
       const apagada = n.estado === 'perdida' || n.estado === 'solta';
+      const surge = Math.min(1, (1 - d) * 5); // entra suavemente no fundo da pista
       if (n.dur > 0) {
-        const topo = hitY - (n.t + n.dur - T) * vel;
-        const base = n.estado === 'segurando' ? Math.min(y, hitY) : y;
-        mgCtx.globalAlpha = apagada ? 0.25 : 0.75;
-        mgCtx.fillStyle = COR_NOTA[n.lane];
-        mgCtx.fillRect(cx - lw * 0.13, topo, lw * 0.26, Math.max(0, base - topo));
-        mgCtx.globalAlpha = 1;
+        const d1 = n.estado === 'segurando' ? 0 : d;
+        const d2 = Math.min(1, (n.t + n.dur - T) / queda);
+        if (d2 > d1) {
+          const s1 = escalaDeD(d1);
+          const s2 = escalaDeD(d2);
+          const y1 = yDeEscala(g, s1);
+          const y2 = yDeEscala(g, s2);
+          const x1 = cx + (n.lane - 2) * lw * s1;
+          const x2 = cx + (n.lane - 2) * lw * s2;
+          c.globalAlpha = (apagada ? 0.25 : 0.8) * Math.min(1, surge + 0.3);
+          c.fillStyle = COR_NOTA[n.lane];
+          c.beginPath();
+          c.moveTo(x1 - lw * 0.13 * s1, y1);
+          c.lineTo(x1 + lw * 0.13 * s1, y1);
+          c.lineTo(x2 + lw * 0.13 * s2, y2);
+          c.lineTo(x2 - lw * 0.13 * s2, y2);
+          c.closePath();
+          c.fill();
+          c.globalAlpha = 1;
+        }
       }
       if (n.estado === 'segurando') continue;
       const img = imagensNota[n.lane];
       if (!img?.complete || !img.naturalWidth) continue;
-      const escala = Math.min((lw * 0.84) / img.naturalWidth, (lw * 0.92) / img.naturalHeight);
+      const escala = Math.min((lw * 0.84) / img.naturalWidth, (lw * 0.92) / img.naturalHeight) * sc;
       const iw = img.naturalWidth * escala;
       const ih = img.naturalHeight * escala;
-      mgCtx.globalAlpha = apagada ? 0.3 : 1;
-      mgCtx.drawImage(img, cx - iw / 2, y - ih / 2, iw, ih);
-      mgCtx.globalAlpha = 1;
+      c.globalAlpha = (apagada ? 0.3 : 1) * surge;
+      c.drawImage(img, x - iw / 2, y - ih / 2, iw, ih);
+      c.globalAlpha = 1;
     }
   }
+
   // Brilho dos acertos
   s.efeitos = s.efeitos.filter((e) => agora - e.t0 < 350);
   for (const e of s.efeitos) {
     const k = (agora - e.t0) / 350;
-    mgCtx.beginPath();
-    mgCtx.arc(x0 + e.lane * lw + lw / 2, hitY, lw * (0.4 + k * 0.5), 0, Math.PI * 2);
-    mgCtx.strokeStyle = COR_NOTA[e.lane];
-    mgCtx.globalAlpha = 1 - k;
-    mgCtx.lineWidth = 4;
-    mgCtx.stroke();
-    mgCtx.globalAlpha = 1;
+    c.beginPath();
+    c.ellipse(cx + (e.lane - 2) * lw, hitY, lw * (0.42 + k * 0.5), lw * (0.28 + k * 0.33), 0, 0, Math.PI * 2);
+    c.strokeStyle = COR_NOTA[e.lane];
+    c.globalAlpha = 1 - k;
+    c.lineWidth = 4;
+    c.stroke();
+    c.globalAlpha = 1;
   }
-  mgCtx.textAlign = 'center';
-  mgCtx.textBaseline = 'middle';
   // Julgamento
   if (s.julgamento) {
     const k = (agora - s.julgamento.t0) / 700;
     if (k < 1) {
-      mgCtx.globalAlpha = 1 - k;
-      mgCtx.fillStyle = s.julgamento.cor;
-      mgCtx.font = `700 ${Math.round(lw * 0.32)}px system-ui, sans-serif`;
-      mgCtx.fillText(s.julgamento.texto, x0 + larg / 2, hitY - lw * 0.95 - k * 18);
-      mgCtx.globalAlpha = 1;
+      c.globalAlpha = 1 - k;
+      c.fillStyle = s.julgamento.cor;
+      c.font = `700 ${Math.round(lw * 0.3)}px system-ui, sans-serif`;
+      c.fillText(s.julgamento.texto, cx, hitY - lw * 1.15 - k * 18);
+      c.globalAlpha = 1;
     }
   }
+
   // Painel de status
   if (s.gravando) {
-    mgCtx.fillStyle = '#fff';
-    mgCtx.font = '700 20px system-ui, sans-serif';
-    mgCtx.fillText(`Gravando… ${Math.max(0, T).toFixed(1)} s · ${s.gravacao.length} teclas`, x0 + larg / 2, 34);
+    c.fillStyle = '#fff';
+    c.font = '700 20px system-ui, sans-serif';
+    c.fillText(`Gravando… ${Math.max(0, T).toFixed(1)} s · ${s.gravacao.length} teclas`, cx, 34);
   } else {
-    mgCtx.fillStyle = 'rgba(0,0,0,.55)';
-    mgCtx.fillRect(x0, 0, larg, 78);
-    mgCtx.fillStyle = '#fff';
-    mgCtx.font = '700 24px system-ui, sans-serif';
-    mgCtx.fillText(String(Math.round(s.pontos)), x0 + larg / 2, 22);
-    mgCtx.font = '600 14px system-ui, sans-serif';
-    mgCtx.fillStyle = '#e8c27a';
-    mgCtx.fillText(`Combo ${s.combo} · x${multiplicador(s.combo)}`, x0 + larg / 2, 46);
+    c.fillStyle = '#fff';
+    c.font = '700 26px system-ui, sans-serif';
+    c.lineWidth = 4;
+    c.strokeStyle = '#000';
+    c.strokeText(String(Math.round(s.pontos)), cx, 24);
+    c.fillText(String(Math.round(s.pontos)), cx, 24);
+    // medidor de energia da plateia (vertical, à esquerda)
     const pct = limitar(s.saude, 0, 100) / 100;
-    mgCtx.fillStyle = '#ffffff30';
-    mgCtx.fillRect(x0 + 12, 62, larg - 24, 8);
-    mgCtx.fillStyle = pct > 0.5 ? '#5fd35f' : pct > 0.25 ? '#e8c74a' : '#e8503a';
-    mgCtx.fillRect(x0 + 12, 62, (larg - 24) * pct, 8);
+    const mx = Math.max(8, cx - larg / 2 - 30);
+    const my0 = h * 0.2;
+    const alto = hitY - my0;
+    c.fillStyle = 'rgba(0,0,0,.6)';
+    c.fillRect(mx, my0, 14, alto);
+    c.fillStyle = pct > 0.5 ? '#5fd35f' : pct > 0.25 ? '#e8c74a' : '#e8503a';
+    c.fillRect(mx + 2, my0 + alto - (alto - 4) * pct - 2, 10, (alto - 4) * pct);
+    c.strokeStyle = 'rgba(232,194,122,.8)';
+    c.lineWidth = 2;
+    c.strokeRect(mx, my0, 14, alto);
+    desenharEstilo(c, s, g, agora);
   }
   // Contagem regressiva
   if (s.fase === 'contagem' && T < 0) {
-    mgCtx.fillStyle = '#fff';
-    mgCtx.font = '700 72px system-ui, sans-serif';
-    mgCtx.fillText(String(Math.ceil(-T)), x0 + larg / 2, h * 0.4);
+    c.fillStyle = '#fff';
+    c.font = '700 72px system-ui, sans-serif';
+    c.fillText(String(Math.ceil(-T)), cx, h * 0.4);
   }
-  void lat;
 }
 
 let mgUltimoQuadro = 0;
@@ -716,7 +1007,8 @@ function mgQuadro(agora) {
 function faixaDoPonto(e) {
   const g = geometria();
   const r = mgTela.getBoundingClientRect();
-  const l = Math.floor((e.clientX - r.left - g.x0) / g.lw);
+  const sc = escalaDeY(g, e.clientY - r.top);
+  const l = Math.floor((e.clientX - r.left - g.cx) / (sc * g.lw) + 2.5);
   return l >= 0 && l < 5 ? l : -1;
 }
 mgTela.addEventListener('pointerdown', (e) => {
@@ -785,10 +1077,10 @@ function renderAdminMinigames() {
     const estado = !f ? null : f.status === 'pendente' ? 'pendente' : f.resultado === 'vitoria' ? 'vitoria' : 'derrota';
     const caixa = el('input', { type: 'checkbox', checked: mg.marcados.has(c.uid) });
     caixa.addEventListener('change', () => { if (caixa.checked) mg.marcados.add(c.uid); else mg.marcados.delete(c.uid); });
-    return el('label', { className: 'mg-jogador' }, caixa,
-      el('span', { className: 'quem' }, el('strong', {}, c.nome), el('small', {}, c.email)),
+    return el('label', { className: 'mg-jogador', title: c.email }, caixa,
+      el('span', { className: 'quem' }, el('strong', {}, c.nome)),
       estado ? el('span', { className: `mg-estado ${estado}` }, ROTULO_ESTADO[estado] + (f.status === 'concluido' && typeof f.pontos === 'number' ? ` · ${Math.round(f.pontos)} pts` : '')) : null,
-      f ? botao(f.status === 'pendente' ? 'Cancelar' : 'Limpar', (ev) => { ev.preventDefault(); mg.acesso.cancelar(c.uid); }) : null);
+      f ? el('button', { type: 'button', className: 'mg-x', title: f.status === 'pendente' ? 'Cancelar convocação' : 'Limpar resultado', 'aria-label': 'Limpar', onclick: (ev) => { ev.preventDefault(); mg.acesso.cancelar(c.uid); } }, '✕') : null);
   }));
 }
 
@@ -872,3 +1164,28 @@ Object.assign(window.App, {
 });
 
 renderAba();
+
+/* ---------- Abas da administração (Cena, Contas, Combates, Minigames) ---------- */
+
+(() => {
+  const barra = $('#abasAdmin');
+  const abas = [...barra.querySelectorAll('button')];
+  const CHAVE = 'limbus.adminAba';
+  let atual = lerLocal(CHAVE, 'painelCena');
+  const painelDe = (b) => document.getElementById(b.dataset.alvo);
+  function atualizar() {
+    const disponiveis = abas.filter((b) => !painelDe(b).hidden);
+    barra.hidden = !disponiveis.length;
+    if (!disponiveis.some((b) => b.dataset.alvo === atual)) atual = disponiveis[0]?.dataset.alvo ?? atual;
+    for (const b of abas) {
+      const ok = !painelDe(b).hidden;
+      b.hidden = !ok;
+      b.setAttribute('aria-selected', String(ok && b.dataset.alvo === atual));
+      painelDe(b).classList.toggle('aba-oculta', b.dataset.alvo !== atual);
+    }
+  }
+  for (const b of abas) b.addEventListener('click', () => { atual = b.dataset.alvo; gravarLocal(CHAVE, atual); atualizar(); });
+  const obs = new MutationObserver(atualizar);
+  for (const b of abas) obs.observe(painelDe(b), { attributes: true, attributeFilter: ['hidden'] });
+  atualizar();
+})();

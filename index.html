@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=36">
+  <link rel="stylesheet" href="style.css?v=38">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -102,6 +102,12 @@
       </div>
     </div>
     </div>
+    <nav class="abas-admin" id="abasAdmin" role="tablist" aria-label="Administração" hidden>
+      <button type="button" role="tab" data-alvo="painelCena">Cena</button>
+      <button type="button" role="tab" data-alvo="painelAlheias">Contas</button>
+      <button type="button" role="tab" data-alvo="painelCombates">Combates</button>
+      <button type="button" role="tab" data-alvo="painelMinigames">Minigames</button>
+    </nav>
     <div class="painel" id="painelCena" hidden>
       <h2>Cena (administrador)</h2>
       <p class="dica">Escolha quais tokens aparecem na Cena. Nos seus IDs, defina também o que os jogadores veem.</p>
@@ -113,22 +119,19 @@
       <div id="listaAlheias"></div>
     </div>
     <div class="painel" id="painelMinigames" hidden>
-      <h2>Minigames (administrador)</h2>
-      <p class="dica">Marque os jogadores e force-os a jogar. A janela só fecha depois que o jogador terminar a música (vitória ou derrota). A aba também pode ser bloqueada para todos pelo botão na própria aba.</p>
+      <div class="mg-cab"><h2>Minigames</h2><button type="button" id="btnEditorMapas" hidden>Editor de beatmaps</button></div>
       <p id="avisoMinigames" class="erro" role="status"></p>
-      <div class="linha-form">
-        <label class="campo">Minigame
-          <select id="mgForcarJogo"><option value="singing">Singing Machine</option></select>
-        </label>
-        <label class="campo cresce">Música
-          <select id="mgForcarMusica"></select>
-        </label>
-        <button type="button" id="mgRecarregar">Recarregar lista</button>
-        <button type="button" id="btnEditorMapas" hidden>Editor de beatmaps</button>
+      <div class="mg-barra">
+        <select id="mgForcarJogo" aria-label="Minigame"><option value="singing">Singing Machine</option></select>
+        <select id="mgForcarMusica" aria-label="Música"></select>
+        <button type="button" id="mgRecarregar" title="Recarregar a lista de músicas" aria-label="Recarregar a lista de músicas">↻</button>
         <button type="button" class="primario" id="mgForcar">Forçar marcados</button>
       </div>
-      <div class="acoes-lista"><button type="button" id="mgTodos">Marcar todos</button><button type="button" id="mgNenhum">Desmarcar</button></div>
+      <div class="mg-lista-cab"><span>Jogadores</span><span class="acoes-lista"><button type="button" id="mgTodos">Todos</button><button type="button" id="mgNenhum">Nenhum</button></span></div>
       <div id="mgJogadores" class="mg-jogadores"></div>
+      <details class="mg-ajuda"><summary>Como funciona</summary>
+        <p class="dica">Marque os jogadores e force-os a jogar: a janela deles só fecha depois que terminarem a música (vitória ou derrota). A aba "Treinar Minigames" também pode ser bloqueada para todos pelo botão dentro dela.</p>
+      </details>
     </div>
     <div class="painel" id="painelCombates" hidden>
       <h2>Combates</h2>
@@ -446,11 +449,11 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=36"></script>
-  <script src="inicio.js?v=36"></script>
-  <script src="indice.js?v=36"></script>
-  <script src="minigames.js?v=36"></script>
-  <script src="editor-mapas.js?v=36"></script>
-  <script type="module" src="nuvem.js?v=36"></script>
+  <script src="script.js?v=38"></script>
+  <script src="inicio.js?v=38"></script>
+  <script src="indice.js?v=38"></script>
+  <script src="minigames.js?v=38"></script>
+  <script src="editor-mapas.js?v=38"></script>
+  <script type="module" src="nuvem.js?v=38"></script>
 </body>
 </html>

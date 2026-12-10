@@ -802,3 +802,27 @@ dialog#editorMapa::backdrop { background: #000; }
 .em-scrub { width: 100%; }
 #emLateral .mg-gravacao { min-height: 100px; }
 @media (max-width: 860px) { dialog#editorMapa[open] { grid-template-columns: 1fr; grid-template-rows: 60% 40%; } #emLateral { border-left: 0; border-top: 2px solid #a87945; } }
+.mg-teclas { display: grid; gap: 6px; justify-items: center; }
+.mg-teclas-lista { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.mg-tecla { min-width: 44px; height: 44px; font: 700 1.1rem system-ui, sans-serif; border-width: 3px; border-style: solid; }
+.mg-tecla.ouvindo { background: var(--destaque); color: #000; }
+
+/* ---------- Administração em abas ---------- */
+.abas-admin { display: flex; gap: 4px; margin-top: 16px; border-bottom: 2px solid #a87945; flex-wrap: wrap; }
+.abas-admin[hidden], .abas-admin button[hidden] { display: none; }
+.abas-admin button { border-bottom: 0; padding: 6px 16px; font: 700 .95rem var(--titulo); text-transform: uppercase; letter-spacing: .05em; background: #140a07; color: var(--fraco); }
+.abas-admin button[aria-selected="true"] { background: #2a1810; color: var(--destaque); border-color: #a87945; }
+.abas-admin ~ .painel { margin-top: 0; border-top: 0; }
+.painel.aba-oculta { display: none !important; }
+.mg-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.mg-cab h2 { margin: 0; }
+.mg-barra { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+.mg-barra select { flex: 1 1 150px; min-width: 0; }
+.mg-lista-cab { display: flex; justify-content: space-between; align-items: center; font-size: .8rem; color: var(--fraco); text-transform: uppercase; letter-spacing: .06em; margin-top: 6px; }
+.mg-lista-cab button, .mg-x { padding: 1px 8px; font-size: .78rem; }
+.mg-jogadores { grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 4px; margin-top: 4px; }
+.mg-jogador { padding: 3px 8px; gap: 6px; flex-wrap: nowrap; font-size: .88rem; }
+.mg-jogador .quem { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mg-estado { font-size: .72rem; padding: 0 6px; white-space: nowrap; }
+.mg-ajuda { margin-top: 8px; font-size: .85rem; }
+.mg-ajuda summary { cursor: pointer; color: var(--fraco); }
