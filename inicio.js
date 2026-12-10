@@ -50,10 +50,16 @@ function sortearCuriosidade() {
 
 const cenaCfg = { itens: [], remotos: new Map() }; // itens do documento; cartões de token de cada jogador
 const abreviar = (e) => ({ n: e.nome, c: e.contador, p: e.potencia });
+/* Ataques do token: só o necessário para as lutas decorativas da Cena (nome, tipo, afinidade e poder). */
+const resumirAtaques = (f, comNome = true) => (f.ataques || []).filter((a) => a.tipo).slice(0, 30)
+  .map((a) => ({ n: comNome ? texto(a.nome).slice(0, 40) : '', t: a.tipo, f: a.afinidade || '', p: a.poder || '' }));
+const limparAtaques = (lista) => (Array.isArray(lista) ? lista : []).slice(0, 30).filter((a) => a && Object.hasOwn(TIPOS, a.t)).map((a) => ({
+  n: texto(a.n).slice(0, 40), t: a.t, f: Object.hasOwn(AFINIDADES, a.f) ? a.f : '', p: PODERES.includes(String(a.p)) ? String(a.p) : '',
+}));
 
 /* Cartão público de token de uma ficha: tudo o que os outros jogadores podem ver dela. */
 const cartaoToken = (f, jogador) => JSON.stringify({
-  f: f.id, nome: f.nome, jogador, token: f.token, efeitos: f.efeitos.map(abreviar),
+  f: f.id, nome: f.nome, jogador, token: f.token, efeitos: f.efeitos.map(abreviar), a: resumirAtaques(f),
 });
 
 const tokensAlheios = new Map(); // uid/id -> cartão publicado pelo administrador
@@ -146,6 +152,7 @@ async function montarItensCena() {
     else item.sil = await silhueta(f.token);
     if (item.vn) { item.nome = f.nome; item.jogador = acessoCena.meuNome; }
     if (item.ve) item.efeitos = f.efeitos.map(abreviar);
+    item.at = resumirAtaques(f, item.rev); // token oculto não revela os nomes dos ataques
     saida.push(item);
   }
   return saida;
@@ -298,7 +305,7 @@ function dadosDoItem(it) {
     const c = cenaCfg.remotos.get(it.uid + '_' + it.f);
     return c ? {
       nome: c.nome || 'ID sem nome', jogador: c.jogador || '', imagem: { uid: it.uid, id: c.token },
-      efeitos: c.efeitos, oculto: false,
+      efeitos: c.efeitos, ataques: c.ataques, oculto: false,
     } : null;
   }
   return {
@@ -306,6 +313,7 @@ function dadosDoItem(it) {
     jogador: it.vn ? it.jogador || '' : null,
     imagem: it.rev ? { uid: it.uid, id: it.token } : { dados: it.sil },
     efeitos: it.ve ? it.efeitos || [] : null,
+    ataques: limparAtaques(it.at),
     oculto: !it.rev,
   };
 }
@@ -341,10 +349,11 @@ function criarToken(it, ehDoce = false) {
   const sombra = el('div', { className: 'sombra' });
   const img = el('img', { alt: '', draggable: false });
   const corpo = el('div', { className: 'corpo' }, img);
-  const raiz = el('div', { className: 'token entrando' + (ehDoce ? ' doce' : '') }, sombra, corpo, dica, exclama);
+  const anuncio = el('div', { className: 'anuncio' });
+  const raiz = el('div', { className: 'token entrando' + (ehDoce ? ' doce' : '') }, sombra, corpo, dica, exclama, anuncio);
   const alvo = sortearAlvo();
   const t = {
-    id: it.i, raiz, corpo, img, sombra, dica, exclama, doce: ehDoce, dados: null, chaveImagem: '',
+    id: it.i, raiz, corpo, img, sombra, dica, exclama, anuncio, doce: ehDoce, dados: null, chaveImagem: '',
     x: alvo.x, y: alvo.y, z: 0, vx: 0, vy: 0, vz: 0, alvo: sortearAlvo(), espera: Math.random() * 2,
     modo: 'anda', proxSocial: performance.now() / 1000 + (4 + Math.random() * 8) / FREQ_SOCIAL, fase: Math.random() * 6.28, giro: 0, altura: 0, toque: null, movimento: 0,
   };
@@ -801,17 +810,78 @@ function resultadoAjuda(ajudante, triste, relogio) {
 
 /* ---- ataques decorativos: o alvo é rebatido para longe ---- */
 
-function atacar(a, b, relogio) {
-  const tipo = sorteia(Object.keys(ATAQUES));
-  balao(a, 'raiva', 1.5);
-  a.modo = 'vai';
-  a.meta = { tok: b, dist: 1.5, ate: relogio + 7, velo: 8.5, aoChegar: (r) => golpear(a, b, tipo, r) };
+const TIPO_GOLPE = { Cortante: 'corte', Contundente: 'contundente', Perfurante: 'perfurante' };
+const TIPOS_DEFESA = ['Esquiva', 'Contra-Ataque', 'Guarda'];
+const CHANCE_DEFESA = 0.6;
+const ataquesDe = (t) => t.dados?.ataques || [];
+
+/* Mostra, sobre o token, a moldura (afinidade e poder), o símbolo do tipo e o nome do ataque usado. */
+function anunciar(t, atq, seg = 1.9) {
+  const icone = atq.f && atq.p
+    ? iconeAtaque({ afinidade: atq.f, poder: atq.p, tipo: atq.t })
+    : el('div', { className: 'icone-ataque' }, el('img', { className: 'simbolo solo', src: arquivoIcone(TIPOS[atq.t]), alt: '' }));
+  t.anuncio.replaceChildren(el('div', { className: 'anuncio-ataque' }, icone, el('span', {}, atq.n || '???')));
+  t.anuncioAte = performance.now() / 1000 + seg;
 }
 
-function golpear(a, b, tipo, relogio) {
+/* Só ataca (corte, contundente, perfuração) quem tem um ataque desse tipo na ficha. */
+function atacar(a, b, relogio) {
+  const armas = ataquesDe(a).filter((x) => TIPO_GOLPE[x.t]);
+  if (!armas.length) { balao(a, 'raiva', 1.5); return; }
+  const arma = sorteia(armas);
+  const tipo = TIPO_GOLPE[arma.t];
+  balao(a, 'raiva', 1.5);
+  a.modo = 'vai';
+  a.meta = { tok: b, dist: 1.5, ate: relogio + 7, velo: 8.5, aoChegar: (r) => golpear(a, b, tipo, r, arma) };
+}
+
+function golpear(a, b, tipo, relogio, arma) {
   if (tokensCena.get(b.id) !== b || ['voa', 'segurado'].includes(b.modo)) return;
+  anunciar(a, arma);
+  // Quem tem Esquiva, Contra-Ataque ou Guarda nos ataques pode se defender.
+  const defesas = ataquesDe(b).filter((x) => TIPOS_DEFESA.includes(x.t));
+  if (defesas.length && Math.random() < CHANCE_DEFESA) { defender(a, b, sorteia(defesas), tipo, relogio); return; }
   golpeVisual(tipo, a, b);
   somToken(sorteia(ATAQUES[tipo]), 0.8);
+  arremessar(a, b, relogio);
+}
+
+/* Defesa: esquiva (pula para o lado), guarda (aguenta e escorrega) ou contra-ataque (devolve o golpe). */
+function defender(a, b, def, tipo, relogio) {
+  anunciar(b, def);
+  a.modo = 'anda';
+  a.espera = 1.2;
+  const dx = (b.x - a.x) * AW;
+  const dy = (b.y - a.y) * AD;
+  const d = Math.hypot(dx, dy) || 1;
+  const lado = Math.random() < 0.5 ? 1 : -1;
+  const reacao = (forcaX, forcaY, dur) => { b.reacao = { tipo: def.t, ate: relogio + dur, dur, vx: forcaX / AW, vy: forcaY / AD }; b.espera = Math.max(b.espera || 0, dur + 0.4); };
+  if (def.t === 'Esquiva') {
+    reacao((-dy / d) * 7 * lado, (dx / d) * 7 * lado, 0.55);
+    balao(b, 'estrela', 1.5);
+    somToken('hit', 0.2);
+  } else if (def.t === 'Guarda') {
+    golpeVisual(tipo, a, b);
+    somToken(sorteia(ATAQUES.contundente), 0.45);
+    reacao((dx / d) * 3, (dy / d) * 3, 0.5);
+    balao(b, 'atencao', 1.5);
+  } else {
+    golpeVisual(tipo, a, b);
+    somToken(sorteia(ATAQUES[tipo]), 0.5);
+    reacao((-dx / d) * 2, (-dy / d) * 2, 0.4);
+    balao(b, 'raiva', 1.5);
+    depois(0.35, (r) => {
+      if (tokensCena.get(a.id) !== a || tokensCena.get(b.id) !== b || ['voa', 'segurado'].includes(a.modo)) return;
+      const contra = sorteia(Object.keys(ATAQUES));
+      golpeVisual(contra, b, a);
+      somToken(sorteia(ATAQUES[contra]), 0.8);
+      arremessar(b, a, r);
+    });
+  }
+}
+
+/* O alvo é rebatido para longe, fica atordoado e pode ficar com raiva de quem bateu. */
+function arremessar(a, b, relogio) {
   const dx = (b.x - a.x) * AW;
   const dy = (b.y - a.y) * AD;
   const d = Math.hypot(dx, dy) || 1;
@@ -823,6 +893,7 @@ function golpear(a, b, tipo, relogio) {
   b.dirGiro = Math.sign(b.vx) || 1;
   b.modo = 'voa';
   b.meta = null;
+  b.reacao = null;
   b.colide = relogio + 0.3;
   b.lance = { origem: a, strike: false };
   a.modo = 'anda';
@@ -1052,6 +1123,20 @@ function moverToken(t, dt, W, H, relogio) {
       t.espera = 0.6;
     }
   }
+  if (t.reacao) {
+    const r = t.reacao;
+    if (relogio >= r.ate || ['voa', 'caido', 'segurado'].includes(t.modo)) t.reacao = null;
+    else {
+      const k = 1 - (r.ate - relogio) / r.dur;
+      t.x = limitar(t.x + r.vx * dt, 0.02, 0.98);
+      t.y = limitar(t.y + r.vy * dt, 0.02, 0.98);
+      const queda = Math.pow(0.5, dt / 0.18);
+      r.vx *= queda;
+      r.vy *= queda;
+      if (r.tipo === 'Guarda') balanco = Math.sin(relogio * 60) * 3;
+      else pulo = Math.sin(k * Math.PI) * H * (r.tipo === 'Esquiva' ? 0.06 : 0.03);
+    }
+  }
   if (t.modo !== 'voa' && t.modo !== 'caido') {
     const base = Math.round(t.giro / 360) * 360;
     t.giro = Math.abs(t.giro - base) < 0.2 ? 0 : t.giro + (base - t.giro) * Math.min(1, dt * 12);
@@ -1078,6 +1163,9 @@ function moverToken(t, dt, W, H, relogio) {
     t.balaoVis = mostra;
     t.exclama.classList.toggle('visivel', mostra);
   }
+  const mostraA = relogio < (t.anuncioAte || 0);
+  if (mostraA !== t.anuncioVis) { t.anuncioVis = mostraA; t.anuncio.classList.toggle('visivel', mostraA); }
+  if (mostraA) t.anuncio.style.transform = `translate(0px, -${(altura * escala + 68 * limitar(escala * 1.15, 0.55, 1.3)).toFixed(0)}px) scale(${limitar(escala * 1.15, 0.55, 1.3).toFixed(2)})`;
   if (mostra) t.exclama.style.transform = `translate(0px, -${(altura * escala + 8).toFixed(0)}px) scale(${limitar(escala * 1.15, 0.55, 1.3).toFixed(2)})`;
 }
 requestAnimationFrame(quadroCena);
@@ -1257,6 +1345,7 @@ Object.assign(window.App, {
         if (!idImagem(c.token)) continue;
         cenaCfg.remotos.set(id, {
           uid, f: texto(c.f), nome: texto(c.nome).slice(0, 100), jogador: texto(c.jogador).slice(0, 100), token: c.token,
+          ataques: limparAtaques(c.a),
           efeitos: (Array.isArray(c.efeitos) ? c.efeitos : []).slice(0, 40).map((e) => ({
             n: texto(e.n).slice(0, 80), c: Math.max(0, Math.trunc(Number(e.c) || 0)), p: Math.max(0, Math.trunc(Number(e.p) || 0)),
           })),

@@ -54,9 +54,27 @@ async function iniciar() {
 
   let cancelar = null;
 
+  /* Nome da conta: vem do Google/GitHub a cada entrada e é regravado no perfil (usuarios/{uid}). */
+  let nomeFresco = null; // nome informado pelo provedor no login que acabou de acontecer
+  let acessoAtual = null; // { uid, email, ehAdmin } depois que o acesso foi liberado
+  const nomeDoProvedor = (u) => (u.providerData || []).find((p) => p?.displayName)?.displayName || '';
+  const aplicarNome = (usuario, nome) => {
+    nomeConta = nome || usuario.email.split('@')[0];
+    $('#usuario').textContent = `${nome || usuario.email} · ${acessoAtual.email} · ${acessoAtual.ehAdmin ? 'Administrador' : 'Jogador'}`;
+    db.setDoc(db.doc(banco, 'usuarios', usuario.uid), { email: acessoAtual.email, nome: nome.slice(0, 100) })
+      .catch((erro) => console.warn('Perfil não salvo:', erro.code));
+    if (nome && usuario.displayName !== nome) authSdk.updateProfile(usuario, { displayName: nome }).catch(() => {});
+  };
+
   const entrar = async (provedor) => {
     try {
-      await authSdk.signInWithPopup(auth, provedor);
+      const resultado = await authSdk.signInWithPopup(auth, provedor);
+      const perfil = authSdk.getAdditionalUserInfo(resultado)?.profile;
+      const nome = String(perfil?.name || perfil?.login || '').trim();
+      if (nome) {
+        nomeFresco = { uid: resultado.user.uid, nome };
+        if (acessoAtual && auth.currentUser?.uid === resultado.user.uid) aplicarNome(resultado.user, nome);
+      }
     } catch (erro) {
       console.error(erro);
       aviso(MENSAGENS[erro.code] || 'Não foi possível entrar (' + erro.code + ').');
@@ -66,6 +84,8 @@ async function iniciar() {
   $('#btnGithub').addEventListener('click', () => entrar(new authSdk.GithubAuthProvider()));
   const sair = async () => {
     App.sairNuvem(); // envia o que estiver pendente antes de encerrar a sessão
+    acessoAtual = null;
+    nomeFresco = null;
     await authSdk.signOut(auth);
   };
   $('#btnSair').addEventListener('click', sair);
@@ -118,11 +138,10 @@ async function iniciar() {
       }
       // Aceita o campo como boolean ou como texto "true", engano comum no Console.
       const ehAdmin = [true, 'true'].includes(permissao.data()?.admin);
-      nomeConta = usuario.displayName || email.split('@')[0];
-      $('#usuario').textContent = `${usuario.displayName || email} · ${email} · ${ehAdmin ? 'Administrador' : 'Jogador'}`;
-      // Perfil usado pelo administrador para saber de quem é cada ficha.
-      db.setDoc(db.doc(banco, 'usuarios', usuario.uid), { email, nome: (usuario.displayName || '').slice(0, 100) })
-        .catch((erro) => console.warn('Perfil não salvo:', erro.code));
+      // Perfil usado pelo administrador para saber de quem é cada ficha. O nome do provedor (Google ou
+      // GitHub) tem prioridade, para acompanhar mudanças feitas na conta de origem.
+      acessoAtual = { uid: usuario.uid, email, ehAdmin };
+      aplicarNome(usuario, (nomeFresco?.uid === usuario.uid ? nomeFresco.nome : '') || nomeDoProvedor(usuario) || usuario.displayName || '');
       cancelar = sincronizar(usuario.uid, ehAdmin);
     } catch (erro) {
       console.error(erro);

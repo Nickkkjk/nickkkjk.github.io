@@ -826,3 +826,11 @@ dialog#editorMapa::backdrop { background: #000; }
 .mg-estado { font-size: .72rem; padding: 0 6px; white-space: nowrap; }
 .mg-ajuda { margin-top: 8px; font-size: .85rem; }
 .mg-ajuda summary { cursor: pointer; color: var(--fraco); }
+
+/* Anúncio do ataque usado na Cena (moldura da afinidade + símbolo do tipo + nome) */
+.token .anuncio { position: absolute; left: 0; top: 0; width: 0; height: 0; display: none; transform-origin: 0 0; pointer-events: none; z-index: 7; }
+.token .anuncio.visivel { display: block; }
+.token.doce .anuncio { display: none; }
+.anuncio-ataque { position: absolute; left: 0; bottom: 0; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 2px 10px 2px 2px; background: #000d; border: 1px solid #a87945; white-space: nowrap; font: 700 .85rem var(--titulo); text-transform: uppercase; letter-spacing: .04em; color: var(--destaque); animation: balao-pop .3s cubic-bezier(.3, 1.7, .5, 1); }
+.anuncio-ataque .icone-ataque { width: 38px; height: 38px; }
+.icone-ataque .simbolo.solo { width: 70%; height: 70%; left: 15%; top: 15%; }
