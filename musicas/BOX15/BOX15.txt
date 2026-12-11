@@ -1,0 +1,8 @@
+# Beatmap do Singing Machine (gerado pelo editor)
+titulo: BOX 15 (DANGANRONPA)
+artista: Masafumi Takada
+audio: BOX15.mp3
+bpm: 130
+queda: 2
+
+# tempo(s)  notas  [:duração(s)]
