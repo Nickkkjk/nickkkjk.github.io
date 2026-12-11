@@ -2,7 +2,7 @@
 titulo: BOX 15 (DANGANRONPA)
 artista: Masafumi Takada
 audio: BOX15.webm
-video: mmusicas/BOX15/monokuma.gif
+video: mmusicas/BOX15/monokuma.webm
 bpm: 130
 queda: 2
 
