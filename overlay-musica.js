@@ -189,7 +189,7 @@ function desenharPista(T, ref) {
       const d = (origem + k * passo - T) / queda;
       const sc = escalaDeD(d);
       const y = yDe(sc);
-      c.strokeStyle = `rgba(255,255,255,${(k % 4 === 0 ? 0.22 : 0.1) * Math.min(1, (1 - d) * 2)})`;
+      c.strokeStyle = `rgba(255,255,255,${(k % 4 === 0 ? 0.22 : 0.1) * limitar((1 - d) * 2, 0, 1)})`;
       c.lineWidth = k % 4 === 0 ? 2 : 1;
       c.beginPath();
       c.moveTo(xLado(-1, sc), y);
@@ -220,7 +220,7 @@ function desenharPista(T, ref) {
     const sc = escalaDeD(d);
     const x = cx + (n.lane - 2) * lw * sc;
     const y = yDe(sc);
-    const surge = Math.min(1, (1 - d) * 5);
+    const surge = limitar((1 - d) * 4, 0, 1);
     if (n.dur > 0) {
       const d1 = Math.max(d, 0);
       const d2 = Math.min(1, (n.t + n.dur - T) / queda);
@@ -231,7 +231,7 @@ function desenharPista(T, ref) {
         const y2 = yDe(s2);
         const x1 = cx + (n.lane - 2) * lw * s1;
         const x2 = cx + (n.lane - 2) * lw * s2;
-        c.globalAlpha = 0.8 * Math.min(1, surge + 0.3);
+        c.globalAlpha = 0.8 * surge;
         c.fillStyle = COR_NOTA[n.lane];
         c.beginPath();
         c.moveTo(x1 - lw * 0.13 * s1, y1);

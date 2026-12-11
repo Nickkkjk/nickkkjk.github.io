@@ -667,6 +667,17 @@ const escalaDeD = (d) => 1 / (1 + PERSPECTIVA_K * Math.max(d, -0.3));
 const yDeEscala = (g, sc) => g.topY + ((g.hitY - g.topY) * (sc - g.sFar)) / (1 - g.sFar);
 const escalaDeY = (g, y) => Math.max(g.sFar, g.sFar + ((y - g.topY) / (g.hitY - g.topY)) * (1 - g.sFar));
 
+/* Notas longas que o jogador está segurando agora, uma por faixa. */
+function visiveisSegurando(s) {
+  const lista = [];
+  for (let i = s.ini; i < s.notas.length; i++) {
+    const n = s.notas[i];
+    if (n.estado === 'segurando' && s.press[n.lane] > 0 && !lista.some((x) => x.lane === n.lane)) lista.push(n);
+    else if (n.t > (s.ultimoT ?? 0) + 0.5) break;
+  }
+  return lista;
+}
+
 /* ---------- Medidor de estilo (inspirado no style meter do Devil May Cry 5) ---------- */
 
 const ESTILOS_COMBO = [
@@ -678,6 +689,8 @@ const ESTILOS_COMBO = [
   { l: 'SS', nome: 'Sick Style', min: 80, cor: '#ff5a3a' },
   { l: 'SSS', nome: "Smokin' Sexy Style", min: 110, cor: '#ff2a4a' },
 ];
+/* Opacidade de uma nota conforme a distância (d: 1 = fundo da pista, 0 = linha de acerto); nunca negativa. */
+const fadeFundo = (d) => { const k = limitar((1 - d) * 4, 0, 1); return k * k * (3 - 2 * k); };
 let mgFonteTitulo = '';
 
 function desenharEstilo(c, s, g, agora) {
@@ -855,7 +868,7 @@ function desenhar() {
     const d = (origem + k * passo - T) / queda;
     const sc = escalaDeD(d);
     const y = yDeEscala(g, sc);
-    c.strokeStyle = `rgba(255,255,255,${(k % 4 === 0 ? 0.22 : 0.1) * Math.min(1, (1 - d) * 2)})`;
+    c.strokeStyle = `rgba(255,255,255,${(k % 4 === 0 ? 0.22 : 0.1) * limitar((1 - d) * 2, 0, 1)})`;
     c.lineWidth = k % 4 === 0 ? 2 : 1;
     c.beginPath();
     c.moveTo(xLado(-1, sc), y);
@@ -901,9 +914,9 @@ function desenhar() {
       const sc = escalaDeD(d);
       const x = cx + (n.lane - 2) * lw * sc;
       const y = yDeEscala(g, sc);
-      if (y > h + lw * sc) continue;
+      if (n.dur <= 0 && y > h + lw * sc) continue; // a barra de uma nota longa continua visível mesmo com a cabeça fora da tela
       const apagada = n.estado === 'perdida' || n.estado === 'solta';
-      const surge = Math.min(1, (1 - d) * 5); // entra suavemente no fundo da pista
+      const surge = fadeFundo(d); // entra suavemente no fundo da pista
       if (n.dur > 0) {
         const d1 = n.estado === 'segurando' ? 0 : d;
         const d2 = Math.min(1, (n.t + n.dur - T) / queda);
@@ -914,8 +927,16 @@ function desenhar() {
           const y2 = yDeEscala(g, s2);
           const x1 = cx + (n.lane - 2) * lw * s1;
           const x2 = cx + (n.lane - 2) * lw * s2;
-          c.globalAlpha = (apagada ? 0.25 : 0.8) * Math.min(1, surge + 0.3);
-          c.fillStyle = COR_NOTA[n.lane];
+          // degradê de transparência: a ponta distante da barra surge aos poucos, sem "pular" na tela
+          const gr = c.createLinearGradient(0, y2, 0, y1);
+          const rgb = [1, 3, 5].map((i) => parseInt(COR_NOTA[n.lane].slice(i, i + 2), 16));
+          const amostras = 8;
+          for (let k = 0; k <= amostras; k++) {
+            const dk = d2 + ((d1 - d2) * k) / amostras;
+            const posicao = y1 === y2 ? 0 : (yDeEscala(g, escalaDeD(dk)) - y2) / (y1 - y2);
+            gr.addColorStop(limitar(posicao, 0, 1), `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(apagada ? 0.25 : 0.8) * fadeFundo(dk)})`);
+          }
+          c.fillStyle = gr;
           c.beginPath();
           c.moveTo(x1 - lw * 0.13 * s1, y1);
           c.lineTo(x1 + lw * 0.13 * s1, y1);
@@ -923,7 +944,6 @@ function desenhar() {
           c.lineTo(x2 - lw * 0.13 * s2, y2);
           c.closePath();
           c.fill();
-          c.globalAlpha = 1;
         }
       }
       if (n.estado === 'segurando') continue;
@@ -936,6 +956,51 @@ function desenhar() {
       c.drawImage(img, x - iw / 2, y - ih / 2, iw, ih);
       c.globalAlpha = 1;
     }
+  }
+
+  // Faíscas nas notas longas seguradas, quando o estilo do combo está em A ou acima
+  const idxA = ESTILOS_COMBO.findIndex((r) => r.l === 'A');
+  const faiscas = (s.faiscas ??= []);
+  const dtF = Math.min(0.05, Math.max(0, (agora - (s.faiscaT ?? agora)) / 1000));
+  s.faiscaT = agora;
+  if (s.fase === 'jogando' && s.combo >= ESTILOS_COMBO[idxA].min) {
+    const nivel = ESTILOS_COMBO.reduce((m, r, i) => (s.combo >= r.min ? i : m), idxA) - idxA; // 0 em A, 1 em S...
+    for (const n of visiveisSegurando(s)) {
+      s.faiscaResto = (s.faiscaResto ?? 0) + dtF * (55 + nivel * 25);
+      while (s.faiscaResto >= 1) {
+        s.faiscaResto--;
+        const ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.1;
+        const vel = lw * (1.6 + Math.random() * 2.4);
+        faiscas.push({
+          x: cx + (n.lane - 2) * lw + (Math.random() - 0.5) * lw * 0.5, y: hitY - lw * 0.05,
+          vx: Math.cos(ang) * vel, vy: Math.sin(ang) * vel, vida: 0, dura: 0.3 + Math.random() * 0.4,
+          cor: Math.random() < 0.45 ? '#fff6c8' : Math.random() < 0.5 ? '#ffd24a' : COR_NOTA[n.lane], tam: 1.5 + Math.random() * 2.2,
+        });
+      }
+    }
+  }
+  if (faiscas.length) {
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.lineCap = 'round';
+    for (let i = faiscas.length - 1; i >= 0; i--) {
+      const f = faiscas[i];
+      f.vida += dtF;
+      if (f.vida >= f.dura) { faiscas.splice(i, 1); continue; }
+      f.vy += lw * 6 * dtF; // gravidade
+      const x0 = f.x;
+      const y0 = f.y;
+      f.x += f.vx * dtF;
+      f.y += f.vy * dtF;
+      c.globalAlpha = 1 - f.vida / f.dura;
+      c.strokeStyle = f.cor;
+      c.lineWidth = f.tam;
+      c.beginPath();
+      c.moveTo(x0 - f.vx * 0.02, y0 - f.vy * 0.02);
+      c.lineTo(f.x, f.y);
+      c.stroke();
+    }
+    c.restore();
   }
 
   // Brilho dos acertos
