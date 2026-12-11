@@ -1174,6 +1174,7 @@ function renderOverlayMusica() {
   const caixa = $('#ovMusica');
   if (!mg.overlay) {
     caixa.replaceChildren(
+      el('h3', {}, 'Overlay da música'),
       el('p', { className: 'dica' }, 'Cria um link secreto para usar como Fonte de Navegador no OBS. Ele mostra, ao vivo, os jogadores forçados a jogar uma música.'),
       botao('Criar link do overlay', () => mg.acesso.overlayMusica.criar(), 'primario'));
   } else if (!caixa.querySelector('input')) {
@@ -1183,6 +1184,7 @@ function renderOverlayMusica() {
     const campo = el('input', { type: 'text', readOnly: true, value: endereco.href, ariaLabel: 'Link do overlay da música' });
     campo.addEventListener('focus', () => campo.select());
     caixa.replaceChildren(
+      el('h3', {}, 'Overlay da música'),
       el('div', { className: 'mg-barra' }, campo,
         botao('Copiar', async () => { try { await navigator.clipboard.writeText(endereco.href); App.status('Link copiado.'); } catch { campo.select(); } }),
         botao('Gerar novo link', async () => {

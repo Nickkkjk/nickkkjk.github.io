@@ -2975,7 +2975,7 @@ function renderOverlayAdmin() {
   }
   if (!overlayInfo) {
     caixa.replaceChildren(
-      el('h3', {}, 'Overlay para o OBS'),
+      el('h3', {}, 'Overlay de combate'),
       el('p', { className: 'dica' }, 'Cria um link secreto para usar como Fonte de Navegador no OBS.'),
       el('button', { type: 'button', className: 'primario', onclick: () => acessoCombate.overlay.criar() }, 'Criar link do overlay'));
     return;
@@ -2987,7 +2987,7 @@ function renderOverlayAdmin() {
   campo.addEventListener('focus', () => campo.select());
   const ativo = combates.find((c) => c.id === overlayInfo.combate);
   caixa.replaceChildren(
-    el('h3', {}, 'Overlay para o OBS'),
+    el('h3', {}, 'Overlay de combate'),
     el('div', { className: 'linha-form' },
       rotulado('Link (Fonte de Navegador, 1920x1080)', campo, 'cresce'),
       el('button', {

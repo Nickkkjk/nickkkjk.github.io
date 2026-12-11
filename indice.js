@@ -17,7 +17,6 @@ const imagensIndice = new Map(); // id -> data URL
 let vistaIndice = null; // null = lista; id = página aberta
 const recentes = new Map(); // id -> instante da última edição local (o admin ignora o eco do servidor)
 
-const inteiro = (v, min = -9999, max = 9999) => limitar(Math.trunc(numero(v)), min, max);
 const curto = (v, n = 120) => texto(v).slice(0, n);
 
 /* ---------- Dano de trabalho: expressão de dados ---------- */
@@ -97,7 +96,8 @@ const refImagem = (r) => {
 
 function normalizarPagina(bruta) {
   const p = bruta && typeof bruta === 'object' ? bruta : {};
-  const arr4 = (v) => Array.from({ length: 4 }, (_, i) => inteiro(Array.isArray(v) ? v[i] : 0));
+  // Valores de preferência de trabalho: texto livre (antes eram números; números antigos viram texto).
+  const arr4 = (v) => Array.from({ length: 4 }, (_, i) => curto(Array.isArray(v) && v[i] !== undefined && v[i] !== null ? String(v[i]) : '', 20).trim());
   const risco = (v) => (RISCOS_INDICE.includes(v) ? v : 'Nenhum');
   const ego = (e) => ({ nome: curto(e?.nome, 80), risco: risco(e?.risco), desc: curto(e?.desc ?? e?.efeito, 1500) });
   const ocultos = {};
@@ -139,7 +139,7 @@ function versaoPublica(p) {
   if (o.risco) c.risco = 'Nenhum';
   if (o.dano) c.dano = { expr: '' };
   c.regras = c.regras.filter((r) => !o['regra:' + r.id]);
-  for (const [k] of TRABALHOS) LINHAS_TRABALHO.forEach((_, i) => { if (o[`${k}:${i}`]) c.trabalho[k][i] = 0; });
+  for (const [k] of TRABALHOS) LINHAS_TRABALHO.forEach((_, i) => { if (o[`${k}:${i}`]) c.trabalho[k][i] = ''; });
   for (const k of ['presente', 'arma', 'traje']) if (o[k]) c[k] = { nome: '', risco: 'Nenhum', desc: '' };
   return c;
 }
@@ -277,9 +277,9 @@ function editarBloco(p, bloco) {
     const i = Number(n);
     if (!p.trabalho[k] || !(i >= 0 && i < 4)) return;
     const nome = TRABALHOS.find(([c]) => c === k)[1];
-    const linha = campoTextoIndice(`Valor da linha ${LINHAS_TRABALHO[i]}`, p.trabalho[k][i], { num: true });
+    const linha = campoTextoIndice(`Valor da linha ${LINHAS_TRABALHO[i]}`, p.trabalho[k][i], { max: 20 });
     abrirEditorIndice(`${nome}: linha ${LINHAS_TRABALHO[i]}`, [linha], () => {
-      p.trabalho[k][i] = inteiro(linha.ler()); fim();
+      p.trabalho[k][i] = curto(linha.ler(), 20).trim(); fim();
     });
   } else if (bloco.startsWith('regra:')) {
     const regra = p.regras.find((r) => r.id === bloco.slice(6));
@@ -383,7 +383,7 @@ function desenharPagina(p) {
     ...TRABALHOS.map(([k, rotulo]) => el('div', { className: 'ind-trabalho' },
       el('div', { className: 'ind-trabalho-topo' }, el('img', { src: ICONE_TRABALHO[k], alt: '' }), el('h4', {}, rotulo)),
       ...LINHAS_TRABALHO.map((l, i) => it(`${k}:${i}`, `trabalho:${k}:${i}`, () =>
-        el('div', { className: 'ind-lin' }, el('span', {}, l), el('b', {}, String(p.trabalho[k][i]))), 'linha'))))));
+        el('div', { className: 'ind-lin' }, el('span', {}, l), el('b', {}, p.trabalho[k][i] || '—')), 'linha'))))));
 
   const painelEgo = (titulo, chave) => painelInd(titulo, it(chave, chave, () => el('div', { className: 'ind-ego' },
     textoRisco(p[chave].risco),
