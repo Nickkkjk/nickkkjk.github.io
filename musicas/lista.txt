@@ -1,3 +1,4 @@
 # Uma música por linha:  pasta/beatmap.txt | Nome | Artista | Dificuldade
 # Linhas começadas por # são ignoradas.
 Wildfire/Wildfire.txt | Wildfire (Tema do Adrian & Welt) | HOYO-MIX | Díficil
+BOX15/BOX15.txt | BOX 15 | Masafumi Takada | Desesperador
