@@ -117,7 +117,8 @@ function blocoTeclas() {
   return caixa;
 }
 
-const caminhoSeguro = (p) => typeof p === 'string' && p.length < 200 && /^[\w\-. À-ÿ/]+$/.test(p) && !p.includes('..') && !p.startsWith('/');
+// Aceita nomes comuns de arquivo (com parênteses, colchetes, vírgulas, etc.); bloqueia subir de pasta e caracteres de caminho especiais.
+const caminhoSeguro = (p) => typeof p === 'string' && p.length > 0 && p.length < 200 && !/[\\?:*"<>|\u0000-\u001f]/.test(p) && !p.includes('..') && !p.startsWith('/');
 const urlMusica = (p) => 'musicas/' + p.split('/').map(encodeURIComponent).join('/');
 
 async function lerLista() {
@@ -161,10 +162,11 @@ function lerMapa(bruto, id) {
       if (['titulo', 'nome', 'title'].includes(chave)) m.titulo = valor.slice(0, 80);
       else if (['artista', 'artist'].includes(chave)) m.artista = valor.slice(0, 80);
       else if (['audio', 'musica', 'som'].includes(chave)) m.audio = valor;
-      else if (chave === 'video') m.video = valor;
+      else if (['video', 'fundo', 'background', 'clipe'].includes(chave)) m.video = valor;
       else if (chave === 'bpm') m.bpm = limitar(numero(valor), 0, 400);
       else if (['offset', 'deslocamento', 'inicio', 'atraso'].includes(chave)) m.offset = limitar(numero(valor.replace(',', '.')), 0, 600);
       else if (['queda', 'velocidade'].includes(chave)) m.queda = limitar(numero(valor.replace(',', '.'), 1.8), 0.8, 4);
+      else m.avisos.push(`linha ${numeroLinha}: campo "${cab[1]}" não reconhecido`);
       continue;
     }
     const nota = /^(\d+(?:[.,]\d+)?b?)\s+([1-5](?:\s*[+,\s]\s*[1-5])*)(?:\s*[:~]\s*(\d+(?:[.,]\d+)?b?))?(?:\s+#.*)?$/i.exec(linha);
@@ -180,6 +182,7 @@ function lerMapa(bruto, id) {
   if (m.audio && caminhoSeguro(pasta + m.audio)) m.audioUrl = urlMusica(pasta + m.audio);
   if (/^https:\/\/\S+$/i.test(m.video)) m.videoUrl = m.video; // vídeo hospedado fora do site
   else if (m.video && caminhoSeguro(pasta + m.video)) m.videoUrl = urlMusica(pasta + m.video);
+  else if (m.video) m.avisos.push(`vídeo "${m.video.slice(0, 40)}" inválido: use o nome do arquivo (na pasta da música) ou um link https://`);
   return m;
 }
 
@@ -198,16 +201,39 @@ function carregarAudio(mapa) {
   });
 }
 
+const MOTIVO_VIDEO = {
+  1: 'o carregamento foi interrompido',
+  2: 'erro de rede ou arquivo não encontrado (confira o nome e se o arquivo foi publicado)',
+  3: 'o arquivo de vídeo está corrompido',
+  4: 'formato não suportado ou arquivo não encontrado (use MP4 H.264 ou WebM)',
+};
+
 function carregarVideo(mapa) {
   return new Promise((resolve) => {
     if (!mapa.videoUrl) { resolve(false); return; }
     // Sem limite de tamanho nem de tempo: basta o primeiro quadro chegar, o restante é baixado enquanto toca.
     let pronto = false;
-    const fim = (ok) => { if (pronto) return; pronto = true; resolve(ok); };
-    mgVideo.addEventListener('loadeddata', () => fim(true), { once: true });
-    mgVideo.addEventListener('error', () => fim(false), { once: true });
+    const fim = (ok, motivo = '') => {
+      if (pronto) return;
+      pronto = true;
+      clearInterval(vigia);
+      for (const ev of ['loadeddata', 'canplay']) mgVideo.removeEventListener(ev, aoCarregar);
+      mgVideo.removeEventListener('error', aoFalhar);
+      if (!ok) { mapa.erroVideo = motivo; console.warn('Vídeo de fundo não carregou:', motivo, mapa.videoUrl); }
+      resolve(ok);
+    };
+    const aoCarregar = () => fim(true);
+    const aoFalhar = () => fim(false, MOTIVO_VIDEO[mgVideo.error?.code] || 'não foi possível abrir o vídeo');
+    mgVideo.addEventListener('loadeddata', aoCarregar);
+    mgVideo.addEventListener('canplay', aoCarregar);
+    mgVideo.addEventListener('error', aoFalhar);
+    // Alguns navegadores (celular, economia de dados) só baixam os metadados até o vídeo tocar: não espera para sempre.
+    let tentativas = 0;
+    const vigia = setInterval(() => { if (++tentativas >= 20 && mgVideo.readyState >= 1) fim(true); }, 500);
     mgVideo.loop = true;
     mgVideo.muted = true;
+    mgVideo.defaultMuted = true;
+    mgVideo.playsInline = true;
     mgVideo.preload = 'auto';
     mgVideo.src = mapa.videoUrl;
     mgVideo.load();
@@ -349,7 +375,7 @@ async function iniciarMusica(id, gravando) {
       if (sessao !== s) return;
       s.ancora = { a: audio.currentTime, p: performance.now() };
       if (s.fase === 'contagem' || s.fase === 'retomando') s.fase = s.gravando ? 'gravando' : 'jogando';
-      if (temVideo) mgVideo.play().catch(() => {});
+      if (temVideo) mgVideo.play().catch((erro) => console.warn('Vídeo de fundo não pôde tocar:', erro.name));
     });
     telaPronto();
   } catch (erro) {
@@ -369,6 +395,7 @@ function telaPronto() {
     el('img', { className: 'mg-banner', src: 'ui/musicabanner.webp', alt: '' }),
     el('h2', {}, m.titulo || s.entrada.id),
     el('p', { className: 'dica' }, [m.artista, `${m.notas.length} notas`, s.temVideo ? 'com vídeo' : ''].filter(Boolean).join(' · ')),
+    m.videoUrl && !s.temVideo ? el('p', { className: 'mg-erro' }, `O vídeo de fundo não carregou: ${m.erroVideo || 'motivo desconhecido'}.`) : null,
     s.travado ? el('p', {}, 'O administrador pediu que você jogue esta música. A janela só fecha depois que você terminar (vitória ou derrota).') : null,
     gravando ? el('p', { className: 'dica' }, 'Modo gravação: ouça a música e aperte as teclas nas batidas. No fim, você recebe as linhas prontas para colar no beatmap.') : null,
     gravando ? null : blocoTeclas(),

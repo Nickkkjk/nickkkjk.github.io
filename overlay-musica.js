@@ -16,7 +16,7 @@ const ROTULO = { espera: 'Aguardando', contagem: 'Começando', jogando: 'Jogando
 const aviso = (mensagem) => { $('#aviso').textContent = mensagem; };
 const semAcento = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const limitar = (n, a, b) => Math.min(b, Math.max(a, n));
-const caminhoSeguro = (p) => typeof p === 'string' && p.length < 200 && /^[\w\-. À-ÿ/]+$/.test(p) && !p.includes('..') && !p.startsWith('/');
+const caminhoSeguro = (p) => typeof p === 'string' && p.length > 0 && p.length < 200 && !/[\\?:*"<>|\u0000-\u001f]/.test(p) && !p.includes('..') && !p.startsWith('/');
 
 function el(tag, props = {}, ...filhos) {
   const no = document.createElement(tag);
