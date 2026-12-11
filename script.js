@@ -102,11 +102,37 @@ let somLigado = true;
 try { somLigado = localStorage.getItem(CHAVE_SOM) !== 'nao'; } catch { /* sem armazenamento */ }
 const sons = new Map();
 
+/* Volumes (0 a 1) por área do site; "geral" multiplica todos os outros. Ficam só neste aparelho. */
+const CHAVE_VOLUMES = 'limbus-volumes';
+const CANAIS_VOLUME = [['geral', 'Geral'], ['efeitos', 'Efeitos do site'], ['cena', 'Cena'], ['minigames', 'Minigames']];
+const volumes = { geral: 1, efeitos: 1, cena: 1, minigames: 1 };
+try {
+  const salvos = JSON.parse(localStorage.getItem(CHAVE_VOLUMES) || '{}');
+  for (const [k] of CANAIS_VOLUME) if (typeof salvos[k] === 'number' && Number.isFinite(salvos[k])) volumes[k] = Math.min(1, Math.max(0, salvos[k]));
+} catch { /* sem armazenamento */ }
+const volumeDe = (canal) => volumes.geral * volumes[canal];
+function definirVolume(canal, valor) {
+  volumes[canal] = Math.min(1, Math.max(0, Number(valor) || 0));
+  try { localStorage.setItem(CHAVE_VOLUMES, JSON.stringify(volumes)); } catch { /* sem armazenamento */ }
+  document.dispatchEvent(new CustomEvent('limbus-volume'));
+}
+/* Controle deslizante ligado a um canal; todos os controles do mesmo canal ficam sincronizados. */
+function controleVolume(canal, rotulo, classe = '') {
+  const faixa = el('input', { type: 'range', min: 0, max: 100, step: 1, value: Math.round(volumes[canal] * 100), ariaLabel: `Volume: ${rotulo}` });
+  const valor = el('output', {}, '');
+  const mostrar = () => { faixa.value = Math.round(volumes[canal] * 100); valor.textContent = faixa.value + '%'; };
+  faixa.addEventListener('input', () => definirVolume(canal, faixa.value / 100));
+  const aoMudar = () => { if (faixa.isConnected) mostrar(); else document.removeEventListener('limbus-volume', aoMudar); };
+  document.addEventListener('limbus-volume', aoMudar);
+  mostrar();
+  return el('label', { className: 'controle-volume ' + classe }, el('span', {}, rotulo), faixa, valor);
+}
+
 function tocar(nome, volume = 0.45) {
   if (!somLigado) return;
   if (!sons.has(nome)) sons.set(nome, new Audio(`sons/${nome}.mp3`));
   const som = sons.get(nome);
-  som.volume = volume;
+  som.volume = Math.min(1, Math.max(0, volume * volumeDe('efeitos')));
   som.currentTime = 0;
   som.play()?.catch(() => {}); // o navegador só libera o som depois de um clique
 }
@@ -2464,6 +2490,7 @@ $('#btnSom').addEventListener('click', () => {
   tocar('clique');
 });
 rotuloSom();
+$('#volumes').replaceChildren(el('h3', {}, 'Volumes'), ...CANAIS_VOLUME.map(([k, rotulo]) => controleVolume(k, rotulo)));
 
 $('#fecharRolagem').addEventListener('click', () => { $('#rolagem').hidden = true; });
 window.addEventListener('pagehide', () => { if (temporizador) gravar(); });

@@ -613,7 +613,7 @@ function somToken(nome, forca = 0.6) {
   if (!piscinasSom.has(nome)) piscinasSom.set(nome, { i: 0, lista: [0, 1, 2].map(() => new Audio(`sons/${nome}.mp3`)) });
   const p = piscinasSom.get(nome);
   const som = p.lista[p.i++ % p.lista.length];
-  som.volume = limitar(0.25 + forca * 0.6, 0.2, 0.9) * 0.5; // sons da Cena: metade do volume
+  som.volume = limitar(limitar(0.25 + forca * 0.6, 0.2, 0.9) * 0.5 * volumeDe('cena'), 0, 1); // sons da Cena: metade do volume, vezes o controle de volume
   som.currentTime = 0;
   som.play()?.catch(() => {});
 }

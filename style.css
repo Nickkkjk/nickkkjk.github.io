@@ -836,3 +836,16 @@ dialog#editorMapa::backdrop { background: #000; }
 .icone-ataque .simbolo.solo { width: 70%; height: 70%; left: 15%; top: 15%; }
 
 .ind-lin b { min-width: 0; margin-left: 8px; text-align: right; overflow-wrap: anywhere; }
+
+/* Volumes */
+.volumes { display: grid; gap: 4px; padding: 6px 0; }
+.volumes h3 { margin: 4px 0 0; font-size: .9rem; }
+.controle-volume { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 8px; font-size: .85rem; color: var(--fraco); }
+.controle-volume input[type="range"] { grid-column: 1; width: 100%; min-width: 0; }
+.controle-volume output { grid-column: 2; min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
+.controle-volume span { grid-column: 1 / -1; }
+.mg-tela .controle-volume { max-width: 280px; margin: 0 auto; width: 100%; }
+.mg-topo .controle-volume.mini { grid-template-columns: auto 90px auto; align-items: center; padding: 0 8px; background: #0b0605cc; border: 1px solid #a87945; color: #fff; }
+.mg-topo .controle-volume.mini span { grid-column: auto; }
+.mg-topo .controle-volume.mini input[type="range"] { grid-column: auto; }
+.mg-topo .controle-volume.mini output { grid-column: auto; min-width: 2.8em; }

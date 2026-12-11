@@ -188,6 +188,7 @@ function carregarAudio(mapa) {
     if (!mapa.audioUrl) { reject(new Error('O beatmap não aponta para um arquivo de áudio ("audio:").')); return; }
     const a = new Audio();
     a.preload = 'auto';
+    a.volume = volumeDe('minigames');
     let pronto = false;
     const fim = (erro) => { if (pronto) return; pronto = true; clearTimeout(espera); if (erro) reject(erro); else resolve(a); };
     const espera = setTimeout(() => (a.readyState >= 3 ? fim() : fim(new Error('O áudio demorou demais para carregar.'))), 30000);
@@ -260,7 +261,8 @@ function encerrar(fechar = true) {
   if (fechar && mgDlg.open) mgDlg.close();
 }
 
-const tela = (...filhos) => { mgCamada.replaceChildren(el('div', { className: 'mg-tela' }, ...filhos)); };
+const tela = (...filhos) => { mgCamada.replaceChildren(el('div', { className: 'mg-tela' }, ...filhos, controleVolume('minigames', 'Volume do minigame', 'mg-vol'))); };
+document.addEventListener('limbus-volume', () => { if (sessao?.audio) sessao.audio.volume = volumeDe('minigames'); });
 const botao = (rotulo, acao, classe = '') => el('button', { type: 'button', className: classe, onclick: acao }, rotulo);
 const fecharTopo = () => (sessao?.travado ? null : botao('Fechar', () => encerrar(true)));
 
@@ -410,6 +412,7 @@ function comecar(gravando) {
 function telaJogo() {
   const s = sessao;
   const topo = el('div', { className: 'mg-topo' },
+    controleVolume('minigames', '🔊', 'mg-vol mini'),
     s.gravando ? botao('Terminar gravação', () => terminarGravacao()) : null,
     botao('⏸ Pausar', pausar));
   mgCamada.replaceChildren(topo);
