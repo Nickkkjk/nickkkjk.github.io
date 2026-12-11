@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=45">
+  <link rel="stylesheet" href="style.css?v=46">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -50,17 +50,17 @@
       <button type="button" id="fecharMenu" aria-label="Fechar menu">×</button>
     </div>
     <p id="usuario"></p>
-    <button type="button" id="btnFichas">Meus IDs</button>
-    <button type="button" id="btnNova">Novo ID</button>
+    <button type="button" id="btnFichas">Meus Personagens</button>
+    <button type="button" id="btnNova">Novo Personagem</button>
     <button type="button" id="btnNovaCriaturaMenu" class="so-admin-criatura" hidden>Nova Criatura</button>
     <div class="so-ficha">
       <button type="button" id="btnSalvar" class="primario">Salvar</button>
-      <button type="button" id="btnDuplicar">Duplicar ID</button>
-      <button type="button" id="btnExportar">Exportar ID</button>
+      <button type="button" id="btnDuplicar">Duplicar Personagem</button>
+      <button type="button" id="btnExportar">Exportar Personagem</button>
     </div>
-    <button type="button" id="btnImportar">Importar ID</button>
+    <button type="button" id="btnImportar">Importar Personagem</button>
     <div class="so-ficha">
-      <button type="button" id="btnExcluir" class="perigo">Excluir ID</button>
+      <button type="button" id="btnExcluir" class="perigo">Excluir Personagem</button>
     </div>
     <button type="button" id="btnSom">Som</button>
     <div id="volumes" class="volumes"></div>
@@ -85,8 +85,8 @@
     <div class="inicio">
       <div class="painel area-fichas">
         <div class="cabecalho">
-          <h2>Meus ID<span class="minuscula">s</span></h2>
-          <span class="acoes-lista"><button type="button" class="primario" id="btnNovaLista">+ Novo ID</button><button type="button" id="btnNovaCriatura" class="so-admin-criatura" hidden>+ Nova Criatura</button></span>
+          <h2>Meus Personagens</h2>
+          <span class="acoes-lista"><button type="button" class="primario" id="btnNovaLista">+ Novo Personagem</button><button type="button" id="btnNovaCriatura" class="so-admin-criatura" hidden>+ Nova Criatura</button></span>
         </div>
         <div id="listaFichas" class="grade-fichas"></div>
       </div>
@@ -112,7 +112,7 @@
     </nav>
     <div class="painel" id="painelCena" hidden>
       <h2>Cena (administrador)</h2>
-      <p class="dica">Escolha quais tokens aparecem na Cena. Nos seus IDs, defina também o que os jogadores veem.</p>
+      <p class="dica">Escolha quais tokens aparecem na Cena. Nos seus personagens, defina também o que os jogadores veem.</p>
       <div id="listaCena"></div>
     </div>
     <div class="painel" id="painelAlheias" hidden>
@@ -243,6 +243,7 @@
         <button role="tab" data-aba="presentes" class="so-id">Presentes</button>
         <button role="tab" data-aba="habilidades">Habilidades</button>
         <button role="tab" data-aba="ataques">Ataques</button>
+        <button role="tab" data-aba="ids" class="so-id">IDs</button>
         <button role="tab" data-aba="combate">Combate</button>
         <button role="tab" data-aba="notas" class="so-id">Anotações</button>
       </nav>
@@ -374,6 +375,15 @@
         <div id="ataques" class="cartoes"></div>
       </section>
 
+      <section class="painel aba so-id" id="aba-ids">
+        <div class="cabecalho">
+          <h2>IDs</h2>
+          <button class="primario" data-novo="ids">+ Criar ID</button>
+        </div>
+        <p class="dica">Um ID é uma versão do personagem. Ao ativá-lo, o personagem passa a usar o nome, a foto, o token e os ataques do ID, e ganha as passivas dele.</p>
+        <div id="ids" class="cartoes"></div>
+      </section>
+
       <section class="painel aba" id="aba-combate">
         <h2>Combate</h2>
         <p id="avisoCombates" class="erro" role="status"></p>
@@ -457,11 +467,11 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=45"></script>
-  <script src="inicio.js?v=45"></script>
-  <script src="indice.js?v=45"></script>
-  <script src="minigames.js?v=45"></script>
-  <script src="editor-mapas.js?v=45"></script>
-  <script type="module" src="nuvem.js?v=45"></script>
+  <script src="script.js?v=46"></script>
+  <script src="inicio.js?v=46"></script>
+  <script src="indice.js?v=46"></script>
+  <script src="minigames.js?v=46"></script>
+  <script src="editor-mapas.js?v=46"></script>
+  <script type="module" src="nuvem.js?v=46"></script>
 </body>
 </html>

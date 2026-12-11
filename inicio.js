@@ -26,7 +26,7 @@ let sorteioRemoto = true; // refaz o sorteio uma vez quando chegam os fatos dos 
 function reunirCuriosidades() {
   const todas = [...DICAS_INICIO, ...DICAS].map((t) => ({ t, f: '' }));
   for (const f of estado?.fichas || []) {
-    for (const c of f.curiosidades || []) todas.push({ t: c.nome, f: f.nome || 'ID sem nome' });
+    for (const c of f.curiosidades || []) todas.push({ t: c.nome, f: f.nome || 'Personagem sem nome' });
   }
   for (const [uid, itens] of curiosidadesRemotas) {
     if (uid !== acessoCena?.meuUid) todas.push(...itens);
@@ -85,7 +85,7 @@ function publicarInicio() {
     }
   }
   const fatos = JSON.stringify(estado.fichas.flatMap((f) => (f.curiosidades || [])
-    .map((c) => ({ t: c.nome, f: f.nome || 'ID sem nome' }))).slice(0, 100));
+    .map((c) => ({ t: c.nome, f: f.nome || 'Personagem sem nome' }))).slice(0, 100));
   if (fatos !== curiosidadesEnviadas) {
     curiosidadesEnviadas = fatos;
     acessoCena.publicarCuriosidades(fatos);
@@ -191,7 +191,7 @@ function renderCenaAdmin() {
       }), rotulo);
     linhas.push(el('div', { className: 'linha-cena' },
       miniatura(f.token, nuvem),
-      el('div', { className: 'quem' }, f.nome || 'ID sem nome', el('small', {}, 'Seu ID')),
+      el('div', { className: 'quem' }, f.nome || 'Personagem sem nome', el('small', {}, 'Seu Personagem')),
       el('label', {}, el('input', {
         type: 'checkbox', checked: !!it,
         onchange: (e) => alterar(() => {
@@ -207,7 +207,7 @@ function renderCenaAdmin() {
     const it = noItem((x) => x.t === 'j' && x.uid === c.uid && x.f === c.f);
     linhas.push(el('div', { className: 'linha-cena' },
       miniatura(c.token, { lerImagem: (id) => acessoCena.lerImagem(c.uid, id) }),
-      el('div', { className: 'quem' }, c.nome || 'ID sem nome', el('small', {}, nomeDoDono(c.uid))),
+      el('div', { className: 'quem' }, c.nome || 'Personagem sem nome', el('small', {}, nomeDoDono(c.uid))),
       el('label', {}, el('input', {
         type: 'checkbox', checked: !!it,
         onchange: (e) => alterar(() => {
@@ -217,7 +217,7 @@ function renderCenaAdmin() {
       }), 'Na Cena')));
   }
   $('#listaCena').replaceChildren(...(linhas.length ? linhas
-    : [vazio('Nenhum token enviado ainda. Cada jogador envia o token pelo ID (botão "Token").')]));
+    : [vazio('Nenhum token enviado ainda. Cada jogador envia o token pelo personagem (botão "Token").')]));
 }
 
 /* ---------- Cena: tokens que andam sobre a grade ---------- */
@@ -304,12 +304,12 @@ function dadosDoItem(it) {
   if (it.t === 'j') {
     const c = cenaCfg.remotos.get(it.uid + '_' + it.f);
     return c ? {
-      nome: c.nome || 'ID sem nome', jogador: c.jogador || '', imagem: { uid: it.uid, id: c.token },
+      nome: c.nome || 'Personagem sem nome', jogador: c.jogador || '', imagem: { uid: it.uid, id: c.token },
       efeitos: c.efeitos, ataques: c.ataques, oculto: false,
     } : null;
   }
   return {
-    nome: it.vn ? it.nome || 'ID sem nome' : null,
+    nome: it.vn ? it.nome || 'Personagem sem nome' : null,
     jogador: it.vn ? it.jogador || '' : null,
     imagem: it.rev ? { uid: it.uid, id: it.token } : { dados: it.sil },
     efeitos: it.ve ? it.efeitos || [] : null,

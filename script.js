@@ -167,7 +167,7 @@ function guardarImagem(dados) {
 }
 
 /* Apaga as imagens que nenhuma ficha usa mais. */
-const idsImagens = (f) => [f.foto, f.token, ...[...f.itens, ...f.egos].map((x) => x.imagem)].filter(Boolean);
+const idsImagens = (f) => [f.foto, f.token, f.baseId?.foto, f.baseId?.token, ...f.ids.flatMap((i) => [i.foto, i.token]), ...[...f.itens, ...f.egos].map((x) => x.imagem)].filter(Boolean);
 
 function liberarImagens(ids) {
   const doDono = visitada
@@ -343,7 +343,12 @@ function normalizar(f = {}) {
   const par = (item) => ({ ...comId(item), valor: numero(item.valor) });
 
   const criatura = f.tipo === 'criatura';
-  return {
+  const ataquesNorm = (l) => lista(l).map((a) => ({
+    ...golpe(a),
+    habilidade: HABILIDADES_MAO.includes(String(a.habilidade)) ? String(a.habilidade) : '',
+    variantes: lista(a.variantes).map(golpe),
+  }));
+  const r = {
     id: texto(f.id) || novoId(),
     tipo: criatura ? 'criatura' : 'id',
     ordem: {
@@ -400,11 +405,24 @@ function normalizar(f = {}) {
       classe: CLASSES_PRESENTE.includes(p.classe) ? p.classe : 'Especial',
     })),
     habilidades: lista(f.habilidades).map(descritivo),
-    ataques: lista(f.ataques).map((a) => ({
-      ...golpe(a),
-      habilidade: HABILIDADES_MAO.includes(String(a.habilidade)) ? String(a.habilidade) : '',
-      variantes: lista(a.variantes).map(golpe),
+    ataques: ataquesNorm(f.ataques),
+    // IDs: "subfichas" que, ao serem ativadas, trocam nome, foto, token e ataques e adicionam passivas.
+    ids: lista(criatura ? null : f.ids).map((i) => ({
+      ...descritivo(i),
+      raridade: limitar(Math.trunc(numero(i.raridade, 1)), 1, 3),
+      foto: idImagem(i.foto),
+      token: idImagem(i.token),
+      passivas: lista(i.passivas).map(descritivo),
+      ataques: ataquesNorm(i.ataques),
     })),
+    idAtivo: criatura ? '' : texto(f.idAtivo),
+    baseId: !criatura && f.baseId && typeof f.baseId === 'object' ? {
+      nome: texto(f.baseId.nome),
+      foto: idImagem(f.baseId.foto),
+      token: idImagem(f.baseId.token),
+      raridade: limitar(Math.trunc(numero(f.baseId.raridade, 1)), 0, 3),
+      ataques: ataquesNorm(f.baseId.ataques),
+    } : null,
     notas: Object.fromEntries(NOTAS.map((n) => [n, texto(criatura ? '' : f.notas?.[n]).slice(0, 60000)])),
     recursos: contagemPecados(f.recursos),
     mao: normalizarMao(f.mao),
@@ -422,6 +440,16 @@ function normalizar(f = {}) {
       potencia: Math.max(0, Math.trunc(numero(e.potencia))),
     })),
   };
+  // Consistência do ID ativo: os dados "ao vivo" do personagem valem; o ID ativo aponta para os mesmos ataques.
+  const ativo = r.ids.find((i) => i.id === r.idAtivo);
+  if (r.idAtivo && (!ativo || !r.baseId)) {
+    if (r.baseId) Object.assign(r, { nome: r.baseId.nome, foto: r.baseId.foto, token: r.baseId.token, raridade: r.baseId.raridade, ataques: r.baseId.ataques });
+    r.idAtivo = '';
+    r.baseId = null;
+  } else if (ativo) {
+    Object.assign(ativo, { nome: r.nome, foto: r.foto, token: r.token, raridade: r.raridade, ataques: r.ataques });
+  } else r.baseId = null;
+  return r;
 }
 
 let estado;
@@ -466,6 +494,7 @@ function carregar() {
 }
 
 function gravar() {
+  sincronizarIdAtivo();
   clearTimeout(temporizador);
   temporizador = null;
   if (nuvem) {
@@ -764,7 +793,7 @@ function renderRetrato() {
   $('#retrato').replaceChildren(molduraFoto(ficha.foto, undefined, undefined, ficha.raridade));
 }
 
-/* Selo de raridade (1 a 3) no canto inferior direito da foto do ID. */
+/* Selo de raridade (1 a 3) no canto inferior direito da foto do personagem. */
 const seloRaridade = (n) => (n >= 1 && n <= 3 ? el('img', { className: 'selo-id', src: `ui/ID${n}.webp`, alt: 'Raridade ' + n, title: 'Raridade ' + n }) : null);
 
 function molduraFoto(id, dados, origem, raridade) {
@@ -1353,6 +1382,58 @@ function iconeAtaque({ afinidade, poder, tipo }) {
     el('img', { className: 'simbolo', src: arquivoIcone(TIPOS[tipo]), alt: '' }));
 }
 
+/* ---------- IDs (subfichas) ---------- */
+
+const idAtivoDe = (f) => f?.ids?.find((i) => i.id === f.idAtivo) || null;
+const habilidadesEfetivas = (f) => [...(idAtivoDe(f)?.passivas || []), ...f.habilidades];
+
+/* O personagem guarda os dados "ao vivo"; o ID ativo recebe uma cópia sempre que algo é salvo. */
+function sincronizarIdAtivo(f = ficha) {
+  const id = idAtivoDe(f);
+  if (id) Object.assign(id, { nome: f.nome, foto: f.foto, token: f.token, raridade: f.raridade, ataques: f.ataques });
+}
+
+function aoMudarId() {
+  renderLista();
+  renderLateral();
+  renderHabilidades();
+  renderAtaques();
+  renderIds();
+  salvar();
+}
+
+function ativarId(id) {
+  if (ficha.idAtivo) desativarId(false);
+  ficha.baseId = { nome: ficha.nome, foto: ficha.foto, token: ficha.token, raridade: ficha.raridade, ataques: ficha.ataques };
+  ficha.idAtivo = id.id;
+  Object.assign(ficha, { nome: id.nome, foto: id.foto, token: id.token, raridade: id.raridade, ataques: id.ataques });
+  aoMudarId();
+}
+
+function desativarId(renderizar = true) {
+  sincronizarIdAtivo();
+  const b = ficha.baseId;
+  if (b) Object.assign(ficha, { nome: b.nome, foto: b.foto, token: b.token, raridade: b.raridade, ataques: b.ataques });
+  ficha.idAtivo = '';
+  ficha.baseId = null;
+  if (renderizar) aoMudarId();
+}
+
+/* Depois de editar o ID ativo, repassa os dados para o personagem. */
+function aplicarIdAtivo(id) {
+  if (id.id !== ficha.idAtivo) return;
+  Object.assign(ficha, { nome: id.nome, foto: id.foto, token: id.token, raridade: id.raridade, ataques: id.ataques });
+}
+
+async function excluirId(id) {
+  if (!(await confirmar(`Excluir o ID "${id.nome || 'sem nome'}"?`))) return false;
+  if (id.id === ficha.idAtivo) desativarId(false);
+  ficha.ids = ficha.ids.filter((x) => x !== id);
+  liberarImagens([id.foto, id.token]);
+  aoMudarId();
+  return true;
+}
+
 const abertos = new Set(); // cartões expandidos (tudo começa minimizado)
 
 function cartao(tipo, item, { etiqueta, extra = [], corpo, classe = '', icone = null, selo = null, rodape = null, leitura = false }) {
@@ -1463,8 +1544,51 @@ function renderPresentes() {
 
 function renderHabilidades() {
   const modo = ficha.ordem.habilidades;
-  preencher('habilidades', porNome(ficha.habilidades, modo).map((h) =>
-    cartao('habilidades', h, { corpo: h.descricao, extra: modo === 'custom' ? botoesMover('habilidades', h) : [] })), 'Nenhuma habilidade adicionada.');
+  const ativo = idAtivoDe(ficha);
+  const passivas = (ativo?.passivas || []).map((p) =>
+    cartao('passivaId', p, { leitura: true, etiqueta: 'Passiva · ' + (ativo.nome || 'ID'), classe: 'passiva-id', corpo: p.descricao }));
+  preencher('habilidades', [...passivas, ...porNome(ficha.habilidades, modo).map((h) =>
+    cartao('habilidades', h, { corpo: h.descricao, extra: modo === 'custom' ? botoesMover('habilidades', h) : [] }))], 'Nenhuma habilidade adicionada.');
+}
+
+function renderIds() {
+  sincronizarIdAtivo();
+  const ativo = idAtivoDe(ficha);
+  const coluna = (titulo, novo, itens, vazioMsg) => el('div', { className: 'id-coluna' },
+    el('div', { className: 'id-coluna-cab' }, el('h4', {}, titulo), novo),
+    ...(itens.length ? itens : [el('p', { className: 'dica' }, vazioMsg)]));
+  const cartoes = ficha.ids.map((id) => {
+    const aqui = id.id === ficha.idAtivo;
+    const passivas = id.passivas.map((p) => el('div', { className: 'id-item' },
+      el('div', { className: 'id-item-cab' }, el('strong', {}, p.nome || 'Sem nome'),
+        el('button', { type: 'button', onclick: () => abrirModal('idPassivas', p) }, 'Editar')),
+      p.descricao ? el('p', {}, ...formatar(p.descricao)) : null));
+    const ataques = id.ataques.map((a) => el('div', { className: 'id-item' },
+      el('div', { className: 'id-item-cab' }, iconeAtaque(a), el('strong', {}, a.nome || 'Sem nome'),
+        el('button', { type: 'button', onclick: () => abrirModal('idAtaques', a) }, 'Editar')),
+      subtituloGolpe(a) ? el('small', {}, subtituloGolpe(a)) : null,
+      a.descricao ? el('p', {}, ...formatar(a.descricao)) : null));
+    const rodape = el('div', { className: 'id-rolagem', tabIndex: 0, role: 'region', ariaLabel: `Passivas e ataques de ${id.nome || 'ID'}` },
+      el('div', { className: 'id-colunas' },
+        coluna('Passivas', el('button', { type: 'button', onclick: () => abrirModal('idPassivas', null, { destino: id.passivas }) }, '+ Passiva'), passivas, 'Nenhuma passiva.'),
+        coluna('Ataques', el('button', { type: 'button', onclick: () => abrirModal('idAtaques', null, { destino: id.ataques }) }, '+ Ataque'), ataques, 'Nenhum ataque.')));
+    return cartao('ids', id, {
+      etiqueta: aqui ? 'Ativo' : '',
+      classe: aqui ? 'id-ativo' : '',
+      icone: el('div', { className: 'id-mini' }, molduraFoto(id.foto, undefined, undefined, id.raridade)),
+      corpo: id.descricao,
+      extra: [
+        el('button', { type: 'button', className: aqui ? '' : 'primario', onclick: () => (aqui ? desativarId() : ativarId(id)) }, aqui ? 'Desativar ID' : 'Ativar ID'),
+        el('button', { type: 'button', onclick: () => abrirModal('aparencia', id, { alvo: id }) }, 'Foto'),
+        el('button', { type: 'button', onclick: () => abrirModal('token', id, { alvo: id }) }, 'Token'),
+      ],
+      rodape,
+    });
+  });
+  const aviso = ativo
+    ? el('p', { className: 'id-aviso' }, `ID ativo: ${ativo.nome || 'sem nome'}. O nome, a foto, o token e os ataques do personagem estão trocados enquanto ele estiver ativo.`)
+    : null;
+  preencher('ids', cartoes.length ? [aviso, ...cartoes].filter(Boolean) : [], 'Nenhum ID criado. Use "+ Criar ID".');
 }
 
 const textoDanoMoeda = (m) => (m.dano ? 'Dano ' + m.dano + (m.tipoDano ? ' (' + m.tipoDano + ')' : '') : '');
@@ -1672,6 +1796,7 @@ const RENDER = {
   presentes: renderPresentes,
   habilidades: renderHabilidades,
   ataques: renderAtaques,
+  ids: renderIds,
   variantes: renderAtaques,
   recursos: renderRecursos,
   notas: renderNotas,
@@ -1767,6 +1892,11 @@ const FORMULARIOS = {
   },
 };
 FORMULARIOS.variantes = { ...FORMULARIOS.ataques, titulo: 'variante' };
+FORMULARIOS.ids = {
+  titulo: 'ID',
+  campos: [CAMPO_NOME, { chave: 'raridade', rotulo: 'Raridade', opcoes: [['1', 'Raridade 1'], ['2', 'Raridade 2'], ['3', 'Raridade 3']] }, CAMPO_DESCRICAO],
+};
+FORMULARIOS.idPassivas = { titulo: 'passiva do ID', campos: [CAMPO_NOME, CAMPO_DESCRICAO] };
 FORMULARIOS.ataques = {
   ...FORMULARIOS.ataques,
   campos: [
@@ -1779,6 +1909,7 @@ FORMULARIOS.ataques = {
     ...FORMULARIOS.ataques.campos.slice(-2),
   ],
 };
+FORMULARIOS.idAtaques = { ...FORMULARIOS.ataques, titulo: 'ataque do ID' };
 FORMULARIOS.aparencia = {
   titulo: 'Foto',
   campos: [{ chave: 'foto', rotulo: 'Foto do personagem', tipo: 'imagem' }],
@@ -2069,7 +2200,7 @@ function campoImagem(campo, original, foto, controles, extra = {}) {
   return el('div', {}, previa, rotulado(campo.rotulo, arquivo), reajustar, area, ajuste, retirar);
 }
 
-function abrirModal(tipo, original = null, { destino = null, base = null } = {}) {
+function abrirModal(tipo, original = null, { destino = null, base = null, alvo = null } = {}) {
   const config = FORMULARIOS[tipo];
   const controles = {};
   const rotulos = {};
@@ -2122,7 +2253,7 @@ function abrirModal(tipo, original = null, { destino = null, base = null } = {})
     ajustar();
   }
 
-  if (tipo === 'ataques' || tipo === 'variantes') {
+  if (tipo === 'ataques' || tipo === 'variantes' || tipo === 'idAtaques') {
     const previa = el('div', { className: 'previa' });
     const desenhar = () => previa.replaceChildren(iconeAtaque({
       afinidade: controles.afinidade.value, poder: controles.poder.value, tipo: controles.tipo.value,
@@ -2137,7 +2268,7 @@ function abrirModal(tipo, original = null, { destino = null, base = null } = {})
 
   const excluir = $('#modalExcluir');
   excluir.hidden = !original || tipo === 'aparencia' || tipo === 'token';
-  edicao = { tipo, original, controles, foto, destino };
+  edicao = { tipo, original, controles, foto, destino, alvo };
   $('#modal').showModal();
 }
 
@@ -2153,6 +2284,16 @@ $('#modalExcluir').addEventListener('click', async () => {
       salvar();
       feito = true;
     }
+  } else if (tipo === 'ids') feito = await excluirId(original);
+  else if (tipo === 'idPassivas' || tipo === 'idAtaques') {
+    const campo = tipo === 'idPassivas' ? 'passivas' : 'ataques';
+    const pai = ficha.ids.find((i) => i[campo].includes(original));
+    if (pai && await confirmar(`Excluir "${original.nome}"?`)) {
+      pai[campo] = pai[campo].filter((x) => x !== original);
+      aplicarIdAtivo(pai);
+      aoMudarId();
+      feito = true;
+    }
   } else feito = await remover(tipo, original);
   if (feito) $('#modal').close();
 });
@@ -2160,16 +2301,19 @@ $('#modalExcluir').addEventListener('click', async () => {
 $('#modalForm').addEventListener('submit', (evento) => {
   if (window.edicaoIndice) { window.edicaoIndice(evento); return; } // edição de páginas do Index
   evento.preventDefault();
-  const { tipo, original, controles, foto, destino } = edicao;
+  const { tipo, original, controles, foto, destino, alvo } = edicao;
   if (foto.ocupada) return;
   const config = FORMULARIOS[tipo];
   if (tipo === 'aparencia' || tipo === 'token') {
     const chave = tipo === 'aparencia' ? 'foto' : 'token';
-    const antiga = ficha[chave];
-    if (foto.nova !== undefined) ficha[chave] = foto.nova ? guardarImagem(foto.nova) : '';
-    if (antiga !== ficha[chave]) liberarImagens([antiga]);
+    const dono = alvo || ficha;
+    const antiga = dono[chave];
+    if (foto.nova !== undefined) dono[chave] = foto.nova ? guardarImagem(foto.nova) : '';
+    if (alvo) aplicarIdAtivo(alvo);
+    if (antiga !== dono[chave]) liberarImagens([antiga]);
     $('#modal').close();
     renderRetrato();
+    renderIds();
     salvar();
     return;
   }
@@ -2183,6 +2327,7 @@ $('#modalForm').addEventListener('submit', (evento) => {
 
   if ('critico' in dados) dados.critico = criticoValido(dados.critico);
   if ('multiplicador' in dados) dados.multiplicador = multiplicadorValido(dados.multiplicador);
+  if (tipo === 'ids') dados.raridade = limitar(Math.trunc(numero(dados.raridade, 1)), 1, 3);
   if ('peso' in dados) dados.peso = Math.max(0, numero(dados.peso));
   if ('custoSanidade' in dados) dados.custoSanidade = Math.max(0, Math.trunc(numero(dados.custoSanidade)));
   if (tipo === 'egos' && dados.classe === 'Base') {
@@ -2199,10 +2344,18 @@ $('#modalForm').addEventListener('submit', (evento) => {
 
   if (original) Object.assign(original, dados);
   else if (tipo === 'ataques') ficha.ataques.push({ id: novoId(), ...dados, variantes: [] });
+  else if (tipo === 'idAtaques') destino.push({ id: novoId(), ...dados, variantes: [] });
+  else if (tipo === 'ids') ficha.ids.push({ id: novoId(), ...dados, foto: '', token: '', passivas: [], ataques: [] });
   else (destino || ficha[tipo]).push({ id: novoId(), ...dados });
+  if (tipo === 'ids' && original) aplicarIdAtivo(original);
   if (anterior !== dados.imagem) liberarImagens([anterior]);
 
   $('#modal').close();
+  if (tipo === 'ids' || tipo === 'idPassivas' || tipo === 'idAtaques') {
+    if (tipo === 'idAtaques') { const pai = ficha.ids.find((i) => i.ataques === destino || i.ataques.includes(original)); if (pai) aplicarIdAtivo(pai); }
+    aoMudarId();
+    return;
+  }
   RENDER[tipo]();
   salvar();
 });
@@ -2217,7 +2370,7 @@ function cartaoFicha(f, aoAbrir, origem) {
   return el('button', { type: 'button', className: 'item-ficha', onclick: aoAbrir },
     el('span', { className: 'avatar' }, elementoImagem(f.foto, 'foto', origem), seloRaridade(f.raridade)),
     el('span', { className: 'info' },
-      el('strong', {}, f.nome || 'ID sem nome'),
+      el('strong', {}, f.nome || 'Personagem sem nome'),
       el('span', { className: 'nivel' }, 'Nível ' + f.nivel),
       f.tipo === 'criatura' ? el('span', { className: 'nivel criatura-tag' }, 'Criatura · Risco ', seloRisco(f.risco) || 'Nenhum') : null));
 }
@@ -2271,7 +2424,7 @@ function renderAlheias() {
       fichas.length
         ? el('div', { className: 'grade-fichas' }, ...fichas.map((a) =>
           cartaoFicha(a.ficha, () => mostrarAlheia(a), a.adaptador)))
-        : vazio(contaCarregando ? 'Carregando IDs…' : 'Esta conta ainda não tem IDs salvos.'));
+        : vazio(contaCarregando ? 'Carregando Personagens…' : 'Esta conta ainda não tem Personagens salvos.'));
     return;
   }
   const uids = [...new Set([...donos.keys(), ...semPerfil])].filter((uid) => uid !== gestor.meuUid)
@@ -2316,7 +2469,7 @@ function exibirFicha() {
   document.body.classList.toggle('criatura', ficha.tipo === 'criatura');
   if (ficha.tipo === 'criatura' && document.querySelector('[data-aba].so-id[aria-selected="true"]')) mostrarAba('pericias');
   $('#avisoVisita').textContent = visitada
-    ? `Você está editando o ID de ${nomeDoDono(visitada.uid)}. As alterações valem para o jogador.`
+    ? `Você está editando o personagem de ${nomeDoDono(visitada.uid)}. As alterações valem para o jogador.`
     : '';
   $('#rolagem').hidden = true;
   renderLista();
@@ -2359,11 +2512,11 @@ $('#btnNovaCriaturaMenu').addEventListener('click', novaCriatura);
 $('#btnDuplicar').addEventListener('click', () => {
   const copia = JSON.parse(JSON.stringify(ficha));
   copia.id = novoId();
-  copia.nome = (copia.nome || 'ID sem nome') + ' (cópia)';
+  copia.nome = (copia.nome || 'Personagem sem nome') + ' (cópia)';
   adicionarFicha(normalizar(copia));
 });
 $('#btnExcluir').addEventListener('click', async () => {
-  if (!(await confirmar(`Excluir o ID "${ficha.nome || 'sem nome'}"? Isso não pode ser desfeito.`))) return;
+  if (!(await confirmar(`Excluir o personagem "${ficha.nome || 'sem nome'}"? Isso não pode ser desfeito.`))) return;
   nuvem?.excluir(ficha.id);
   const usadas = idsImagens(ficha);
   estado.fichas = estado.fichas.filter((f) => f !== ficha);
@@ -2409,7 +2562,7 @@ $('#arquivoImportar').addEventListener('change', async (e) => {
     if (imagemValida(dados.imagens?.[nova.foto])) nova.foto = guardarImagem(dados.imagens[nova.foto]);
     adicionarFicha(nova);
   } catch {
-    avisar('Arquivo inválido: escolha um ID exportado por este site.');
+    avisar('Arquivo inválido: escolha um personagem exportado por este site.');
   }
 });
 
@@ -2520,7 +2673,7 @@ function instantaneo(f, visivel, resumo = false) {
   if (ve('deslocamento')) dados.deslocamento = f.deslocamento;
   if (ve('resistencias')) Object.assign(dados, { resistencias: f.resistencias, fraquezas: f.fraquezas });
   for (const chave of ['humanitas', 'atributos', 'efeitos', 'pericias', 'habilidades', 'presentes', 'itens', 'panico']) {
-    if (ve(chave)) dados[chave] = f[chave];
+    if (ve(chave)) dados[chave] = chave === 'habilidades' ? habilidadesEfetivas(f) : f[chave];
   }
   // Ataques: todos de uma vez ou só os marcados um a um.
   const alguns = visivel ? f.ataques.filter((a) => visivel['ataque_' + a.id] === true) : [];
@@ -2746,7 +2899,7 @@ function linhaMembro(combate, m, atual) {
       podeIniciativa && dados.pericias
         ? el('button', { type: 'button', 'data-som': 'nenhum', onclick: () => rolarIniciativa(combate, m) }, 'Rolar iniciativa')
         : null,
-      podeVerMembro(m) ? el('button', { type: 'button', onclick: () => verMembro(m) }, 'Ver ID') : null,
+      podeVerMembro(m) ? el('button', { type: 'button', onclick: () => verMembro(m) }, 'Ver Personagem') : null,
       admin && meuMembro(m)
         ? el('button', { type: 'button', onclick: () => mostrarFicha(m.fichaId) }, 'Abrir e editar')
         : null,
@@ -2771,7 +2924,7 @@ function formParticipante(combate) {
   const outros = [...new Set([...donos.keys(), ...semPerfil])].filter((uid) => uid !== acessoCombate.meuUid);
   const conta = el('select', { ariaLabel: 'Conta' },
     el('option', { value: '' }, 'Escolha a conta…'),
-    el('option', { value: acessoCombate.meuUid }, 'Meus IDs'),
+    el('option', { value: acessoCombate.meuUid }, 'Meus Personagens'),
     ...outros.map((uid) => el('option', { value: uid }, nomeDoDono(uid))));
   conta.value = escolha.uid;
   conta.addEventListener('change', async () => {
@@ -2784,21 +2937,21 @@ function formParticipante(combate) {
       if (escolha.uid === uid) escolha.fichas = fichas;
     } catch (erro) {
       console.error(erro);
-      avisar('Não foi possível ler os IDs dessa conta.');
+      avisar('Não foi possível ler os personagens dessa conta.');
     }
     renderCombates(true);
   });
 
   const livres = escolha.fichas.filter((f) => !combate.membros.some((m) => m.uid === escolha.uid && m.fichaId === f.id));
-  const lista_ = el('select', { ariaLabel: 'ID', disabled: !livres.length },
-    el('option', { value: '' }, livres.length ? 'Escolha o ID…' : 'Sem IDs disponíveis'),
-    ...livres.map((f) => el('option', { value: f.id }, f.nome || 'ID sem nome')));
+  const lista_ = el('select', { ariaLabel: 'Personagem', disabled: !livres.length },
+    el('option', { value: '' }, livres.length ? 'Escolha o personagem…' : 'Sem Personagens disponíveis'),
+    ...livres.map((f) => el('option', { value: f.id }, f.nome || 'Personagem sem nome')));
   lista_.value = livres.some((f) => f.id === escolha.fichaId) ? escolha.fichaId : '';
   lista_.addEventListener('change', () => { escolha.fichaId = lista_.value; });
 
   return el('div', { className: 'linha-form' },
     rotulado('Conta', conta, 'cresce'),
-    rotulado('ID', lista_, 'cresce'),
+    rotulado('Personagem', lista_, 'cresce'),
     el('button', {
       type: 'button', className: 'primario',
       onclick: () => {
@@ -3157,7 +3310,7 @@ function verMembro(m) {
   };
   mostrar('resumo');
 
-  $('#membroNome').textContent = 'ID em combate';
+  $('#membroNome').textContent = 'Personagem em combate';
   $('#membroDados').replaceChildren(el('nav', { className: 'abas' }, ...abas), ...paineis);
   $('#membro').showModal();
   $('#membro').scrollTop = 0;
@@ -3173,7 +3326,7 @@ const gravarPendente = () => { if (temporizador) gravar(); };
 const DICAS = [
   'Quanto maior a Sanidade, maiores as chances de a moeda girar cara.',
   'Quanto mais perto a Humanitas estiver da máxima, maior o perigo.',
-  'Use Exportar no menu para guardar uma cópia do seu ID.',
+  'Use Exportar no menu para guardar uma cópia do seu personagem.',
   'Ligue um ataque a uma Habilidade para vê-lo aparecer na sua mão.',
   'Nas perícias, só o maior d20 conta.',
 ];
@@ -3266,7 +3419,7 @@ window.App = {
         $('#modal').close();
         abrirFicha(estado.atual);
         mostrarLista();
-        avisar('O jogador excluiu o ID que estava aberto.');
+        avisar('O jogador excluiu o personagem que estava aberto.');
       }
       alheias.delete(chave);
     }

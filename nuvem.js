@@ -111,7 +111,7 @@ async function iniciar() {
     cancelar = null;
     App.sairNuvem();
     if (!usuario) {
-      trancar('Entre para acessar seus IDs.', ['portaoEntrar']);
+      trancar('Entre para acessar seus personagens.', ['portaoEntrar']);
       return;
     }
     trancar('Verificando acesso…', ['btnOutra']);
@@ -548,7 +548,7 @@ async function iniciar() {
       console.error(erro);
       if (!ativo) return;
       App.carregando(false);
-      aviso('Erro na nuvem (' + erro.code + '). Exporte o ID para não perder alterações.');
+      aviso('Erro na nuvem (' + erro.code + '). Exporte o personagem para não perder alterações.');
     };
 
     const adaptador = adaptadorDe(uid, vivo, falhou);
@@ -560,7 +560,7 @@ async function iniciar() {
       if (!fichas.length) {
         const locais = App.fichasLocais();
         copiar = locais.length > 0 &&
-          confirm(`Copiar ${locais.length} ID(s) deste navegador para a sua conta?`);
+          confirm(`Copiar ${locais.length} personagem(ns) deste navegador para a sua conta?`);
         if (copiar) {
           fichas = locais;
         } else {
@@ -574,7 +574,7 @@ async function iniciar() {
       App.entrarNuvem(adaptador, fichas, gestor);
       document.body.classList.remove('trancado');
       App.carregando(false);
-      App.status('Conectado. IDs sincronizados.');
+      App.status('Conectado. Personagens sincronizados.');
       if (copiar) adaptador.enviar(fichas);
       gestor?.iniciar();
       pararCombates = acompanharCombates(uid, ehAdmin, vivo);
@@ -583,7 +583,7 @@ async function iniciar() {
       pararMinigames = acompanharMinigames(uid, ehAdmin, vivo);
     }
 
-    aviso('Carregando IDs da nuvem…');
+    aviso('Carregando Personagens da nuvem…');
     const desligar = db.onSnapshot(adaptador.colecao, { includeMetadataChanges: true }, (foto) => {
       if (!ligado) {
         // Um cache vazio não significa conta vazia: espera a resposta do servidor.
