@@ -693,6 +693,213 @@ const ESTILOS_COMBO = [
 const fadeFundo = (d) => { const k = limitar((1 - d) * 4, 0, 1); return k * k * (3 - 2 * k); };
 let mgFonteTitulo = '';
 
+/* Posição e escala do medidor de estilo na tela. */
+function posEstilo(g) {
+  const esc = limitar(g.h / 850, 0.6, 1.15);
+  return { x: Math.min(g.w - 105 * esc, g.cx + g.larg / 2 + 30 + 100 * esc), y: g.h * 0.3, esc };
+}
+
+/* ---------- Efeitos visuais do medidor de estilo ---------- */
+
+const reduzirMovimento = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rgbaHex = (hex, a) => `rgba(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(',')},${a})`;
+const aleatorio = (a, b) => a + Math.random() * (b - a);
+
+function tremerTela(forca) {
+  if (reduzirMovimento() || !mgTela.animate) return;
+  mgTela.animate([
+    { transform: 'translate(0,0)' }, { transform: `translate(${forca}px,${-forca / 2}px)` },
+    { transform: `translate(${-forca}px,${forca / 2}px)` }, { transform: `translate(${forca / 2}px,${forca / 3}px)` },
+    { transform: 'translate(0,0)' },
+  ], { duration: 280, easing: 'ease-out' });
+}
+
+/* Atualiza o estado dos efeitos: subir de estilo, subir o multiplicador, quebrar o combo e brasas. */
+function atualizarFx(s, g, agora) {
+  const f = (s.fx ??= { idx: -1, mult: 1, combo: 0, ondas: [], parts: [], textos: [], flash: null, ultimo: agora, brasa: 0 });
+  const dt = Math.min(0.05, Math.max(0, (agora - f.ultimo) / 1000));
+  f.ultimo = agora;
+  let idx = -1;
+  for (let i = 0; i < ESTILOS_COMBO.length; i++) if (s.combo >= ESTILOS_COMBO[i].min) idx = i;
+  const mult = multiplicador(s.combo);
+  const m = posEstilo(g);
+  const r = ESTILOS_COMBO[Math.max(0, idx)];
+  if (idx > f.idx && idx >= 0) {
+    f.ondas.push({ t0: agora, cor: r.cor, grossura: 10 + idx * 3 });
+    f.flash = { t0: agora, cor: r.cor, forca: 0.16 + idx * 0.04, x: m.x, y: m.y };
+    const n = 16 + idx * 7;
+    for (let i = 0; i < n; i++) {
+      const ang = (i / n) * Math.PI * 2 + Math.random() * 0.3;
+      const vel = aleatorio(180, 420 + idx * 40);
+      f.parts.push({ x: m.x, y: m.y, vx: Math.cos(ang) * vel, vy: Math.sin(ang) * vel, g: 0, atrito: 2.2, vida: 0, dura: aleatorio(0.45, 0.9), cor: Math.random() < 0.4 ? '#ffffff' : r.cor, tam: aleatorio(1.5, 3.5), risco: true });
+    }
+    if (idx >= 1) tremerTela(3 + idx * 1.6);
+  }
+  if (mult > f.mult) {
+    f.ondas.push({ t0: agora, cor: '#ffe9a8', grossura: 6 });
+    f.textos.push({ t0: agora, txt: `x${mult}!`, cor: idx >= 0 ? r.cor : '#ffe9a8' });
+  }
+  if (s.combo < f.combo && f.combo >= ESTILOS_COMBO[0].min) {
+    f.flash = { t0: agora, cor: '#ff3030', forca: 0.22, x: m.x, y: m.y };
+    for (let i = 0; i < 22; i++) {
+      f.parts.push({ x: m.x + aleatorio(-60, 60), y: m.y + aleatorio(-40, 40), vx: aleatorio(-160, 160), vy: aleatorio(-220, -20), g: 900, atrito: 0.3, vida: 0, dura: aleatorio(0.6, 1.1), cor: Math.random() < 0.5 ? '#ff4a4a' : '#7a1c1c', tam: aleatorio(2, 5), risco: false });
+    }
+    tremerTela(5);
+  }
+  // brasas que sobem pelos lados da pista a partir de B
+  if (idx >= 2 && s.fase === 'jogando') {
+    f.brasa += dt * (10 + (idx - 2) * 14);
+    while (f.brasa >= 1 && f.parts.length < 420) {
+      f.brasa--;
+      const lado = Math.random() < 0.5 ? -1 : 1;
+      f.parts.push({ x: g.cx + lado * (g.larg / 2 + aleatorio(-20, 90)), y: g.h + 10, vx: aleatorio(-25, 25), vy: -aleatorio(90, 260 + idx * 30), g: -20, atrito: 0.1, vida: 0, dura: aleatorio(1.2, 2.4), cor: Math.random() < 0.5 ? r.cor : '#fff3c4', tam: aleatorio(1.5, 3.2), risco: false, brasa: true, fase: Math.random() * 6 });
+    }
+  }
+  f.idx = idx;
+  f.mult = mult;
+  f.combo = s.combo;
+  return { f, dt, idx, r };
+}
+
+/* Atrás das notas: brilho nas bordas da tela, chama no rodapé e ondas que correm pela pista. */
+function fxFundo(c, s, g, agora, est) {
+  const { f, idx, r } = est;
+  const { w, h, cx, larg, hitY } = g;
+  const sBase = escalaDeY(g, h);
+  if (idx >= 1) {
+    const ciclo = s.mapa?.bpm > 0 ? 60000 / s.mapa.bpm : 500;
+    const pulso = 0.5 + 0.5 * Math.cos((agora / ciclo) * Math.PI * 2);
+    const forca = (0.05 + idx * 0.04) * (0.65 + 0.35 * pulso);
+    c.save();
+    for (const lado of [0, 1]) {
+      const x0 = lado ? w : 0;
+      const gr = c.createLinearGradient(x0, 0, lado ? w - 220 : 220, 0);
+      gr.addColorStop(0, rgbaHex(r.cor, forca));
+      gr.addColorStop(1, rgbaHex(r.cor, 0));
+      c.fillStyle = gr;
+      c.fillRect(lado ? w - 220 : 0, 0, 220, h);
+    }
+    if (idx >= 3) {
+      const alto = h * (0.16 + idx * 0.035);
+      const gr = c.createLinearGradient(0, h, 0, h - alto);
+      const tremor = 0.8 + 0.2 * Math.sin(agora / 70) * Math.sin(agora / 110);
+      gr.addColorStop(0, rgbaHex(r.cor, 0.3 * tremor));
+      gr.addColorStop(1, rgbaHex(r.cor, 0));
+      c.fillStyle = gr;
+      c.fillRect(0, h - alto, w, alto);
+    }
+    if (idx >= 4) {
+      c.globalCompositeOperation = 'lighter';
+      c.lineWidth = 3;
+      c.strokeStyle = rgbaHex(r.cor, 0.35 + 0.25 * pulso);
+      c.shadowColor = r.cor;
+      c.shadowBlur = 18;
+      for (const lado of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(cx + lado * (larg / 2) * g.sFar, g.topY);
+        c.lineTo(cx + lado * (larg / 2) * sBase, h);
+        c.stroke();
+      }
+    }
+    c.restore();
+  }
+  // ondas de choque: uma linha que corre da linha de acerto até o fundo da pista
+  f.ondas = f.ondas.filter((o) => agora - o.t0 < 650);
+  for (const o of f.ondas) {
+    const k = (agora - o.t0) / 650;
+    const sc = escalaDeD(k * 0.98);
+    const y = yDeEscala(g, sc);
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = (1 - k) * 0.9;
+    c.strokeStyle = o.cor;
+    c.shadowColor = o.cor;
+    c.shadowBlur = 20;
+    c.lineWidth = o.grossura * sc;
+    c.beginPath();
+    c.moveTo(cx - (larg / 2) * sc, y);
+    c.lineTo(cx + (larg / 2) * sc, y);
+    c.stroke();
+    c.restore();
+  }
+}
+
+/* Na frente das notas: partículas, clarão e os textos "x2!", "x3!"... */
+function fxFrente(c, s, g, agora, est) {
+  const { f, dt } = est;
+  const { w, h } = g;
+  if (f.flash && !reduzirMovimento()) {
+    const k = (agora - f.flash.t0) / 380;
+    if (k >= 1) f.flash = null;
+    else {
+      const gr = c.createRadialGradient(f.flash.x, f.flash.y, 0, f.flash.x, f.flash.y, Math.max(w, h) * 0.75);
+      gr.addColorStop(0, rgbaHex(f.flash.cor, f.flash.forca * (1 - k) * 1.6));
+      gr.addColorStop(1, rgbaHex(f.flash.cor, 0));
+      c.fillStyle = gr;
+      c.fillRect(0, 0, w, h);
+    }
+  }
+  if (f.parts.length) {
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.lineCap = 'round';
+    for (let i = f.parts.length - 1; i >= 0; i--) {
+      const p = f.parts[i];
+      p.vida += dt;
+      if (p.vida >= p.dura) { f.parts.splice(i, 1); continue; }
+      const ax = p.x;
+      const ay = p.y;
+      p.vy += p.g * dt;
+      const amort = Math.max(0, 1 - p.atrito * dt);
+      p.vx *= amort;
+      p.vy *= p.atrito > 1 ? amort : 1;
+      if (p.brasa) p.vx += Math.sin(agora / 260 + p.fase) * 40 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      const vida = 1 - p.vida / p.dura;
+      c.globalAlpha = vida * (p.brasa ? 0.85 : 1);
+      c.strokeStyle = p.cor;
+      c.fillStyle = p.cor;
+      if (p.risco) {
+        c.lineWidth = p.tam;
+        c.beginPath();
+        c.moveTo(ax - p.vx * 0.03, ay - p.vy * 0.03);
+        c.lineTo(p.x, p.y);
+        c.stroke();
+      } else {
+        c.beginPath();
+        c.arc(p.x, p.y, p.tam * (p.brasa ? 0.6 + vida * 0.6 : 1), 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    c.restore();
+  }
+  f.textos = f.textos.filter((t) => agora - t.t0 < 900);
+  for (const t of f.textos) {
+    const k = (agora - t.t0) / 900;
+    const m = posEstilo(g);
+    c.save();
+    c.translate(g.cx, g.hitY - g.lw * 1.9 - k * 60);
+    const escala = 1 + 0.6 * Math.max(0, 1 - k * 6);
+    c.scale(escala, escala);
+    c.transform(1, 0, -0.2, 1, 0, 0);
+    c.globalAlpha = 1 - k * k;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.font = `700 italic ${Math.round(g.lw * 0.62)}px ${mgFonteTitulo}`;
+    c.lineWidth = 6;
+    c.lineJoin = 'round';
+    c.strokeStyle = '#120405';
+    c.strokeText('MULT ' + t.txt, 0, 0);
+    c.shadowColor = t.cor;
+    c.shadowBlur = 22;
+    c.fillStyle = t.cor;
+    c.fillText('MULT ' + t.txt, 0, 0);
+    c.restore();
+    void m;
+  }
+}
+
 function desenharEstilo(c, s, g, agora) {
   mgFonteTitulo ||= getComputedStyle(document.documentElement).getPropertyValue('--titulo').trim() || 'Impact, sans-serif';
   const e = (s.estilo ??= { idx: -1, subiu: 0, bump: 0, combo: 0, quebra: null });
@@ -766,9 +973,28 @@ function desenharEstilo(c, s, g, agora) {
     c.fillRect(-120, 78, 240, 6);
     c.fillRect(-120, -95, 240, 3);
     c.restore();
+    if (idx >= 3 && !reduzirMovimento()) {
+      // raios girando atrás da letra
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      c.rotate(agora / (3600 - idx * 350));
+      c.fillStyle = rgbaHex(r.cor, 0.05 + idx * 0.015);
+      for (let i = 0; i < 14; i++) {
+        c.rotate((Math.PI * 2) / 14);
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.lineTo(-16, -210);
+        c.lineTo(16, -210);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+    }
     c.save();
     c.scale(escala, escala);
+    if (idx >= 5 && !reduzirMovimento()) c.translate(aleatorio(-1.6, 1.6), aleatorio(-1.6, 1.6));
     if (tSubiu < 1) { c.shadowColor = r.cor; c.shadowBlur = 30 * (1 - tSubiu); }
+    else if (idx >= 1) { c.shadowColor = r.cor; c.shadowBlur = 10 + idx * 2 + (6 + idx) * Math.sin(agora / 170); }
     letra(r.l, r.cor, r.l.length > 2 ? 104 : 124, { sombra: r.cor + '88' });
     c.restore();
     // nome do estilo
@@ -861,6 +1087,8 @@ function desenhar() {
     c.lineTo(xLado(lado, sBase), h);
     c.stroke();
   }
+  const estFx = atualizarFx(s, g, agora);
+  fxFundo(c, s, g, agora, estFx);
   // marcas de tempo que correm pela pista (batidas, ou segundos se não houver BPM)
   const passo = s.mapa.bpm > 0 ? 60 / s.mapa.bpm : 1;
   const origem = s.mapa.bpm > 0 ? s.mapa.offset : 0;
@@ -1026,6 +1254,8 @@ function desenhar() {
       c.globalAlpha = 1;
     }
   }
+
+  fxFrente(c, s, g, agora, estFx);
 
   // Painel de status
   if (s.gravando) {
