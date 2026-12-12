@@ -533,56 +533,42 @@ async function iniciar() {
     return () => paradas.forEach((parar) => parar());
   }
 
-  /* Estúdio musical: fichas liberadas pelo administrador, música ao vivo e overlay do OBS. */
-  function acompanharEstudio(meuUid, ehAdmin, vivo) {
+  /* QTE: o administrador dispara teclas/cliques nas telas dos jogadores escolhidos; eles respondem com acerto ou erro. */
+  function acompanharQte(meuUid, ehAdmin, vivo) {
     const falhou = (erro) => {
       console.error(erro);
-      if (vivo()) App.avisoEstudio?.(`Erro no Estúdio (${erro.code}). Publique o firestore.rules atualizado.`);
+      if (vivo()) App.avisoQte?.(`Erro no QTE (${erro.code}). Publique o firestore.rules atualizado.`);
     };
-    App.entrarEstudio?.({
+    App.entrarQte?.({
       meuUid,
       ehAdmin,
-      publicar(dados) {
-        db.setDoc(db.doc(banco, 'estudioAoVivo', meuUid), { ...dados, atualizadoEm: Date.now() }).catch((erro) => console.warn('Estúdio não publicado:', erro.code));
+      enviar: !ehAdmin ? null : (uids, evento) => {
+        for (const uid of uids) {
+          const ref = db.doc(db.collection(banco, 'qteEventos'));
+          db.setDoc(ref, { ...evento, para: uid, criadoEm: Date.now() }).catch(falhou);
+          setTimeout(() => db.deleteDoc(ref).catch(() => {}), evento.tempo + 15000);
+        }
       },
-      limpar() { db.deleteDoc(db.doc(banco, 'estudioAoVivo', meuUid)).catch(() => {}); },
-      liberar: !ehAdmin ? null : (uid, fichaId, liberada) =>
-        db.setDoc(db.doc(banco, 'estudioLiberados', uid), { fichas: { [fichaId]: !!liberada }, atualizadoEm: Date.now() }, { merge: true }).catch(falhou),
-      listarFichas: !ehAdmin ? null : async (uid) => {
-        const foto = await db.getDocs(db.collection(banco, 'usuarios', uid, 'fichas'));
-        return foto.docs.map((d) => {
-          try {
-            const f = JSON.parse(d.data().dados);
-            return f.tipo === 'criatura' ? null : { id: d.id, nome: String(f.nome || '') };
-          } catch { return null; }
-        }).filter(Boolean);
-      },
-      overlay: !ehAdmin ? null : {
-        apagar: (codigo) => db.deleteDoc(db.doc(banco, 'overlaysEstudio', codigo)).catch(falhou),
-        criar() {
-          const bytes = crypto.getRandomValues(new Uint8Array(24));
-          const codigo = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-          return db.setDoc(db.doc(banco, 'overlaysEstudio', codigo), { dono: meuUid, dados: '', atualizadoEm: Date.now() }).catch(falhou);
-        },
-        publicar(codigo, dados) {
-          return db.setDoc(db.doc(banco, 'overlaysEstudio', codigo), { dono: meuUid, dados, atualizadoEm: Date.now() }).catch(falhou);
-        },
+      resultado: (ok, tipo) => {
+        db.setDoc(db.doc(db.collection(banco, 'qteResultados')), { de: meuUid, ok: !!ok, tipo, criadoEm: Date.now() }).catch(() => {});
       },
     });
-    const paradas = [
-      db.onSnapshot(db.doc(banco, 'estudioLiberados', meuUid),
-        (d) => App.definirEstudioLiberadas?.(d.exists() ? d.data().fichas || {} : {}), falhou),
-    ];
-    if (ehAdmin) {
-      paradas.push(
-        db.onSnapshot(db.collection(banco, 'estudioLiberados'),
-          (foto) => App.definirEstudioTodas?.(Object.fromEntries(foto.docs.map((d) => [d.id, d.data().fichas || {}]))), falhou),
-        db.onSnapshot(db.collection(banco, 'estudioAoVivo'),
-          (foto) => App.definirEstudioAoVivo?.(foto.docs.map((d) => ({ uid: d.id, ...d.data() }))), falhou),
-        db.onSnapshot(db.query(db.collection(banco, 'overlaysEstudio'), db.where('dono', '==', meuUid)),
-          (foto) => App.definirOverlayEstudio?.(foto.docs[0] ? { token: foto.docs[0].id } : null), falhou));
-    }
-    return () => paradas.forEach((parar) => parar());
+    let primeira = true;
+    const parar = ehAdmin
+      ? db.onSnapshot(db.collection(banco, 'qteResultados'), (foto) => {
+        for (const mudanca of foto.docChanges()) {
+          if (mudanca.type !== 'added') continue;
+          const d = mudanca.doc.data();
+          App.resultadoQte?.({ uid: d.de, ok: d.ok === true, tipo: d.tipo });
+          db.deleteDoc(mudanca.doc.ref).catch(() => {});
+        }
+      }, falhou)
+      : db.onSnapshot(db.query(db.collection(banco, 'qteEventos'), db.where('para', '==', meuUid)), (foto) => {
+        // A primeira leitura traz o que já existia: só reage ao que chega depois.
+        if (primeira) { primeira = false; return; }
+        for (const mudanca of foto.docChanges()) if (mudanca.type === 'added') App.receberQte?.(mudanca.doc.data());
+      }, falhou);
+    return () => parar();
   }
 
   /* Liga a coleção de fichas do usuário ao site. Retorna a função que desliga. */
@@ -594,7 +580,7 @@ async function iniciar() {
     let pararCena = null;
     let pararIndice = null;
     let pararMinigames = null;
-    let pararEstudio = null;
+    let pararQte = null;
     const vivo = () => ativo;
 
     const falhou = (erro) => {
@@ -634,7 +620,7 @@ async function iniciar() {
       pararCena = acompanharCena(uid, ehAdmin, vivo);
       pararIndice = acompanharIndice(ehAdmin, vivo);
       pararMinigames = acompanharMinigames(uid, ehAdmin, vivo);
-      pararEstudio = acompanharEstudio(uid, ehAdmin, vivo);
+      pararQte = acompanharQte(uid, ehAdmin, vivo);
     }
 
     aviso('Carregando Personagens da nuvem…');
@@ -662,6 +648,6 @@ async function iniciar() {
       if (alteradas.length || removidas.length) App.aplicarRemoto(alteradas, removidas);
     }, falhou);
 
-    return () => { ativo = false; desligar(); gestor?.parar(); pararCombates?.(); pararCena?.(); pararIndice?.(); pararMinigames?.(); pararEstudio?.(); };
+    return () => { ativo = false; desligar(); gestor?.parar(); pararCombates?.(); pararCena?.(); pararIndice?.(); pararMinigames?.(); pararQte?.(); };
   }
 }

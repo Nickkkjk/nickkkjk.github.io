@@ -104,8 +104,8 @@ const sons = new Map();
 
 /* Volumes (0 a 1) por área do site; "geral" multiplica todos os outros. Ficam só neste aparelho. */
 const CHAVE_VOLUMES = 'limbus-volumes';
-const CANAIS_VOLUME = [['geral', 'Geral'], ['efeitos', 'Efeitos do site'], ['cena', 'Cena'], ['minigames', 'Minigames'], ['estudio', 'Estúdio']];
-const volumes = { geral: 1, efeitos: 1, cena: 1, minigames: 1, estudio: 1 };
+const CANAIS_VOLUME = [['geral', 'Geral'], ['efeitos', 'Efeitos do site'], ['cena', 'Cena'], ['minigames', 'Minigames']];
+const volumes = { geral: 1, efeitos: 1, cena: 1, minigames: 1 };
 try {
   const salvos = JSON.parse(localStorage.getItem(CHAVE_VOLUMES) || '{}');
   for (const [k] of CANAIS_VOLUME) if (typeof salvos[k] === 'number' && Number.isFinite(salvos[k])) volumes[k] = Math.min(1, Math.max(0, salvos[k]));
@@ -423,7 +423,6 @@ function normalizar(f = {}) {
       raridade: limitar(Math.trunc(numero(f.baseId.raridade, 1)), 0, 3),
       ataques: ataquesNorm(f.baseId.ataques),
     } : null,
-    estudio: criatura || !f.estudio || typeof Sinte === 'undefined' ? null : Sinte.normalizarMusica(f.estudio),
     notas: Object.fromEntries(NOTAS.map((n) => [n, texto(criatura ? '' : f.notas?.[n]).slice(0, 60000)])),
     recursos: contagemPecados(f.recursos),
     mao: normalizarMao(f.mao),
@@ -3386,7 +3385,7 @@ window.App = {
     window.App.sairCena?.();
     window.App.sairIndice?.();
     window.App.sairMinigames?.();
-    window.App.sairEstudio?.();
+    window.App.sairQte?.();
     semPerfil = [];
     alheias.clear();
     donos = new Map();

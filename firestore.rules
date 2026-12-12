@@ -205,38 +205,25 @@ service cloud.firestore {
       allow delete: if admin() || dono(uid);
     }
 
-    // Estúdio musical: o administrador libera fichas; a ficha liberada publica a música e o estado de reprodução.
-    match /estudioLiberados/{uid} {
-      allow read: if admin() || dono(uid);
-      allow create, update: if admin()
-        && request.resource.data.keys().hasOnly(['fichas', 'atualizadoEm'])
-        && request.resource.data.fichas is map;
+    // QTE: o administrador cria eventos para jogadores específicos; cada jogador lê só os seus e reporta acerto/erro.
+    match /qteEventos/{id} {
+      allow read: if admin() || (permitido() && resource.data.para == request.auth.uid);
+      allow create: if admin()
+        && request.resource.data.keys().hasOnly(['para', 'tipo', 'tecla', 'x', 'y', 'tempo', 'criadoEm'])
+        && request.resource.data.para is string
+        && request.resource.data.tipo in ['tecla', 'clique']
+        && request.resource.data.tecla is string && request.resource.data.tecla.size() < 30
+        && request.resource.data.x is number && request.resource.data.y is number
+        && request.resource.data.tempo is number;
       allow delete: if admin();
     }
-    match /estudioAoVivo/{uid} {
-      allow read: if admin() || dono(uid);
-      allow create, update: if dono(uid) && permitido()
-        && request.resource.data.keys().hasOnly(['fichaId', 'nome', 'musica', 'tocando', 'passo', 'loop', 'ev', 'seq', 'atualizadoEm'])
-        && request.resource.data.fichaId is string && request.resource.data.fichaId.size() < 60
-        && request.resource.data.nome is string && request.resource.data.nome.size() < 200
-        && request.resource.data.musica is string && request.resource.data.musica.size() < 200000
-        && request.resource.data.tocando is bool
-        && request.resource.data.loop is bool
-        && request.resource.data.passo is number
-        && request.resource.data.ev is number
-        && request.resource.data.seq is number;
-      allow delete: if admin() || dono(uid);
-    }
-    // Overlay do OBS do estúdio: mesmo esquema dos outros overlays (link secreto; só o administrador publica).
-    match /overlaysEstudio/{codigo} {
-      allow get: if codigo.size() >= 24;
-      allow list: if admin();
-      allow create, update: if admin()
-        && request.resource.data.keys().hasOnly(['dono', 'dados', 'atualizadoEm'])
-        && request.resource.data.dono == request.auth.uid
-        && request.resource.data.dados is string
-        && request.resource.data.dados.size() < 200000;
-      allow delete: if admin();
+    match /qteResultados/{id} {
+      allow read, delete: if admin();
+      allow create: if permitido()
+        && request.resource.data.keys().hasOnly(['de', 'ok', 'tipo', 'criadoEm'])
+        && request.resource.data.de == request.auth.uid
+        && request.resource.data.ok is bool
+        && request.resource.data.tipo in ['tecla', 'clique'];
     }
 
     // Overlay do OBS da música: mesmo esquema do overlay de combate (link secreto; só o administrador publica).
