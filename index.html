@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=47">
+  <link rel="stylesheet" href="style.css?v=49">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -108,6 +108,7 @@
       <button type="button" role="tab" data-alvo="painelAlheias">Contas</button>
       <button type="button" role="tab" data-alvo="painelCombates">Combates</button>
       <button type="button" role="tab" data-alvo="painelMinigames">Minigames</button>
+      <button type="button" role="tab" data-alvo="painelEstudio">Estúdio</button>
       <button type="button" role="tab" data-alvo="painelOverlay">Overlay</button>
     </nav>
     <div class="painel" id="painelCena" hidden>
@@ -135,10 +136,17 @@
         <p class="dica">Marque os jogadores e force-os a jogar: a janela deles só fecha depois que terminarem a música (vitória ou derrota). A aba "Treinar Minigames" também pode ser bloqueada para todos pelo botão dentro dela.</p>
       </details>
     </div>
+    <div class="painel" id="painelEstudio" hidden>
+      <h2>Estúdio musical</h2>
+      <p class="dica">Marque os personagens que terão a aba Estúdio. Só eles podem montar e tocar música, que é replicada no overlay do OBS (aba Overlay).</p>
+      <p id="avisoEstudio" class="erro" role="status"></p>
+      <div id="listaEstudio"></div>
+    </div>
     <div class="painel" id="painelOverlay" hidden>
       <h2>Overlays</h2>
       <div id="overlayObs" class="overlay-obs"></div>
       <div id="ovMusica" class="overlay-obs"></div>
+      <div id="ovEstudio" class="overlay-obs" hidden></div>
       <div class="mg-lista-cab"><span>Jogadores convocados</span></div>
       <div id="ovAoVivo" class="mg-jogadores"></div>
     </div>
@@ -245,6 +253,7 @@
         <button role="tab" data-aba="ataques">Ataques</button>
         <button role="tab" data-aba="ids" class="so-id">IDs</button>
         <button role="tab" data-aba="combate">Combate</button>
+        <button role="tab" data-aba="estudio" class="so-id" id="abaEstudioBtn" hidden>Estúdio</button>
         <button role="tab" data-aba="notas" class="so-id">Anotações</button>
       </nav>
 
@@ -375,6 +384,15 @@
         <div id="ataques" class="cartoes"></div>
       </section>
 
+      <section class="painel aba so-id" id="aba-estudio" hidden>
+        <div class="cabecalho"><h2>Estúdio</h2><span id="estStatus" class="dica" role="status"></span></div>
+        <p class="dica">Monte uma música com sintetizadores. Cada trilha tem o seu instrumento e a sua forma de onda. O som toca aqui e, ao vivo, no overlay do OBS.</p>
+        <div id="estTransporte" class="est-transporte"></div>
+        <div id="estTrilhas" class="est-trilhas"></div>
+        <div id="estEditor" class="est-editor"></div>
+        <div id="estRolo" class="est-rolo"></div>
+      </section>
+
       <section class="painel aba so-id" id="aba-ids">
         <div class="cabecalho">
           <h2>IDs</h2>
@@ -467,11 +485,13 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=47"></script>
-  <script src="inicio.js?v=47"></script>
-  <script src="indice.js?v=47"></script>
-  <script src="minigames.js?v=47"></script>
-  <script src="editor-mapas.js?v=47"></script>
-  <script type="module" src="nuvem.js?v=47"></script>
+  <script src="sintetizador.js?v=49"></script>
+  <script src="script.js?v=49"></script>
+  <script src="inicio.js?v=49"></script>
+  <script src="indice.js?v=49"></script>
+  <script src="minigames.js?v=49"></script>
+  <script src="editor-mapas.js?v=49"></script>
+  <script src="estudio.js?v=49"></script>
+  <script type="module" src="nuvem.js?v=49"></script>
 </body>
 </html>

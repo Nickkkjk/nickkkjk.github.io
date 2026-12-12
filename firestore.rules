@@ -205,6 +205,40 @@ service cloud.firestore {
       allow delete: if admin() || dono(uid);
     }
 
+    // Estúdio musical: o administrador libera fichas; a ficha liberada publica a música e o estado de reprodução.
+    match /estudioLiberados/{uid} {
+      allow read: if admin() || dono(uid);
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['fichas', 'atualizadoEm'])
+        && request.resource.data.fichas is map;
+      allow delete: if admin();
+    }
+    match /estudioAoVivo/{uid} {
+      allow read: if admin() || dono(uid);
+      allow create, update: if dono(uid) && permitido()
+        && request.resource.data.keys().hasOnly(['fichaId', 'nome', 'musica', 'tocando', 'passo', 'loop', 'ev', 'seq', 'atualizadoEm'])
+        && request.resource.data.fichaId is string && request.resource.data.fichaId.size() < 60
+        && request.resource.data.nome is string && request.resource.data.nome.size() < 200
+        && request.resource.data.musica is string && request.resource.data.musica.size() < 200000
+        && request.resource.data.tocando is bool
+        && request.resource.data.loop is bool
+        && request.resource.data.passo is number
+        && request.resource.data.ev is number
+        && request.resource.data.seq is number;
+      allow delete: if admin() || dono(uid);
+    }
+    // Overlay do OBS do estúdio: mesmo esquema dos outros overlays (link secreto; só o administrador publica).
+    match /overlaysEstudio/{codigo} {
+      allow get: if codigo.size() >= 24;
+      allow list: if admin();
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['dono', 'dados', 'atualizadoEm'])
+        && request.resource.data.dono == request.auth.uid
+        && request.resource.data.dados is string
+        && request.resource.data.dados.size() < 200000;
+      allow delete: if admin();
+    }
+
     // Overlay do OBS da música: mesmo esquema do overlay de combate (link secreto; só o administrador publica).
     match /overlaysMusica/{codigo} {
       allow get: if codigo.size() >= 24;
