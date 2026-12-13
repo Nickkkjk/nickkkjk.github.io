@@ -32,6 +32,15 @@ Notas, uma por linha:  TEMPO  NOTAS  [:DURAÇÃO]
   DURAÇÃO opcional, vira nota longa (segurar): 1:2b  ou  3:1.5  (segundos)
 Linhas começadas por # ou // são comentários.
 
+Letras (lyrics), uma por linha:  TEMPO "texto" [:DURAÇÃO]
+  A letra aparece no topo da tela a partir do TEMPO e fica até a próxima letra
+  (ou só pela DURAÇÃO, se informada). Texto vazio ("") apaga a letra da tela.
+  Exemplos:
+  12.5 "Primeira linha da letra"
+  16b "Outra linha" :4b
+  24b ""                       (apaga a letra)
+  O editor de beatmaps tem a seção "Letras (Lyrics)" para criar e editar isso.
+
 Exemplos:
   12.5 1        nota 1 aos 12,5 s
   16b 2+4       notas 2 e 4 juntas na batida 16

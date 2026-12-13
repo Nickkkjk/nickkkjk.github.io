@@ -43,7 +43,7 @@ async function emFechar(forcar = false) {
 
 function emNovoVazio() {
   em = {
-    notas: [], sel: null, titulo: '', artista: '', audioNome: '', videoNome: '', bpm: 120, offset: 0, queda: 1.8,
+    notas: [], letras: [], sel: null, titulo: '', artista: '', audioNome: '', videoNome: '', bpm: 120, offset: 0, queda: 1.8,
     snap: true, div: 2, zoom: 220, audio: null, urlLocal: null, picos: null, duracao: 0, anc: { a: 0, p: 0 }, T: 0,
     bips: true, desfazer: [], refazer: [], sujo: false, arrasto: null, gravando: new Map(), ultimoT: 0, raf: 0, idMapa: '',
   };
@@ -51,7 +51,7 @@ function emNovoVazio() {
 
 /* ---------- Dados ---------- */
 
-const emCopia = () => JSON.stringify({ n: em.notas, b: em.bpm, o: em.offset, q: em.queda });
+const emCopia = () => JSON.stringify({ n: em.notas, l: em.letras, b: em.bpm, o: em.offset, q: em.queda });
 function emGuardar() {
   em.desfazer.push(emCopia());
   if (em.desfazer.length > 100) em.desfazer.shift();
@@ -61,6 +61,7 @@ function emGuardar() {
 function emRestaurar(txt) {
   const d = JSON.parse(txt);
   em.notas = d.n;
+  em.letras = d.l || [];
   em.bpm = d.b;
   em.offset = d.o;
   em.queda = d.q;
@@ -89,6 +90,7 @@ function emCarregarMapa(mapa, idMapa) {
   em.offset = mapa.offset || 0;
   em.queda = mapa.queda;
   em.notas = mapa.notas.map((n) => ({ t: n.t, lane: n.lane, dur: n.dur }));
+  em.letras = mapa.letras.map((l) => ({ t: l.t, texto: l.texto, dur: l.dur }));
   em.sel = null;
   em.desfazer = [];
   em.refazer = [];
@@ -125,6 +127,10 @@ function emSerializar() {
   for (const [chave, lanes] of grupos) {
     const [t, dur] = chave.split('|');
     l.push(`${t} ${[...new Set(lanes)].sort((a, b) => a - b).join('+')}${dur !== '0' ? ':' + dur : ''}`);
+  }
+  if (em.letras.length) {
+    l.push('', '# letras: tempo "texto" [:duração]   (texto vazio apaga a letra da tela)');
+    for (const x of [...em.letras].sort((a, b) => a.t - b.t)) l.push(`${x.t.toFixed(3)} "${x.texto.replace(/["“”]/g, "'").replace(/\s+/g, ' ').trim()}"${x.dur > 0 ? ':' + x.dur.toFixed(3) : ''}`);
   }
   return l.join('\n') + '\n';
 }
@@ -361,6 +367,23 @@ function emSoltar() {
 
 /* ---------- Painel lateral ---------- */
 
+/* Letras (lyrics): lista editável; cada uma aparece no topo da tela do jogo a partir do seu tempo. */
+function emDesenharLetras() {
+  if (!emR.letrasLista) return;
+  const ordenar = () => em.letras.sort((a, b) => a.t - b.t);
+  emR.letrasLista.replaceChildren(...(em.letras.length ? em.letras.map((x) => {
+    const t = el('input', { type: 'number', min: 0, step: 0.001, value: x.t.toFixed(3), ariaLabel: 'Tempo da letra (s)', className: 'em-letra-t' });
+    t.addEventListener('change', () => { emGuardar(); x.t = Math.max(0, numero(String(t.value).replace(',', '.'), x.t)); ordenar(); emDesenharLetras(); });
+    const txt = el('input', { type: 'text', maxLength: 140, value: x.texto, placeholder: '(vazio = apaga a letra)', ariaLabel: 'Texto da letra', className: 'em-letra-txt' });
+    txt.addEventListener('change', () => { emGuardar(); x.texto = txt.value.replace(/["“”]/g, "'").slice(0, 140); });
+    const dur = el('input', { type: 'number', min: 0, step: 0.1, value: x.dur ? x.dur.toFixed(2) : '0', ariaLabel: 'Duração da letra (s, 0 = até a próxima)', title: 'Duração em segundos (0 = até a próxima letra)', className: 'em-letra-d' });
+    dur.addEventListener('change', () => { emGuardar(); x.dur = Math.max(0, numero(String(dur.value).replace(',', '.'), 0)); });
+    return el('div', { className: 'em-letra' }, t, txt, dur,
+      el('button', { type: 'button', title: 'Ir para este ponto', onclick: () => emIr(x.t) }, '▶'),
+      el('button', { type: 'button', className: 'perigo', ariaLabel: 'Excluir letra', onclick: () => { emGuardar(); em.letras = em.letras.filter((y) => y !== x); emDesenharLetras(); } }, '✕'));
+  }) : [el('p', { className: 'dica' }, 'Nenhuma letra ainda.')]));
+}
+
 function emMostrarSel() {
   const n = em?.sel;
   emR.selBox.hidden = !n;
@@ -383,6 +406,7 @@ function emPreencher() {
   emR.div.value = String(em.div);
   emR.zoom.value = em.zoom;
   emR.bips.checked = em.bips;
+  emDesenharLetras();
   emMostrarSel();
   emAtualizarPlay();
 }
@@ -467,6 +491,17 @@ function emMontar() {
     emMostrarSel();
   };
   emR.novaAberta = botaoEm('+ Nota Aberta no cursor', novaAberta);
+  emR.letrasLista = el('div', { className: 'em-letras' });
+  const novaLetra = () => {
+    if (!em) return;
+    emGuardar();
+    em.letras.push({ t: emSnap(emTempo()), texto: 'Nova letra', dur: 0 });
+    em.letras.sort((a, b) => a.t - b.t);
+    emDesenharLetras();
+    const campos = emR.letrasLista.querySelectorAll('.em-letra-txt');
+    const i = em.letras.findIndex((x) => x.texto === 'Nova letra');
+    campos[i]?.focus(); campos[i]?.select();
+  };
   emR.selBox = el('section', { className: 'em-bloco', hidden: true },
     el('h3', {}, 'Nota selecionada'), campo('Tempo (s)', emR.selT), campo('Faixa', emR.selLane), campo('Duração (s, 0 = toque)', emR.selDur),
     botaoEm('Excluir nota', emExcluir));
@@ -492,11 +527,14 @@ function emMontar() {
       botaoEm('Marcar offset aqui', () => { emGuardar(); em.offset = Math.round(em.T * 1000) / 1000; emPreencher(); }),
       el('p', { className: 'dica' }, 'Toque até uma batida forte, pause nela e use "Marcar offset aqui". Ajuste o BPM até a grade acompanhar a música.')),
     el('section', { className: 'em-bloco' }, emR.novaAberta, el('p', { className: 'dica' }, 'Nota Aberta: barra branca que cobre as 5 faixas. Aqui no editor o Espaço sempre toca/pausa, então crie-a pelo botão acima (ou pela tecla dela, se você a trocou nas configurações).')),
+    el('section', { className: 'em-bloco' }, el('h3', {}, 'Letras (Lyrics)'),
+      botaoEm('+ Letra no cursor', novaLetra), emR.letrasLista,
+      el('p', { className: 'dica' }, 'A letra aparece no topo da tela a partir do tempo indicado e fica até a próxima (ou até a duração, se houver). Deixe o texto vazio para apagar a letra da tela.')),
     emR.selBox,
     el('section', { className: 'em-bloco' }, el('h3', {}, 'Ferramentas'),
       botaoEm('Ajustar todas as notas à grade', () => { if (!emPasso()) { avisar('Defina um BPM maior que 0.'); return; } emGuardar(); em.notas.forEach((n) => { n.t = emSnap(n.t); if (n.dur) n.dur = Math.max(0, emSnap(n.t + n.dur) - n.t); if (n.dur < 0.2) n.dur = 0; }); emLimparDuplicadas(); }),
       el('div', { className: 'em-linha' }, el('label', { className: 'em-mini' }, 'Deslocar tudo (ms) ', deslocar),
-        botaoEm('Aplicar', () => { const ms = numero(deslocar.value, 0); if (!ms) return; emGuardar(); em.notas.forEach((n) => { n.t = Math.max(0, Math.round((n.t + ms / 1000) * 1000) / 1000); }); emOrdenar(); })),
+        botaoEm('Aplicar', () => { const ms = numero(deslocar.value, 0); if (!ms) return; emGuardar(); em.notas.forEach((n) => { n.t = Math.max(0, Math.round((n.t + ms / 1000) * 1000) / 1000); }); em.letras.forEach((x) => { x.t = Math.max(0, Math.round((x.t + ms / 1000) * 1000) / 1000); }); emOrdenar(); emDesenharLetras(); })),
       el('div', { className: 'em-linha' }, botaoEm('Desfazer', emDesfazer), botaoEm('Refazer', emRefazer),
         botaoEm('Apagar todas', async () => { if (em.notas.length && await confirmar('Apagar todas as notas?', 'Apagar')) { emGuardar(); em.notas = []; em.sel = null; emMostrarSel(); } }))),
     el('section', { className: 'em-bloco' }, el('h3', {}, 'Exportar'),
@@ -712,6 +750,17 @@ function emDesenhar() {
     } else { c.fillStyle = COR_NOTA[n.lane]; c.beginPath(); c.arc(cx, y, lw * 0.3, 0, Math.PI * 2); c.fill(); }
     if (sel) { c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(cx, y, lw * 0.46, 0, Math.PI * 2); c.stroke(); c.lineWidth = 1; }
   }
+  // letras: marcas na linha do tempo e pré-visualização no topo
+  c.font = '600 12px system-ui, sans-serif';
+  c.textAlign = 'left';
+  for (const x of em.letras) {
+    const y = emYde(x.t, g);
+    if (y < -10 || y > h + 10) continue;
+    c.fillStyle = '#e8c27a';
+    c.fillRect(x0 + larg + 2, y - 1, 6, 2);
+    c.fillText('♪ ' + (x.texto || '(apaga)').slice(0, 22), x0 + larg + 12, y + 4);
+  }
+  { const Tl = emTempo(); desenharLetra(c, letraEm(em.letras, Tl), Tl, w / 2, 8, w); }
   // linha de acerto / cursor
   c.fillStyle = 'rgba(255,90,70,.9)';
   c.fillRect(x0 - 10, hitY - 1, larg + 20, 3);

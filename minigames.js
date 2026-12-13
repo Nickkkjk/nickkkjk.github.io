@@ -174,10 +174,54 @@ async function lerLista() {
 
 const semAcento = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
+/* Letra (lyrics) mostrada no topo da tela: a última cujo tempo já passou, até a próxima ou até acabar a duração (se houver).
+   Retorna { texto, t, dur } ou null (texto vazio = apaga a letra). */
+function letraEm(letras, T) {
+  let atual = null;
+  for (const l of letras || []) { if (l.t <= T) atual = l; else break; }
+  if (!atual || !atual.texto || (atual.dur > 0 && T > atual.t + atual.dur)) return null;
+  return atual;
+}
+
+/* Desenha a letra centralizada, quebrando em linhas, com contorno para ler sobre qualquer vídeo. */
+function desenharLetra(c, l, T, cx, y, w) {
+  if (!l) return;
+  const alfa = limitar((T - l.t) / 0.18, 0, 1) * (l.dur > 0 ? limitar((l.t + l.dur - T) / 0.25, 0, 1) : 1);
+  if (alfa <= 0) return;
+  const tam = Math.round(limitar(w * 0.04, 18, 38));
+  const maxL = Math.min(w * 0.92, 1000);
+  c.save();
+  c.font = `700 ${tam}px system-ui, sans-serif`;
+  c.textAlign = 'center';
+  c.textBaseline = 'top';
+  const linhas = [];
+  let atual = '';
+  for (const palavra of l.texto.split(/\s+/)) {
+    const teste = atual ? atual + ' ' + palavra : palavra;
+    if (atual && c.measureText(teste).width > maxL) { linhas.push(atual); atual = palavra; } else atual = teste;
+  }
+  if (atual) linhas.push(atual);
+  const alto = tam * 1.25;
+  const larguraMax = Math.max(...linhas.map((x) => c.measureText(x).width));
+  c.globalAlpha = alfa;
+  c.fillStyle = 'rgba(0,0,0,.45)';
+  const pad = tam * 0.45;
+  c.beginPath();
+  c.roundRect(cx - larguraMax / 2 - pad, y - pad * 0.6, larguraMax + pad * 2, alto * linhas.length + pad * 1.2, tam * 0.4);
+  c.fill();
+  c.lineJoin = 'round';
+  c.lineWidth = Math.max(3, tam * 0.16);
+  c.strokeStyle = '#000';
+  c.fillStyle = '#fff';
+  linhas.forEach((x, i) => { c.strokeText(x, cx, y + i * alto); c.fillText(x, cx, y + i * alto); });
+  c.restore();
+}
+
 /* Formato do beatmap (texto): linhas "chave: valor" e linhas de nota "tempo notas[:duração]".
+   Letras: "tempo \"texto\"[:duração]".
    tempo: segundos ("12.5") ou batidas ("16b", usa bpm e offset). notas: 1 a 5, juntas com "+" para acordes. */
 function lerMapa(bruto, id) {
-  const m = { titulo: '', artista: '', audio: '', video: '', bpm: 0, offset: 0, queda: 1.8, notas: [], avisos: [] };
+  const m = { titulo: '', artista: '', audio: '', video: '', bpm: 0, offset: 0, queda: 1.8, notas: [], letras: [], avisos: [] };
   const pasta = id.includes('/') ? id.slice(0, id.lastIndexOf('/') + 1) : '';
   const tempo = (s, comOffset) => {
     const batidas = /b$/i.test(s);
@@ -206,6 +250,14 @@ function lerMapa(bruto, id) {
       else m.avisos.push(`linha ${numeroLinha}: campo "${cab[1]}" não reconhecido`);
       continue;
     }
+    const letra = /^(\d+(?:[.,]\d+)?b?)\s+["“]([^"”]*)["”](?:\s*[:~]\s*(\d+(?:[.,]\d+)?b?))?(?:\s+#.*)?$/i.exec(linha);
+    if (letra) {
+      const t = tempo(letra[1].replace(',', '.'), true);
+      const dur = letra[3] ? tempo(letra[3].replace(',', '.'), false) : 0;
+      if (t === null || dur === null) { m.avisos.push(`linha ${numeroLinha}: tempo inválido (batidas exigem "bpm:")`); continue; }
+      m.letras.push({ t, texto: letra[2].trim().slice(0, 140), dur: dur > 0 ? dur : 0 });
+      continue;
+    }
     const nota = /^(\d+(?:[.,]\d+)?b?)\s+([0-5](?:\s*[+,\s]\s*[0-5])*)(?:\s*[:~]\s*(\d+(?:[.,]\d+)?b?))?(?:\s+#.*)?$/i.exec(linha);
     if (!nota) { m.avisos.push(`linha ${numeroLinha}: "${linha.slice(0, 30)}" não entendida`); continue; }
     const t = tempo(nota[1].replace(',', '.'), true);
@@ -216,6 +268,7 @@ function lerMapa(bruto, id) {
     }
   }
   m.notas.sort((a, b) => a.t - b.t || a.lane - b.lane);
+  m.letras.sort((a, b) => a.t - b.t);
   if (m.audio && caminhoSeguro(pasta + m.audio)) m.audioUrl = urlMusica(pasta + m.audio);
   if (/^https:\/\/\S+$/i.test(m.video)) m.videoUrl = m.video; // vídeo hospedado fora do site
   else if (m.video && caminhoSeguro(pasta + m.video)) m.videoUrl = urlMusica(pasta + m.video);
@@ -476,7 +529,6 @@ function comecar(gravando) {
 function telaJogo() {
   const s = sessao;
   const topo = el('div', { className: 'mg-topo' },
-    controleVolume('minigames', '🔊', 'mg-vol mini'),
     s.gravando ? botao('Terminar gravação', () => terminarGravacao()) : null,
     botao('⏸ Pausar', pausar));
   mgCamada.replaceChildren(topo);
@@ -1359,6 +1411,7 @@ function desenhar() {
     c.strokeRect(mx, my0, 14, alto);
     desenharEstilo(c, s, g, agora);
   }
+  desenharLetra(c, letraEm(s.mapa.letras, T), T, cx, 62, w);
   // Contagem regressiva
   if (s.fase === 'contagem' && T < 0) {
     c.fillStyle = '#fff';

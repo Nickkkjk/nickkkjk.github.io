@@ -53,7 +53,7 @@ function el(tag, props = {}, ...filhos) {
 
 /* Lê só o que a pista precisa do beatmap (mesmo formato do jogo; veja musicas/LEIA-ME.txt). */
 function lerMapa(bruto) {
-  const m = { titulo: '', artista: '', bpm: 0, offset: 0, queda: 1.8, notas: [] };
+  const m = { titulo: '', artista: '', bpm: 0, offset: 0, queda: 1.8, notas: [], letras: [] };
   const tempo = (s, comOffset) => {
     const batidas = /b$/i.test(s);
     const n = Number(s.replace(/b$/i, ''));
@@ -77,6 +77,13 @@ function lerMapa(bruto) {
       else if (['queda', 'velocidade'].includes(chave)) m.queda = limitar(num(valor, 1.8), 0.8, 4);
       continue;
     }
+    const letra = /^(\d+(?:[.,]\d+)?b?)\s+["“]([^"”]*)["”](?:\s*[:~]\s*(\d+(?:[.,]\d+)?b?))?(?:\s+#.*)?$/i.exec(linha);
+    if (letra) {
+      const t = tempo(letra[1].replace(',', '.'), true);
+      const dur = letra[3] ? tempo(letra[3].replace(',', '.'), false) : 0;
+      if (t !== null && dur !== null) m.letras.push({ t, texto: letra[2].trim().slice(0, 140), dur: dur > 0 ? dur : 0 });
+      continue;
+    }
     const nota = /^(\d+(?:[.,]\d+)?b?)\s+([0-5](?:\s*[+,\s]\s*[0-5])*)(?:\s*[:~]\s*(\d+(?:[.,]\d+)?b?))?(?:\s+#.*)?$/i.exec(linha);
     if (!nota) continue;
     const t = tempo(nota[1].replace(',', '.'), true);
@@ -85,6 +92,7 @@ function lerMapa(bruto) {
     for (const faixa of new Set(nota[2].match(/[0-5]/g).map(Number))) m.notas.push({ t, lane: faixa === 0 ? LANE_ABERTA : faixa - 1, dur: dur >= 0.2 ? dur : 0 });
   }
   m.notas.sort((a, b) => a.t - b.t || a.lane - b.lane);
+  m.letras.sort((a, b) => a.t - b.t);
   return m;
 }
 
@@ -157,6 +165,49 @@ function aoReceber(texto) {
 const pista = $('#pista');
 const c = pista.getContext('2d');
 const escalaDeD = (d) => 1 / (1 + PERSPECTIVA_K * Math.max(d, -0.3));
+
+/* Letra (lyrics) mostrada no topo da tela: a última cujo tempo já passou, até a próxima ou até acabar a duração (se houver).
+   Retorna { texto, t, dur } ou null (texto vazio = apaga a letra). */
+function letraEm(letras, T) {
+  let atual = null;
+  for (const l of letras || []) { if (l.t <= T) atual = l; else break; }
+  if (!atual || !atual.texto || (atual.dur > 0 && T > atual.t + atual.dur)) return null;
+  return atual;
+}
+
+/* Desenha a letra centralizada, quebrando em linhas, com contorno para ler sobre qualquer vídeo. */
+function desenharLetra(c, l, T, cx, y, w) {
+  if (!l) return;
+  const alfa = limitar((T - l.t) / 0.18, 0, 1) * (l.dur > 0 ? limitar((l.t + l.dur - T) / 0.25, 0, 1) : 1);
+  if (alfa <= 0) return;
+  const tam = Math.round(limitar(w * 0.04, 18, 38));
+  const maxL = Math.min(w * 0.92, 1000);
+  c.save();
+  c.font = `700 ${tam}px system-ui, sans-serif`;
+  c.textAlign = 'center';
+  c.textBaseline = 'top';
+  const linhas = [];
+  let atual = '';
+  for (const palavra of l.texto.split(/\s+/)) {
+    const teste = atual ? atual + ' ' + palavra : palavra;
+    if (atual && c.measureText(teste).width > maxL) { linhas.push(atual); atual = palavra; } else atual = teste;
+  }
+  if (atual) linhas.push(atual);
+  const alto = tam * 1.25;
+  const larguraMax = Math.max(...linhas.map((x) => c.measureText(x).width));
+  c.globalAlpha = alfa;
+  c.fillStyle = 'rgba(0,0,0,.45)';
+  const pad = tam * 0.45;
+  c.beginPath();
+  c.roundRect(cx - larguraMax / 2 - pad, y - pad * 0.6, larguraMax + pad * 2, alto * linhas.length + pad * 1.2, tam * 0.4);
+  c.fill();
+  c.lineJoin = 'round';
+  c.lineWidth = Math.max(3, tam * 0.16);
+  c.strokeStyle = '#000';
+  c.fillStyle = '#fff';
+  linhas.forEach((x, i) => { c.strokeText(x, cx, y + i * alto); c.fillText(x, cx, y + i * alto); });
+  c.restore();
+}
 
 function desenharPista(T, ref) {
   const dpr = window.devicePixelRatio || 1;
@@ -277,6 +328,7 @@ function desenharPista(T, ref) {
     c.drawImage(img, x - (img.naturalWidth * escala) / 2, y - (img.naturalHeight * escala) / 2, img.naturalWidth * escala, img.naturalHeight * escala);
     c.globalAlpha = 1;
   }
+  desenharLetra(c, letraEm(mapa.letras, T), T, cx, h * 0.04, w);
   if (ref.s === 'contagem' && T < 0) {
     c.fillStyle = '#fff';
     c.textAlign = 'center';

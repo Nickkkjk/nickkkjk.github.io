@@ -958,3 +958,9 @@ dialog#editorMapa::backdrop { background: #000; }
 .vantagem { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 12px; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 8px; }
 .vantagem h3 { margin: 0; }
 .vantagem input { width: 84px; font-size: 1.1rem; text-align: center; }
+
+/* Letras (lyrics) no editor de beatmaps */
+.em-letras { display: grid; gap: 4px; max-height: 260px; overflow-y: auto; }
+.em-letra { display: grid; grid-template-columns: 74px 1fr 52px auto auto; gap: 4px; align-items: center; }
+.em-letra input { min-width: 0; padding: 4px; }
+.em-letra button { padding: 4px 8px; }
