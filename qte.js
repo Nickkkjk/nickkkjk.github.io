@@ -6,6 +6,7 @@ const qt = {
   tempo: Number(lerLocal('limbus.qteTempo', 3)) || 3,
   tela: null,
   ativos: new Set(), // QTE de tecla pendentes (lado do jogador)
+  pendentes: new Set(), // todos os QTE na tela (tecla e clique)
 };
 
 const qtBotao = (rotulo, acao, classe = '') => el('button', { type: 'button', className: classe, onclick: acao }, rotulo);
@@ -124,6 +125,8 @@ function qtReceber(d) {
     if (registro.fim) return;
     registro.fim = true;
     qt.ativos.delete(registro);
+    qt.pendentes.delete(registro);
+    qtCamada().classList.toggle('ativa', qt.pendentes.size > 0);
     clearTimeout(registro.relogio);
     item.classList.add(ok ? 'acertou' : 'errou');
     setTimeout(() => item.remove(), 500);
@@ -132,14 +135,17 @@ function qtReceber(d) {
   if (d.tipo === 'clique') {
     const alvo = el('div', { className: 'qte-alvo', role: 'button', ariaLabel: 'Clique aqui' });
     alvo.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); terminar(true); });
-    item.append(alvo);
+    item.append(el('div', { className: 'qte-rotulo' }, 'Clique!'), alvo);
   } else {
-    item.append(el('div', { className: 'qte-tecla' }, rotuloTecla(String(d.tecla)), el('i')));
+    item.append(el('div', { className: 'qte-rotulo' }, 'Aperte!'), el('div', { className: 'qte-tecla' }, rotuloTecla(String(d.tecla)), el('i')));
     qt.ativos.add(registro);
   }
   registro.relogio = setTimeout(() => terminar(false), tempo);
+  qt.pendentes.add(registro);
   registro.terminar = terminar;
   qtCamada().append(item);
+  qtCamada().classList.add('ativa');
+  try { navigator.vibrate?.(120); } catch { /* sem vibração */ }
   if (typeof tocar === 'function') tocar('abrir');
 }
 
@@ -163,6 +169,8 @@ Object.assign(window.App, {
     qt.marcados.clear();
     for (const r of [...qt.ativos]) { clearTimeout(r.relogio); r.item.remove(); }
     qt.ativos.clear();
+    qt.pendentes.clear();
+    $('#qteCamada')?.classList.remove('ativa');
     $('#qteCamada')?.replaceChildren();
     $('#painelQte').hidden = true;
   },
