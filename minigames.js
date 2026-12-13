@@ -62,6 +62,9 @@ const mg = {
   overlay: '', // código do link do overlay da música (administrador)
   marcados: new Set(),
   lista: null,
+  pontuacoes: [], // [{ uid, nome, musicas: { idMusica: { pontos, rank, em } } }] de todos os jogadores
+  meus: {}, // minhas melhores pontuações (otimista: inclui o que acabei de gravar)
+  placares: new Map(), // idMusica -> { cont, resumo } (blocos da lista de músicas, atualizados ao vivo)
 };
 let sessao = null; // jogo aberto na janela
 
@@ -416,6 +419,7 @@ async function telaSelecao() {
   try { lista = await lerLista(); } catch { erro = 'Não foi possível ler musicas/lista.txt. Confira se a pasta "musicas" foi publicada.'; }
   if (sessao !== s) return;
   mg.lista = lista;
+  mg.placares.clear();
   const recordes = lerLocal(CHAVE_RECORDES, {});
   const admin = !!mg.acesso?.ehAdmin;
   const latencia = el('input', { type: 'range', min: -300, max: 300, step: 5, value: lerLocal(CHAVE_LATENCIA, 0) });
@@ -429,7 +433,8 @@ async function telaSelecao() {
     !erro && !lista.length ? el('p', { className: 'dica' }, 'Nenhuma música na lista ainda.') : null,
     el('div', { className: 'mg-musicas' }, ...lista.map((m) => el('div', { className: 'mg-musica' },
       el('div', { className: 'info' }, el('strong', {}, m.nome),
-        el('small', {}, [m.artista, m.dificuldade, recordes[m.id] ? `Recorde: ${recordes[m.id]}` : ''].filter(Boolean).join(' · ') || ' ')),
+        el('small', {}, [m.artista, m.dificuldade, recordes[m.id] ? `Recorde: ${recordes[m.id]}` : ''].filter(Boolean).join(' · ') || ' '),
+        blocoPlacar(m.id)),
       botao('Jogar', () => iniciarMusica(m.id, false), 'primario'),
       admin ? botao('Gravar', () => iniciarMusica(m.id, true), '') : null))),
     el('label', { className: 'mg-ajuste' }, el('span', {}, 'Ajuste de latência: ', latenciaTexto,
@@ -701,6 +706,7 @@ function terminar() {
   const recordes = lerLocal(CHAVE_RECORDES, {});
   const novoRecorde = vitoria && pontos > (recordes[s.entrada.id] || 0);
   if (novoRecorde) { recordes[s.entrada.id] = pontos; gravarLocal(CHAVE_RECORDES, recordes); }
+  if (vitoria && !s.gravando) registrarPontuacao(s.entrada.id, pontos, rank);
   aoVivo(s, true, vitoria ? 'vitoria' : 'derrota'); // só vale na primeira partida da convocação
   // Resultado da convocação do administrador: só a primeira partida conta.
   if (s.travado) {
@@ -1644,6 +1650,59 @@ function convocar(doc) {
   void s;
 }
 
+/* ---------- Pontuações de todos os jogadores, por música ---------- */
+
+const rotuloNome = (d) => d.nome || 'Jogador';
+
+/* Lista (já ordenada) de quem tem pontuação na música. */
+function ranquear(idMusica) {
+  return mg.pontuacoes
+    .map((d) => ({ uid: d.uid, nome: rotuloNome(d), ...(d.musicas?.[idMusica] || {}) }))
+    .filter((x) => Number.isFinite(x.pontos))
+    .sort((a, b) => b.pontos - a.pontos || (a.em || 0) - (b.em || 0));
+}
+
+function preencherPlacar(idMusica) {
+  const b = mg.placares.get(idMusica);
+  if (!b) return;
+  const lista = ranquear(idMusica);
+  b.resumo.textContent = lista.length ? `🏆 Pontuações (${lista.length})` : '🏆 Pontuações';
+  b.cont.replaceChildren(...(lista.length ? lista.map((x, i) => el('div', { className: 'mg-placar-linha' + (x.uid === mg.acesso?.meuUid ? ' eu' : '') },
+    el('span', { className: 'pos' }, `${i + 1}º`),
+    el('span', { className: 'nome' }, x.nome),
+    el('b', {}, String(x.pontos)),
+    el('span', { className: 'rank' }, x.rank || ''))) : [el('p', { className: 'dica' }, 'Ninguém terminou esta música ainda.')]));
+}
+
+function blocoPlacar(idMusica) {
+  const resumo = el('summary', {}, '🏆 Pontuações');
+  const cont = el('div', { className: 'mg-placar-lista' });
+  mg.placares.set(idMusica, { cont, resumo });
+  preencherPlacar(idMusica);
+  return el('details', { className: 'mg-placar' }, resumo, cont);
+}
+
+function registrarPontuacao(idMusica, pontos, rank) {
+  if (!mg.acesso?.salvarPontuacao || pontos <= (mg.meus[idMusica]?.pontos || 0)) return;
+  mg.meus[idMusica] = { pontos, rank, em: Date.now() };
+  mg.acesso.salvarPontuacao(mg.meus);
+  preencherPlacar(idMusica);
+}
+
+/* Junta o que está na nuvem com os recordes que este navegador já tinha (de antes do placar existir). */
+function sincronizarPontuacoes() {
+  if (!mg.acesso?.salvarPontuacao) return;
+  const meu = mg.pontuacoes.find((d) => d.uid === mg.acesso.meuUid);
+  let mudou = false;
+  for (const [id, v] of Object.entries(meu?.musicas || {})) {
+    if (!(mg.meus[id]?.pontos >= v.pontos)) mg.meus[id] = v;
+  }
+  for (const [id, pontos] of Object.entries(lerLocal(CHAVE_RECORDES, {}))) {
+    if (Number.isFinite(pontos) && pontos > (mg.meus[id]?.pontos || 0) && caminhoSeguro(id)) { mg.meus[id] = { pontos, rank: '', em: Date.now() }; mudou = true; }
+  }
+  if (mudou) mg.acesso.salvarPontuacao(mg.meus);
+}
+
 /* ---------- Ligação com nuvem.js ---------- */
 
 Object.assign(window.App, {
@@ -1655,6 +1714,9 @@ Object.assign(window.App, {
 
   sairMinigames() {
     mg.acesso = null;
+    mg.pontuacoes = [];
+    mg.meus = {};
+    mg.placares.clear();
     mg.bloqueado = false;
     mg.forcado = null;
     mg.feito = '';
@@ -1686,6 +1748,12 @@ Object.assign(window.App, {
       sessao.travado = false;
       if (['tela', 'pronto', 'carregando'].includes(sessao.fase)) telaMensagem('Convocação cancelada', 'O administrador cancelou o minigame.', botao('Fechar', () => encerrar(true)));
     }
+  },
+
+  definirPontuacoes(lista) {
+    mg.pontuacoes = lista;
+    sincronizarPontuacoes();
+    for (const id of mg.placares.keys()) preencherPlacar(id);
   },
 
   definirForcados(lista) {

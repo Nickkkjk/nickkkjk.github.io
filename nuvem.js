@@ -506,6 +506,10 @@ async function iniciar() {
       concluir(resultado, pontos) {
         db.updateDoc(db.doc(banco, 'minigamesForcados', meuUid), { status: 'concluido', resultado, pontos, atualizadoEm: Date.now() }).catch(falhou);
       },
+      // Melhores pontuações de cada música, visíveis a todos os jogadores (cada um grava só o próprio documento).
+      salvarPontuacao(musicas) {
+        db.setDoc(db.doc(banco, 'minigamesPontuacoes', meuUid), { nome: (nomeConta || 'Jogador').slice(0, 60), musicas, atualizadoEm: Date.now() }).catch(falhou);
+      },
       // Placar ao vivo (jogador convocado) e overlay da música (administrador).
       publicarAoVivo(dados) {
         db.setDoc(db.doc(banco, 'minigamesAoVivo', meuUid), { ...dados, atualizadoEm: Date.now() }).catch((erro) => console.warn('Placar não publicado:', erro.code));
@@ -526,6 +530,8 @@ async function iniciar() {
       },
     });
     const paradas = [
+      db.onSnapshot(db.collection(banco, 'minigamesPontuacoes'),
+        (foto) => App.definirPontuacoes?.(foto.docs.map((d) => ({ uid: d.id, ...d.data() }))), falhou),
       db.onSnapshot(db.doc(banco, 'minigames', 'config'), (d) => App.definirMinigames(d.exists() ? d.data() : {}), falhou),
       ehAdmin
         ? db.onSnapshot(db.collection(banco, 'minigamesForcados'),

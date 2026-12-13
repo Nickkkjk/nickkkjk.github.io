@@ -207,6 +207,17 @@ service cloud.firestore {
       allow delete: if admin();
     }
 
+    // Melhores pontuações do Singing Machine: todos leem; cada jogador grava só o próprio documento.
+    match /minigamesPontuacoes/{uid} {
+      allow read: if permitido();
+      allow create, update: if dono(uid)
+        && request.resource.data.keys().hasOnly(['nome', 'musicas', 'atualizadoEm'])
+        && request.resource.data.nome is string && request.resource.data.nome.size() <= 60
+        && request.resource.data.musicas is map && request.resource.data.musicas.size() <= 300
+        && request.resource.data.atualizadoEm is number;
+      allow delete: if admin() || dono(uid);
+    }
+
     // Placar ao vivo da música forçada: cada jogador convocado grava o próprio; o administrador lê e repassa ao overlay.
     match /minigamesAoVivo/{uid} {
       allow read: if admin() || dono(uid);
