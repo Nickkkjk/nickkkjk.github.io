@@ -949,3 +949,12 @@ dialog#editorMapa::backdrop { background: #000; }
 .ind-postit footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .78rem; color: rgba(42,33,16,.75); }
 .ind-postit-ferr { display: inline-flex; gap: 4px; }
 .ind-postit-ferr button { padding: 0 6px; min-height: 0; line-height: 1.4; font-size: .85rem; background: rgba(0,0,0,.12); color: #2a2110; border: 0; }
+
+/* Perícias sem rótulos de campo + seção Vantagem */
+.pericia.sem-rotulos { align-items: center; }
+.pericia.sem-rotulos > .cresce { flex: 1 1 140px; min-width: 120px; }
+.pericia.sem-rotulos > input[type="number"] { width: 72px; }
+.pericia.sem-rotulos > .resultado, .pericia.sem-rotulos > button { margin-bottom: 0; }
+.vantagem { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 8px 0 12px; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 8px; }
+.vantagem h3 { margin: 0; }
+.vantagem input { width: 84px; font-size: 1.1rem; text-align: center; }

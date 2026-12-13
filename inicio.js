@@ -816,7 +816,7 @@ const CHANCE_DEFESA = 0.6;
 const ataquesDe = (t) => t.dados?.ataques || [];
 
 /* Mostra, sobre o token, a moldura (afinidade e poder), o símbolo do tipo e o nome do ataque usado. */
-function anunciar(t, atq, seg = 1.9) {
+function anunciarAtaque(t, atq, seg = 1.9) {
   const icone = atq.f && atq.p
     ? iconeAtaque({ afinidade: atq.f, poder: atq.p, tipo: atq.t })
     : el('div', { className: 'icone-ataque' }, el('img', { className: 'simbolo solo', src: arquivoIcone(TIPOS[atq.t]), alt: '' }));
@@ -837,7 +837,7 @@ function atacar(a, b, relogio) {
 
 function golpear(a, b, tipo, relogio, arma) {
   if (tokensCena.get(b.id) !== b || ['voa', 'segurado'].includes(b.modo)) return;
-  anunciar(a, arma);
+  anunciarAtaque(a, arma);
   // Quem tem Esquiva, Contra-Ataque ou Guarda nos ataques pode se defender.
   const defesas = ataquesDe(b).filter((x) => TIPOS_DEFESA.includes(x.t));
   if (defesas.length && Math.random() < CHANCE_DEFESA) { defender(a, b, sorteia(defesas), tipo, relogio); return; }
@@ -848,7 +848,7 @@ function golpear(a, b, tipo, relogio, arma) {
 
 /* Defesa: esquiva (pula para o lado), guarda (aguenta e escorrega) ou contra-ataque (devolve o golpe). */
 function defender(a, b, def, tipo, relogio) {
-  anunciar(b, def);
+  anunciarAtaque(b, def);
   a.modo = 'anda';
   a.espera = 1.2;
   const dx = (b.x - a.x) * AW;

@@ -372,11 +372,11 @@ function normalizar(f = {}) {
     deslocamento: numero(f.deslocamento),
     resistencias: lista(f.resistencias).map(par),
     fraquezas: lista(f.fraquezas).map(par),
+    vantagem: limitar(Math.trunc(numero(f.vantagem)), -20, 20),
     pericias: comFixas(lista(f.pericias)).map((p) => ({
       ...comId(p),
       treino: limitar(Math.trunc(numero(p.treino)), 0, 3),
       bonus: numero(p.bonus),
-      dados: limitar(Math.trunc(numero(p.dados, 1)), 1, 20),
       fixa: p.fixa === true,
     })),
     pesoMax: Math.max(0, numero(f.pesoMax, 10)),
@@ -897,13 +897,21 @@ function anunciar(ev) {
 const totalFixo = (p) => p.treino * 3 + p.bonus;
 const comSinal = (n) => (n < 0 ? '− ' : '+ ') + Math.abs(n);
 
+/* Vantagem: cada ponto positivo soma 1 d20 (fica o maior); cada ponto negativo também soma 1 d20, mas fica o pior. */
+function rolarComVantagem(vantagem) {
+  const v = Math.trunc(numero(vantagem));
+  const dados = Array.from({ length: 1 + Math.abs(v) }, () => rolar(20));
+  const valor = v < 0 ? Math.min(...dados) : Math.max(...dados);
+  return { dados, valor, indice: dados.indexOf(valor), v };
+}
+
 function rolarPericia(p) {
-  const dados = Array.from({ length: p.dados }, () => rolar(20));
-  const maior = Math.max(...dados);
-  const resumo = `${maior} ${comSinal(totalFixo(p))} = ${maior + totalFixo(p)}`;
-  mostrarRolagem(p.nome || 'Perícia', dados, dados.indexOf(maior), resumo);
-  anunciar({ titulo: p.nome || 'Perícia', dados, esc: dados.indexOf(maior), resumo,
-    res: { rot: p.nome || 'Perícia', val: maior + totalFixo(p) } });
+  const { dados, valor, indice, v } = rolarComVantagem(ficha.vantagem);
+  const modo = v > 0 ? ` (vantagem ${v})` : v < 0 ? ` (desvantagem ${-v})` : '';
+  const resumo = `${valor} ${comSinal(totalFixo(p))} = ${valor + totalFixo(p)}${modo}`;
+  mostrarRolagem(p.nome || 'Perícia', dados, indice, resumo);
+  anunciar({ titulo: p.nome || 'Perícia', dados, esc: indice, resumo,
+    res: { rot: p.nome || 'Perícia', val: valor + totalFixo(p) } });
 }
 
 /* Aceita fórmulas como "2d6+3" ou "1d8 + 1d4 - 1". Retorna null se inválida. */
@@ -933,6 +941,11 @@ function rolarDano(formula, mult = 1) {
 
 /* ---------- Perícias ---------- */
 
+function atualizarRotuloVantagem() {
+  const v = ficha.vantagem;
+  $('#vantagemInfo').textContent = v > 0 ? `Vantagem: ${1 + v} d20, fica o maior.` : v < 0 ? `Desvantagem: ${1 - v} d20, fica o pior.` : 'Sem vantagem: 1 d20.';
+}
+
 function renderPericias() {
   const modoOrdem = ficha.ordem.pericias;
   const linhas = porNome(ficha.pericias, modoOrdem).map((p) => {
@@ -944,20 +957,13 @@ function renderPericias() {
     treino.value = p.treino;
     treino.addEventListener('change', () => { p.treino = Number(treino.value); atualizar(); salvar(); });
 
-    const dados = el('input', { type: 'number', min: 1, max: 20, value: p.dados });
-    dados.addEventListener('change', () => {
-      p.dados = limitar(Math.trunc(numero(dados.value, 1)), 1, 20);
-      dados.value = p.dados;
-      salvar();
-    });
-
-    return el('div', { className: 'pericia' },
-      rotulado(p.fixa ? 'Nome (fixa)' : 'Nome', el('input', {
-        value: p.nome, readOnly: p.fixa, oninput: (e) => { p.nome = e.target.value; salvar(); },
-      }), 'cresce'),
-      rotulado('Treinamento', treino),
-      rotulado('Bônus', campoNumero(p.bonus, (v) => { p.bonus = v; atualizar(); }), 'curto'),
-      rotulado('Dados (d20)', dados, 'curto'),
+    return el('div', { className: 'pericia sem-rotulos' },
+      el('input', {
+        value: p.nome, readOnly: p.fixa, ariaLabel: 'Nome da perícia', className: 'cresce',
+        oninput: (e) => { p.nome = e.target.value; salvar(); },
+      }),
+      el('span', { className: 'pericia-treino' }, treino),
+      campoNumero(p.bonus, (v) => { p.bonus = v; atualizar(); }, { ariaLabel: 'Bônus' }),
       resultado,
       el('button', { type: 'button', className: 'primario', onclick: () => rolarPericia(p) }, 'Rolar'),
       modoOrdem === 'custom' ? el('div', { className: 'mover-par' }, ...botoesMover('pericias', p)) : null,
@@ -966,6 +972,8 @@ function renderPericias() {
         ariaLabel: 'Remover perícia', onclick: () => remover('pericias', p),
       }, '×') : null);
   });
+  const vant = $('#vantagem');
+  if (vant) { vant.value = ficha.vantagem; atualizarRotuloVantagem(); }
   $('#pericias').replaceChildren(...(linhas.length ? linhas : [vazio('Nenhuma perícia adicionada.')]));
 }
 
@@ -2588,6 +2596,13 @@ document.querySelectorAll('[data-add]').forEach((botao) => botao.addEventListene
 document.querySelectorAll('[data-novo]').forEach((botao) =>
   botao.addEventListener('click', () => abrirModal(botao.dataset.novo)));
 
+$('#vantagem').addEventListener('change', (e) => {
+  ficha.vantagem = limitar(Math.trunc(numero(e.target.value)), -20, 20);
+  e.target.value = ficha.vantagem;
+  atualizarRotuloVantagem();
+  salvar();
+});
+
 $('#formPericia').addEventListener('submit', (e) => {
   e.preventDefault();
   const campos = e.target.elements;
@@ -2602,7 +2617,6 @@ $('#formPericia').addEventListener('submit', (e) => {
     nome,
     treino: Number(campos.treino.value),
     bonus: numero(campos.bonus.value),
-    dados: limitar(Math.trunc(numero(campos.dados.value, 1)), 1, 20),
     fixa: false,
   });
   e.target.reset();
@@ -2750,8 +2764,9 @@ function iniciativaDe(m) {
   const { dados, f, nome } = dadosMembro(m);
   const pericia = dados.pericias && f.pericias.find((p) => p.nome === 'Iniciativa');
   if (!pericia) return null;
-  const rolagens = Array.from({ length: pericia.dados }, () => rolar(20));
-  const maior = Math.max(...rolagens);
+  const r = rolarComVantagem(f.vantagem);
+  const rolagens = r.dados;
+  const maior = r.valor;
   return { nome, rolagens, maior, bonus: totalFixo(pericia), total: maior + totalFixo(pericia) };
 }
 
@@ -3266,7 +3281,7 @@ function verMembro(m) {
   }
   if (dados.pericias) {
     secoes.push(['pericias', 'Perícias', f.pericias.map((p) => el('div', { className: 'pericia-leitura' },
-      el('strong', {}, p.nome), el('span', {}, `${p.dados}d20 · treino ${p.treino}`),
+      el('strong', {}, p.nome), el('span', {}, `treino ${p.treino}`),
       el('b', {}, (totalFixo(p) < 0 ? '' : '+') + totalFixo(p))))]);
   }
   if (dados.ataques) {
@@ -3328,7 +3343,7 @@ const DICAS = [
   'Quanto mais perto a Humanitas estiver da máxima, maior o perigo.',
   'Use Exportar no menu para guardar uma cópia do seu personagem.',
   'Ligue um ataque a uma Habilidade para vê-lo aparecer na sua mão.',
-  'Nas perícias, só o maior d20 conta.',
+  'Vantagem soma d20 nas perícias; desvantagem soma d20 mas fica o pior.',
 ];
 let inicioCarregamento = 0;
 let esperaCarregamento;
