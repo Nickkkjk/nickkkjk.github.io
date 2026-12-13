@@ -907,3 +907,18 @@ dialog#editorMapa::backdrop { background: #000; }
 .qte-eco { position: absolute; transform: translate(-50%, -50%); color: #7a6a5a; border: 2px solid #4a3e33; border-radius: 10px; padding: 8px 14px; font: 700 1.4rem var(--titulo); pointer-events: none; animation: qte-eco var(--tempo) linear forwards; }
 .qte-eco.anel { width: 60px; height: 60px; padding: 0; border-radius: 50%; }
 @keyframes qte-eco { to { opacity: 0; } }
+.qte-trilha { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.qte-trilha polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.qte-trilha-borda { stroke: #000; stroke-width: 22; }
+.qte-trilha-linha { stroke: #fff; stroke-width: 12; stroke-dasharray: 2 20; animation: qte-fluxo .5s linear infinite; }
+.qte-trilha-feito { stroke: #2ee66b; stroke-width: 14; }
+@keyframes qte-fluxo { to { stroke-dashoffset: -22; } }
+.qte-trilha-fim { fill: rgba(255,255,255,.2); stroke: #fff; stroke-width: 6; }
+.qte-trilha-ponto { fill: #ff3d2e; stroke: #000; stroke-width: 3; }
+.qte-trilha-fantasma { fill: #ffd45a; stroke: #000; stroke-width: 4; filter: drop-shadow(0 0 8px #fff); }
+.qte-trilha.acertou { opacity: 0; transition: opacity .4s; }
+.qte-trilha.errou { opacity: 0; transition: opacity .5s; filter: hue-rotate(150deg) saturate(3); }
+.qte-alvo.segurando { background: radial-gradient(circle, #ffd45a 0 22%, rgba(255,212,90,.35) 23% 100%); transform: scale(.85); }
+.qte-eco-trilha { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.qte-eco-trilha polyline { fill: none; stroke: #7a6a5a; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.qte-eco-trilha.some { animation: qte-eco var(--tempo) linear forwards; }

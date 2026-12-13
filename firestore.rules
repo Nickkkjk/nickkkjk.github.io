@@ -209,9 +209,10 @@ service cloud.firestore {
     match /qteEventos/{id} {
       allow read: if admin() || (permitido() && resource.data.para == request.auth.uid);
       allow create: if admin()
-        && request.resource.data.keys().hasOnly(['para', 'tipo', 'tecla', 'x', 'y', 'tempo', 'criadoEm'])
+        && request.resource.data.keys().hasOnly(['para', 'tipo', 'tecla', 'x', 'y', 'tempo', 'pontos', 'criadoEm'])
         && request.resource.data.para is string
-        && request.resource.data.tipo in ['tecla', 'clique']
+        && request.resource.data.tipo in ['tecla', 'clique', 'arrastar']
+        && (!('pontos' in request.resource.data) || (request.resource.data.pontos is list && request.resource.data.pontos.size() <= 120))
         && request.resource.data.tecla is string && request.resource.data.tecla.size() < 30
         && request.resource.data.x is number && request.resource.data.y is number
         && request.resource.data.tempo is number;
@@ -223,7 +224,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['de', 'ok', 'tipo', 'criadoEm'])
         && request.resource.data.de == request.auth.uid
         && request.resource.data.ok is bool
-        && request.resource.data.tipo in ['tecla', 'clique'];
+        && request.resource.data.tipo in ['tecla', 'clique', 'arrastar'];
     }
 
     // Overlay do OBS da música: mesmo esquema do overlay de combate (link secreto; só o administrador publica).
