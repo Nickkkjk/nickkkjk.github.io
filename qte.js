@@ -150,10 +150,34 @@ function qtIniciar() {
 
 /* ---------- Jogador ---------- */
 
+/* A camada fica dentro do diálogo modal aberto, se houver (o resto da página fica inerte atrás dele e a camada não receberia cliques). */
 function qtCamada() {
   let c = $('#qteCamada');
-  if (!c) { c = el('div', { id: 'qteCamada', className: 'qte-camada' }); document.body.append(c); }
+  if (!c) {
+    c = el('div', { id: 'qteCamada', className: 'qte-camada' });
+    // Enquanto há QTE na tela, nada do que está atrás recebe cliques, toques, rolagem ou menu de contexto.
+    for (const tipo of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu', 'touchstart', 'auxclick']) {
+      c.addEventListener(tipo, (e) => {
+        if (e.target === c || e.target.classList?.contains('qte-item')) { e.preventDefault(); }
+        e.stopPropagation();
+      });
+    }
+    for (const tipo of ['wheel', 'touchmove']) c.addEventListener(tipo, (e) => e.preventDefault(), { passive: false });
+  }
+  const modais = [...document.querySelectorAll('dialog[open]')].filter((d) => d.matches(':modal'));
+  const destino = modais[modais.length - 1] || document.body;
+  if (c.parentElement !== destino) destino.append(c);
   return c;
+}
+
+/* Enquanto houver QTE na tela: tira o foco do que estiver ativo e confere de tempos em tempos se um diálogo novo não cobriu a camada. */
+function qtTravar() {
+  try { document.activeElement?.blur?.(); } catch { /* sem foco */ }
+  if (qt.vigia) return;
+  qt.vigia = setInterval(() => {
+    if (!qt.pendentes.size) { clearInterval(qt.vigia); qt.vigia = 0; return; }
+    qtCamada();
+  }, 400);
 }
 
 function qtReceber(d) {
@@ -188,6 +212,7 @@ function qtReceber(d) {
   registro.terminar = terminar;
   qtCamada().append(item);
   qtCamada().classList.add('ativa');
+  qtTravar();
   try { navigator.vibrate?.(120); } catch { /* sem vibração */ }
   if (typeof tocar === 'function') tocar('abrir');
 }
@@ -287,19 +312,24 @@ function qtReceberArrasto(d) {
   const camada = qtCamada();
   camada.append(svg, item);
   camada.classList.add('ativa');
+  qtTravar();
   try { navigator.vibrate?.(120); } catch { /* sem vibração */ }
   if (typeof tocar === 'function') tocar('abrir');
 }
 
-document.addEventListener('keydown', (e) => {
-  if (!qt.ativos.size || e.repeat) return;
+/* Teclado: com QTE na tela, nenhuma tecla chega à ficha. Só vale a tecla pedida (F5/F11/F12 seguem livres). */
+const TECLAS_LIVRES = ['F5', 'F11', 'F12'];
+function qtTeclado(e) {
+  if (!qt.pendentes.size || TECLAS_LIVRES.includes(e.key)) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.type !== 'keydown' || e.repeat) return;
   const tecla = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   const alvo = [...qt.ativos].find((r) => r.tecla === tecla);
-  if (!alvo) return;
-  e.preventDefault();
-  e.stopPropagation();
-  alvo.terminar(true);
-}, true);
+  if (alvo) alvo.terminar(true);
+}
+for (const tipo of ['keydown', 'keyup', 'keypress']) window.addEventListener(tipo, qtTeclado, true);
+window.addEventListener('beforeinput', (e) => { if (qt.pendentes.size) e.preventDefault(); }, true);
 
 /* ---------- Ligação com nuvem.js ---------- */
 

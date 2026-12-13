@@ -151,6 +151,26 @@ service cloud.firestore {
         && request.resource.data.dados is string
         && request.resource.data.dados.size() < 500000;
     }
+    // Anotações (post-its) das páginas do Index: todos os autorizados leem e escrevem; cada um edita e apaga as suas.
+    match /indiceNotas/{notaId} {
+      allow read: if permitido();
+      allow create: if permitido()
+        && request.resource.data.keys().hasOnly(['paginaId', 'autor', 'nome', 'texto', 'cor', 'criadoEm'])
+        && request.resource.data.autor == request.auth.uid
+        && request.resource.data.paginaId is string && request.resource.data.paginaId.size() < 60
+        && request.resource.data.nome is string && request.resource.data.nome.size() < 100
+        && request.resource.data.texto is string && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 500
+        && request.resource.data.cor is string && request.resource.data.cor.size() < 12
+        && request.resource.data.criadoEm is number;
+      allow update: if permitido()
+        && resource.data.autor == request.auth.uid
+        && request.resource.data.keys().hasOnly(['paginaId', 'autor', 'nome', 'texto', 'cor', 'criadoEm'])
+        && request.resource.data.autor == resource.data.autor
+        && request.resource.data.paginaId == resource.data.paginaId
+        && request.resource.data.texto is string && request.resource.data.texto.size() > 0 && request.resource.data.texto.size() <= 500
+        && request.resource.data.cor is string && request.resource.data.cor.size() < 12;
+      allow delete: if admin() || (permitido() && resource.data.autor == request.auth.uid);
+    }
     // Imagens do Index (inclusive WebP animado, até ~650 KB). Abrir exige o código; listar é só do administrador.
     match /indiceImagens/{imagemId} {
       allow get: if permitido();

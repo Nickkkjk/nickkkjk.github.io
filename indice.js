@@ -8,13 +8,16 @@ const COR_RISCO = { Nenhum: '#9a9a9a', Zayin: '#4dd04d', Teth: '#3aa0ff', He: '#
 const TRABALHOS = [['instinto', 'Instinto'], ['analise', 'Análise'], ['conexao', 'Conexão'], ['repressao', 'Repressão']];
 const ICONE_TRABALHO = { instinto: 'ui/instinto.webp', analise: 'ui/analise.webp', conexao: 'ui/conex_o.webp', repressao: 'ui/repress_o.webp' };
 const LINHAS_TRABALHO = ['0', 'I', 'II', 'III'];
-const CHAVES_FIXAS = ['img', 'nome', 'codigo', 'risco', 'dano', ...TRABALHOS.flatMap(([k]) => LINHAS_TRABALHO.map((_, i) => `${k}:${i}`)), 'presente', 'arma', 'traje'];
+const CHAVES_FIXAS = ['img', 'nome', 'codigo', 'risco', 'dano', ...TRABALHOS.flatMap(([k]) => LINHAS_TRABALHO.map((_, i) => `${k}:${i}`)), 'presente', 'arma', 'traje', 'manif:arma', 'manif:traje'];
 const LIMITE_IMAGEM_INDICE = 900000;
 
 let acessoIndice = null;
 const paginasIndice = new Map(); // id -> página (completa para o admin; pública para os jogadores)
 const imagensIndice = new Map(); // id -> data URL
 let vistaIndice = null; // null = lista; id = página aberta
+const notasIndice = new Map(); // id -> anotação (post-it) de qualquer página
+let vistaNotas = false; // true = vendo as anotações da página aberta
+const variantesManif = new Map(); // 'página:arma' -> 'padrao' | 'corrosao' (só visual)
 const recentes = new Map(); // id -> instante da última edição local (o admin ignora o eco do servidor)
 
 const curto = (v, n = 120) => texto(v).slice(0, n);
@@ -100,12 +103,17 @@ function normalizarPagina(bruta) {
   const arr4 = (v) => Array.from({ length: 4 }, (_, i) => curto(Array.isArray(v) && v[i] !== undefined && v[i] !== null ? String(v[i]) : '', 20).trim());
   const risco = (v) => (RISCOS_INDICE.includes(v) ? v : 'Nenhum');
   const ego = (e) => ({ nome: curto(e?.nome, 80), risco: risco(e?.risco), desc: curto(e?.desc ?? e?.efeito, 1500) });
+  // Manifestação E.G.O. (arma e traje): foto, nível de risco e descrição, na versão padrão e na de corrosão.
+  const variante = (m) => ({ img: refImagem(m?.img), risco: risco(m?.risco), desc: curto(m?.desc, 1500) });
+  const egoManif = (e) => ({ ...ego(e), manif: { padrao: variante(e?.manif?.padrao), corrosao: variante(e?.manif?.corrosao) } });
   const ocultos = {};
   if (p.ocultos && typeof p.ocultos === 'object') for (const [k, v] of Object.entries(p.ocultos)) if (v === true) ocultos[curto(k, 40)] = true;
   // Antes, o tipo inteiro era oculto de uma vez: passa a valer para cada uma das 4 linhas.
   for (const [k] of TRABALHOS) {
     if (ocultos[k]) { LINHAS_TRABALHO.forEach((_, i) => { ocultos[`${k}:${i}`] = true; }); delete ocultos[k]; }
   }
+  // Páginas anteriores à Manifestação E.G.O. começam com ela oculta para os jogadores.
+  for (const k of ['arma', 'traje']) if (!p[k]?.manif) ocultos['manif:' + k] = true;
   return {
     id: /^[a-z0-9-]{1,40}$/.test(texto(p.id)) ? p.id : novoId(),
     criada: numero(p.criada, 0),
@@ -119,8 +127,8 @@ function normalizarPagina(bruta) {
       .map((r) => ({ id: /^[a-z0-9-]{1,40}$/.test(texto(r.id)) ? r.id : novoId(), texto: curto(r.texto, 1500) })),
     trabalho: Object.fromEntries(TRABALHOS.map(([k]) => [k, arr4(p.trabalho?.[k])])),
     presente: ego(p.presente),
-    arma: ego(p.arma),
-    traje: ego(p.traje),
+    arma: egoManif(p.arma),
+    traje: egoManif(p.traje),
     ocultos,
   };
 }
@@ -140,7 +148,10 @@ function versaoPublica(p) {
   if (o.dano) c.dano = { expr: '' };
   c.regras = c.regras.filter((r) => !o['regra:' + r.id]);
   for (const [k] of TRABALHOS) LINHAS_TRABALHO.forEach((_, i) => { if (o[`${k}:${i}`]) c.trabalho[k][i] = ''; });
-  for (const k of ['presente', 'arma', 'traje']) if (o[k]) c[k] = { nome: '', risco: 'Nenhum', desc: '' };
+  for (const k of ['presente', 'arma', 'traje']) if (o[k]) c[k] = { ...c[k], nome: '', risco: 'Nenhum', desc: '' };
+  for (const k of ['arma', 'traje']) {
+    if (o['manif:' + k]) { const v = () => ({ img: null, risco: 'Nenhum', desc: '' }); c[k].manif = { padrao: v(), corrosao: v() }; }
+  }
   return c;
 }
 
@@ -189,7 +200,7 @@ function imagemIndice(ref, classe = '') {
   return caixa;
 }
 
-const idsImagensPagina = (p) => [p.img].filter(Boolean).map((r) => r.i);
+const idsImagensPagina = (p) => [p.img, ...['arma', 'traje'].flatMap((k) => [p[k].manif.padrao.img, p[k].manif.corrosao.img])].filter(Boolean).map((r) => r.i);
 
 function apagarImagensIndice(ids) {
   ids.forEach((id) => { imagensIndice.delete(id); acessoIndice?.excluirImagem(id); });
@@ -295,6 +306,22 @@ function editarBloco(p, bloco) {
       },
     }, 'Excluir regra');
     abrirEditorIndice('Regra de gerenciamento', [t], () => { regra.texto = t.ler().trim(); fim(); }, [excluir]);
+  } else if (bloco === 'manif:arma' || bloco === 'manif:traje') {
+    const k = bloco.slice(6);
+    const m = p[k].manif;
+    const par = (v, rotulo) => ({
+      foto: campoFoto(`Imagem (${rotulo})`, m[v].img),
+      risco: campoRisco(m[v].risco),
+      desc: campoTextoIndice(`Descrição (${rotulo})`, m[v].desc, { longo: true, max: 1500 }),
+    });
+    const padrao = par('padrao', 'padrão');
+    const corrosao = par('corrosao', 'corrosão');
+    const lista = (x) => [x.foto, x.risco, x.desc];
+    abrirEditorIndice(`Manifestação E.G.O. — ${k === 'arma' ? 'Arma' : 'Traje'}`, [...lista(padrao), ...lista(corrosao)], () => {
+      const ler = (x) => ({ img: x.foto.resolver(), risco: x.risco.ler(), desc: x.desc.ler().trim() });
+      p[k].manif = { padrao: ler(padrao), corrosao: ler(corrosao) };
+      fim();
+    });
   } else if (['presente', 'arma', 'traje'].includes(bloco)) {
     const titulos = { presente: 'Presente E.G.O.', arma: 'Arma E.G.O.', traje: 'Traje E.G.O.' };
     const e = p[bloco];
@@ -302,7 +329,7 @@ function editarBloco(p, bloco) {
     const risco = campoRisco(e.risco);
     const desc = campoTextoIndice('Descrição', e.desc, { longo: true, max: 1500 });
     abrirEditorIndice(titulos[bloco], [nome, risco, desc], () => {
-      p[bloco] = { nome: nome.ler().trim(), risco: risco.ler(), desc: desc.ler().trim() };
+      p[bloco] = { ...p[bloco], nome: nome.ler().trim(), risco: risco.ler(), desc: desc.ler().trim() };
       fim();
     });
   }
@@ -390,13 +417,91 @@ function desenharPagina(p) {
     el('strong', {}, p[chave].nome || '(sem nome)'),
     p[chave].desc ? el('p', {}, ...formatar(p[chave].desc)) : null)));
   const presente = painelEgo('Presente E.G.O.', 'presente');
-  const arma = painelEgo('Arma E.G.O.', 'arma');
-  const traje = painelEgo('Traje E.G.O.', 'traje');
+  const manifestacao = (chave) => painelInd('Manifestação E.G.O.', it('manif:' + chave, 'manif:' + chave, () => {
+    const caixa = el('div', { className: 'ind-manif' });
+    const desenhar = () => {
+      const v = variantesManif.get(p.id + ':' + chave) === 'corrosao' ? 'corrosao' : 'padrao';
+      const d = p[chave].manif[v];
+      caixa.className = 'ind-manif ' + v;
+      caixa.replaceChildren(
+        el('button', {
+          type: 'button', className: 'ind-manif-alt', title: 'Alternar entre a versão padrão e a corrosão',
+          onclick: () => { variantesManif.set(p.id + ':' + chave, v === 'padrao' ? 'corrosao' : 'padrao'); desenhar(); },
+        }, v === 'padrao' ? 'Padrão  ⇄  ver Corrosão' : 'Corrosão  ⇄  ver Padrão'),
+        imagemIndice(d.img, 'manif'),
+        textoRisco(d.risco),
+        d.desc ? el('p', {}, ...formatar(d.desc)) : el('p', { className: 'dica' }, 'Sem descrição.'));
+    };
+    desenhar();
+    return caixa;
+  }));
+  const arma = el('div', { className: 'ind-ego-col' }, painelEgo('Arma E.G.O.', 'arma'), manifestacao('arma'));
+  const traje = el('div', { className: 'ind-ego-col' }, painelEgo('Traje E.G.O.', 'traje'), manifestacao('traje'));
 
   return el('div', { className: 'ind-pagina' },
     el('div', { className: 'ind-col' }, basicas, dano),
     el('div', { className: 'ind-col' }, regras, preferencias),
     el('div', { className: 'ind-col' }, presente, el('div', { className: 'ind-egos' }, arma, traje)));
+}
+
+
+/* ---------- Anotações (post-its) ---------- */
+
+const CORES_POSTIT = [['#ffe94d', 'Amarelo'], ['#ff9ec4', 'Rosa'], ['#8fe3ff', 'Azul'], ['#a8f08c', 'Verde'], ['#ffb766', 'Laranja']];
+const corPostit = (c) => (CORES_POSTIT.some(([v]) => v === c) ? c : CORES_POSTIT[0][0]);
+
+function postit(p, nota) {
+  const meu = acessoIndice?.meuUid === nota.autor;
+  const hash = [...nota.id].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 1000, 7);
+  const giro = ((hash % 9) - 4) * 0.9;
+  const ferr = [];
+  if (meu) ferr.push(el('button', { type: 'button', title: 'Editar', ariaLabel: 'Editar anotação', onclick: () => editarNota(p, nota) }, '✎'));
+  if (meu || souAdmin()) {
+    ferr.push(el('button', {
+      type: 'button', title: 'Apagar', ariaLabel: 'Apagar anotação', onclick: async () => {
+        if (!(await confirmar('Apagar esta anotação?', 'Apagar'))) return;
+        notasIndice.delete(nota.id);
+        acessoIndice?.excluirNota(nota.id);
+        desenharIndice();
+      },
+    }, '✕'));
+  }
+  return el('article', { className: 'ind-postit', style: `--cor:${corPostit(nota.cor)};--giro:${giro}deg` },
+    el('p', {}, nota.texto),
+    el('footer', {}, el('span', {}, nota.nome || 'Jogador'), ferr.length ? el('span', { className: 'ind-postit-ferr' }, ...ferr) : null));
+}
+
+function editarNota(p, nota) {
+  const t = campoTextoIndice('Anotação', nota?.texto ?? '', { longo: true, max: 400 });
+  const cor = campoSelecao('Cor do post-it', CORES_POSTIT.map(([v]) => v), corPostit(nota?.cor), (v) => CORES_POSTIT.find(([c]) => c === v)[1]);
+  abrirEditorIndice(nota ? 'Editar anotação' : 'Nova anotação', [t, cor], () => {
+    const texto = t.ler().trim();
+    if (!texto) return 'Escreva alguma coisa.';
+    if (!acessoIndice) return 'Sem conexão com a nuvem.';
+    const dados = {
+      paginaId: p.id,
+      autor: acessoIndice.meuUid,
+      nome: curto(acessoIndice.meuNome, 80) || 'Jogador',
+      texto: texto.slice(0, 400),
+      cor: cor.ler(),
+      criadoEm: nota?.criadoEm ?? Date.now(),
+    };
+    const id = nota?.id ?? novoId();
+    notasIndice.set(id, { id, ...dados });
+    acessoIndice.salvarNota(id, dados);
+    desenharIndice();
+    return '';
+  });
+}
+
+function desenharNotas(p) {
+  const lista = [...notasIndice.values()].filter((n) => n.paginaId === p.id).sort((a, b) => a.criadoEm - b.criadoEm);
+  return el('div', { className: 'ind-notas' },
+    el('div', { className: 'ind-notas-topo' },
+      el('p', { className: 'dica' }, 'Todos os jogadores podem escrever aqui. Cada um edita e apaga só as próprias anotações.'),
+      el('button', { type: 'button', className: 'primario', onclick: () => editarNota(p, null) }, '+ Nova anotação')),
+    el('div', { className: 'ind-quadro' },
+      ...(lista.length ? lista.map((n) => postit(p, n)) : [el('p', { className: 'ind-quadro-vazio' }, 'Nenhuma anotação ainda.')])));
 }
 
 function desenharLista() {
@@ -405,7 +510,7 @@ function desenharLista() {
     return el('p', { className: 'dica ind-vazio' }, souAdmin() ? 'Nenhuma página ainda. Use "Nova Página".' : 'Nenhuma página no Index por enquanto.');
   }
   return el('div', { className: 'ind-lista' }, ...paginas.map((p) => el('button', {
-    type: 'button', className: 'ind-cartao', onclick: () => { vistaIndice = p.id; desenharIndice(); },
+    type: 'button', className: 'ind-cartao', onclick: () => { vistaIndice = p.id; vistaNotas = false; desenharIndice(); },
   },
   p.ocultos.img && !souAdmin() ? el('div', { className: 'ind-img vazia' }, el('span', { className: 'ind-oculto' }, '???')) : imagemIndice(p.img, 'cartao'),
   el('strong', {}, p.ocultos.nome && !souAdmin() ? '???' : p.nome || '(sem nome)'),
@@ -416,27 +521,34 @@ function desenharIndice() {
   if (!$('#indice').open) return;
   const pagina = vistaIndice ? paginasIndice.get(vistaIndice) : null;
   if (vistaIndice && !pagina) vistaIndice = null;
+  if (!pagina) vistaNotas = false;
   $('#indiceVoltar').hidden = !pagina;
+  $('#indiceVoltar').textContent = vistaNotas ? '← Página' : '← Index';
+  $('#indiceAnotacoes').hidden = !pagina || vistaNotas;
   $('#indiceNova').hidden = !!pagina || !souAdmin();
-  $('#indiceExcluir').hidden = !pagina || !souAdmin();
-  $('#indiceTitulo').textContent = pagina ? (pagina.ocultos.nome && !souAdmin() ? 'Criatura' : pagina.nome || 'Criatura') : 'Index';
-  $('#indiceCorpo').replaceChildren(pagina ? desenharPagina(pagina) : desenharLista());
+  $('#indiceExcluir').hidden = !pagina || vistaNotas || !souAdmin();
+  const nomePagina = pagina ? (pagina.ocultos.nome && !souAdmin() ? 'Criatura' : pagina.nome || 'Criatura') : '';
+  $('#indiceTitulo').textContent = pagina ? (vistaNotas ? `Anotações · ${nomePagina}` : nomePagina) : 'Index';
+  $('#indiceCorpo').replaceChildren(pagina ? (vistaNotas ? desenharNotas(pagina) : desenharPagina(pagina)) : desenharLista());
 }
 
 /* ---------- Botões ---------- */
 
 $('#btnIndex').addEventListener('click', () => {
   vistaIndice = null;
+  vistaNotas = false;
   $('#indice').showModal();
   desenharIndice();
 });
 $('#indiceFechar').addEventListener('click', () => $('#indice').close());
-$('#indiceVoltar').addEventListener('click', () => { vistaIndice = null; desenharIndice(); });
+$('#indiceVoltar').addEventListener('click', () => { if (vistaNotas) vistaNotas = false; else vistaIndice = null; desenharIndice(); });
+$('#indiceAnotacoes').addEventListener('click', () => { vistaNotas = true; desenharIndice(); });
 $('#indiceNova').addEventListener('click', () => {
   if (!souAdmin()) return;
   const p = paginaNova();
   salvarPagina(p);
   vistaIndice = p.id;
+  vistaNotas = false;
   desenharIndice();
   editarBloco(p, 'basico');
 });
@@ -444,6 +556,7 @@ $('#indiceExcluir').addEventListener('click', async () => {
   const p = paginasIndice.get(vistaIndice);
   if (!p || !souAdmin() || !(await confirmar('Excluir esta página do Index? Isso não pode ser desfeito.', 'Excluir página'))) return;
   apagarImagensIndice(idsImagensPagina(p));
+  for (const n of [...notasIndice.values()]) if (n.paginaId === p.id) { notasIndice.delete(n.id); acessoIndice.excluirNota(n.id); }
   paginasIndice.delete(p.id);
   acessoIndice.excluirPagina(p.id);
   vistaIndice = null;
@@ -462,6 +575,7 @@ Object.assign(window.App, {
     acessoIndice = null;
     paginasIndice.clear();
     imagensIndice.clear();
+    notasIndice.clear();
     recentes.clear();
     vistaIndice = null;
     $('#indice').close();
@@ -469,6 +583,15 @@ Object.assign(window.App, {
   },
 
   avisoIndice(mensagem) { $('#avisoIndice').textContent = mensagem; },
+
+  definirNotasIndice(lista) {
+    notasIndice.clear();
+    for (const n of lista) {
+      if (typeof n.texto !== 'string' || typeof n.paginaId !== 'string') continue;
+      notasIndice.set(n.id, { id: n.id, paginaId: n.paginaId, autor: String(n.autor || ''), nome: curto(n.nome, 80), texto: curto(n.texto, 500), cor: corPostit(n.cor), criadoEm: numero(n.criadoEm, 0) });
+    }
+    if (vistaNotas) desenharIndice();
+  },
 
   definirIndice(documentos) {
     const vistos = new Set();

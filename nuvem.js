@@ -439,13 +439,21 @@ async function iniciar() {
 
   /* Index de criaturas. O administrador lê e grava a página completa ("indice") e a cópia pública
      ("indicePublico", só com o que está liberado); os jogadores leem apenas a pública. */
-  function acompanharIndice(ehAdmin, vivo) {
+  function acompanharIndice(meuUid, ehAdmin, vivo) {
     const falhou = (erro) => {
       console.error(erro);
       if (vivo()) App.avisoIndice?.(`Erro no Index (${erro.code}). Publique o firestore.rules atualizado.`);
     };
     App.entrarIndice({
       ehAdmin,
+      meuUid,
+      meuNome: nomeConta,
+      salvarNota(id, dados) {
+        db.setDoc(db.doc(banco, 'indiceNotas', id), dados).catch(falhou);
+      },
+      excluirNota(id) {
+        db.deleteDoc(db.doc(banco, 'indiceNotas', id)).catch(falhou);
+      },
       salvarPagina(id, completo, publico) {
         db.setDoc(db.doc(banco, 'indice', id), { dados: completo, atualizadoEm: Date.now() }).catch(falhou);
         db.setDoc(db.doc(banco, 'indicePublico', id), { dados: publico, atualizadoEm: Date.now() }).catch(falhou);
@@ -467,7 +475,9 @@ async function iniciar() {
     });
     const parar = db.onSnapshot(db.collection(banco, ehAdmin ? 'indice' : 'indicePublico'),
       (foto) => App.definirIndice(foto.docs.map((d) => ({ id: d.id, dados: d.data().dados }))), falhou);
-    return () => parar();
+    const pararNotas = db.onSnapshot(db.collection(banco, 'indiceNotas'),
+      (foto) => App.definirNotasIndice?.(foto.docs.map((d) => ({ id: d.id, ...d.data() }))), falhou);
+    return () => { parar(); pararNotas(); };
   }
 
   /* Minigames: bloqueio da aba, convocações do administrador e resultados. */
@@ -618,7 +628,7 @@ async function iniciar() {
       gestor?.iniciar();
       pararCombates = acompanharCombates(uid, ehAdmin, vivo);
       pararCena = acompanharCena(uid, ehAdmin, vivo);
-      pararIndice = acompanharIndice(ehAdmin, vivo);
+      pararIndice = acompanharIndice(uid, ehAdmin, vivo);
       pararMinigames = acompanharMinigames(uid, ehAdmin, vivo);
       pararQte = acompanharQte(uid, ehAdmin, vivo);
     }
