@@ -6,9 +6,43 @@
    Compartilha o escopo global com script.js (el, $, texto, limitar, avisar). */
 
 const NOTAS_IMG = ['primeiranota', 'segundanota', 'terceiranota', 'quartanota', 'quintanota'].map((n) => `ui/${n}.webp`);
-const COR_NOTA = ['#5fb36a', '#ff8a3a', '#b36bff', '#5ab8ff', '#f2c14e'];
-const TECLAS_PADRAO = [['KeyA', 'Digit1'], ['KeyS', 'Digit2'], ['KeyD', 'Digit3'], ['KeyF', 'Digit4'], ['KeyG', 'Digit5']];
-const ROTULO_PADRAO = ['A', 'S', 'D', 'F', 'G'];
+const COR_NOTA = ['#5fb36a', '#ff8a3a', '#b36bff', '#5ab8ff', '#f2c14e', '#f4f1ea']; // a 6ª (índice 5) é a Nota Aberta
+const LANE_ABERTA = 5;
+const posLane = (lane) => (lane === LANE_ABERTA ? 0 : lane - 2); // posição horizontal em larguras de faixa; a aberta fica no centro
+
+/* Nota Aberta: barra branca arredondada que cobre as 5 faixas. */
+function barraAberta(c, cx, y, lw, sc, alpha, forte = false, contorno = false) {
+  const w = lw * 4.9 * sc;
+  const h = lw * 0.22 * sc;
+  const r = h / 2;
+  c.save();
+  c.globalAlpha = alpha;
+  c.beginPath();
+  c.moveTo(cx - w / 2 + r, y - h / 2);
+  c.lineTo(cx + w / 2 - r, y - h / 2);
+  c.arc(cx + w / 2 - r, y, r, -Math.PI / 2, Math.PI / 2);
+  c.lineTo(cx - w / 2 + r, y + h / 2);
+  c.arc(cx - w / 2 + r, y, r, Math.PI / 2, -Math.PI / 2);
+  c.closePath();
+  if (contorno) { // alvo: só o contorno (não esconde as letras das faixas); enche quando a tecla está apertada
+    if (forte) { c.fillStyle = 'rgba(255,255,255,.4)'; c.fill(); }
+    c.strokeStyle = '#ffffff';
+    c.lineWidth = 3 * sc;
+    c.stroke();
+    c.restore();
+    return;
+  }
+  c.shadowColor = '#ffffff';
+  c.shadowBlur = (forte ? 26 : 14) * sc;
+  c.fillStyle = '#ffffff';
+  c.fill();
+  c.shadowBlur = 0;
+  c.fillStyle = 'rgba(0,0,0,.14)';
+  c.fillRect(cx - w / 2 + r, y + h * 0.1, w - 2 * r, h * 0.28);
+  c.restore();
+}
+const TECLAS_PADRAO = [['KeyA', 'Digit1'], ['KeyS', 'Digit2'], ['KeyD', 'Digit3'], ['KeyF', 'Digit4'], ['KeyG', 'Digit5'], ['Space']];
+const ROTULO_PADRAO = ['A', 'S', 'D', 'F', 'G', 'Espaço'];
 const TECLAS_NOTA = TECLAS_PADRAO.map((t) => [...t]); // mudam conforme a configuração do jogador
 const ROTULO_TECLA = [...ROTULO_PADRAO];
 const CHAVE_TECLAS = 'limbus.mg.teclas';
@@ -51,15 +85,17 @@ function gravarLocal(chave, valor) {
 /* ---------- Teclas configuráveis ---------- */
 
 function aplicarTeclas(pares) {
-  for (let i = 0; i < 5; i++) {
-    if (pares) { TECLAS_NOTA[i] = [pares[i].c]; ROTULO_TECLA[i] = pares[i].l; } else { TECLAS_NOTA[i] = [...TECLAS_PADRAO[i]]; ROTULO_TECLA[i] = ROTULO_PADRAO[i]; }
+  for (let i = 0; i < 6; i++) {
+    if (pares?.[i]) { TECLAS_NOTA[i] = [pares[i].c]; ROTULO_TECLA[i] = pares[i].l; } else { TECLAS_NOTA[i] = [...TECLAS_PADRAO[i]]; ROTULO_TECLA[i] = ROTULO_PADRAO[i]; }
   }
 }
 (function carregarTeclas() {
   const salvo = lerLocal(CHAVE_TECLAS, null);
-  const valido = Array.isArray(salvo) && salvo.length === 5 && salvo.every((x) => x && typeof x.c === 'string' && typeof x.l === 'string')
-    && new Set(salvo.map((x) => x.c)).size === 5;
-  if (valido) aplicarTeclas(salvo.map((x) => ({ c: x.c.slice(0, 30), l: x.l.slice(0, 6) })));
+  // Configurações antigas têm só 5 teclas: a da Nota Aberta usa o padrão (Espaço).
+  const lista = Array.isArray(salvo) && salvo.length === 5 ? [...salvo, { c: 'Space', l: 'Espaço' }] : salvo;
+  const valido = Array.isArray(lista) && lista.length === 6 && lista.every((x) => x && typeof x.c === 'string' && typeof x.l === 'string')
+    && new Set(lista.map((x) => x.c)).size === 6;
+  if (valido) aplicarTeclas(lista.map((x) => ({ c: x.c.slice(0, 30), l: x.l.slice(0, 6) })));
 })();
 
 const rotuloDaTecla = (e) => {
@@ -98,7 +134,7 @@ function blocoTeclas() {
     const personalizado = lerLocal(CHAVE_TECLAS, null) !== null;
     caixa.replaceChildren(
       el('span', { className: 'dica' }, capturaTecla
-        ? `Aperte a nova tecla da faixa ${capturaTecla.lane + 1} (Esc cancela)…`
+        ? `Aperte a nova tecla ${capturaTecla.lane === LANE_ABERTA ? 'da Nota Aberta' : 'da faixa ' + (capturaTecla.lane + 1)} (Esc cancela)…`
         : 'Suas teclas (clique para mudar; também dá para tocar nas faixas):'),
       el('div', { className: 'mg-teclas-lista' }, ...ROTULO_TECLA.map((l, i) => {
         const b = el('button', { type: 'button', className: 'mg-tecla' + (capturaTecla?.lane === i ? ' ouvindo' : ''), onclick: () => {
@@ -106,8 +142,9 @@ function blocoTeclas() {
           capturaTecla = { lane: i, aoMudar: desenhar };
           document.addEventListener('keydown', aoCapturar, true);
           desenhar();
-        } }, capturaTecla?.lane === i ? '?' : l);
+        } }, capturaTecla?.lane === i ? '?' : (i === LANE_ABERTA ? `Aberta: ${l}` : l));
         b.style.borderColor = COR_NOTA[i];
+        if (i === LANE_ABERTA) b.title = 'Nota Aberta (cobre as 5 faixas)';
         return b;
       })),
       personalizado ? el('button', { type: 'button', onclick: () => { pararCaptura(); aplicarTeclas(null); try { localStorage.removeItem(CHAVE_TECLAS); } catch { /* sem armazenamento */ } desenhar(); } }, 'Restaurar padrão') : null,
@@ -169,13 +206,13 @@ function lerMapa(bruto, id) {
       else m.avisos.push(`linha ${numeroLinha}: campo "${cab[1]}" não reconhecido`);
       continue;
     }
-    const nota = /^(\d+(?:[.,]\d+)?b?)\s+([1-5](?:\s*[+,\s]\s*[1-5])*)(?:\s*[:~]\s*(\d+(?:[.,]\d+)?b?))?(?:\s+#.*)?$/i.exec(linha);
+    const nota = /^(\d+(?:[.,]\d+)?b?)\s+([0-5](?:\s*[+,\s]\s*[0-5])*)(?:\s*[:~]\s*(\d+(?:[.,]\d+)?b?))?(?:\s+#.*)?$/i.exec(linha);
     if (!nota) { m.avisos.push(`linha ${numeroLinha}: "${linha.slice(0, 30)}" não entendida`); continue; }
     const t = tempo(nota[1].replace(',', '.'), true);
     const dur = nota[3] ? tempo(nota[3].replace(',', '.'), false) : 0;
     if (t === null || dur === null) { m.avisos.push(`linha ${numeroLinha}: tempo inválido (batidas exigem "bpm:")`); continue; }
-    for (const faixa of new Set(nota[2].match(/[1-5]/g).map(Number))) {
-      m.notas.push({ t, lane: faixa - 1, dur: dur >= 0.2 ? dur : 0, estado: 'viva' });
+    for (const faixa of new Set(nota[2].match(/[0-5]/g).map(Number))) {
+      m.notas.push({ t, lane: faixa === 0 ? LANE_ABERTA : faixa - 1, dur: dur >= 0.2 ? dur : 0, estado: 'viva' });
     }
   }
   m.notas.sort((a, b) => a.t - b.t || a.lane - b.lane);
@@ -265,7 +302,7 @@ function abrirJanela(travado, nonce = '') {
   prepararImagens();
   sessao = {
     travado, nonce, fase: 'tela', raf: 0, audio: null, mapa: null, entrada: null, lista: null,
-    press: [0, 0, 0, 0, 0], ponteiros: new Map(), luzes: [0, 0, 0, 0, 0], efeitos: [], julgamento: null, cancelado: false,
+    press: [0, 0, 0, 0, 0, 0], ponteiros: new Map(), luzes: [0, 0, 0, 0, 0, 0], efeitos: [], julgamento: null, cancelado: false,
   };
   if (!mgDlg.open) mgDlg.showModal();
   layout();
@@ -649,7 +686,7 @@ function terminarGravacao() {
   for (const g of lista) {
     const dur = (g.fim ?? fim) - g.t;
     const anterior = grupos[grupos.length - 1];
-    if (anterior && g.t - anterior.t <= 0.04) { anterior.lanes.add(g.lane + 1); anterior.durs.push(dur); } else grupos.push({ t: g.t, lanes: new Set([g.lane + 1]), durs: [dur] });
+    if (anterior && g.t - anterior.t <= 0.04) { anterior.lanes.add(g.lane === LANE_ABERTA ? 0 : g.lane + 1); anterior.durs.push(dur); } else grupos.push({ t: g.t, lanes: new Set([g.lane === LANE_ABERTA ? 0 : g.lane + 1]), durs: [dur] });
   }
   const linhas = grupos.map((g) => {
     const dur = Math.min(...g.durs);
@@ -1137,6 +1174,15 @@ function desenhar() {
   // Alvos (elipses, vistos em ângulo)
   c.textAlign = 'center';
   c.textBaseline = 'middle';
+  {
+    // Alvo da Nota Aberta: barra branca atrás das elipses, com a tecla escrita logo abaixo
+    const ativoA = s.press[LANE_ABERTA] > 0;
+    const brilhoA = Math.max(0, 1 - (agora - s.luzes[LANE_ABERTA]) / 220);
+    barraAberta(c, cx, hitY, lw, 1, ativoA ? 1 : 0.45 + 0.55 * brilhoA, ativoA, true);
+    c.fillStyle = ativoA ? '#fff' : '#ffffffaa';
+    c.font = `700 ${Math.round(lw * 0.17)}px system-ui, sans-serif`;
+    c.fillText(`ABERTA · ${ROTULO_TECLA[LANE_ABERTA]}`, cx, hitY + lw * 0.5);
+  }
   for (let l = 0; l < 5; l++) {
     const x = cx + (l - 2) * lw;
     const ativo = s.press[l] > 0;
@@ -1167,7 +1213,7 @@ function desenhar() {
       const n = visiveis[i];
       const d = (n.t - T) / queda;
       const sc = escalaDeD(d);
-      const x = cx + (n.lane - 2) * lw * sc;
+      const x = cx + posLane(n.lane) * lw * sc;
       const y = yDeEscala(g, sc);
       if (n.dur <= 0 && y > h + lw * sc) continue; // a barra de uma nota longa continua visível mesmo com a cabeça fora da tela
       const apagada = n.estado === 'perdida' || n.estado === 'solta';
@@ -1180,8 +1226,9 @@ function desenhar() {
           const s2 = escalaDeD(d2);
           const y1 = yDeEscala(g, s1);
           const y2 = yDeEscala(g, s2);
-          const x1 = cx + (n.lane - 2) * lw * s1;
-          const x2 = cx + (n.lane - 2) * lw * s2;
+          const x1 = cx + posLane(n.lane) * lw * s1;
+          const x2 = cx + posLane(n.lane) * lw * s2;
+          const meia = n.lane === LANE_ABERTA ? 2.35 : 0.13; // a Nota Aberta segura uma faixa larga
           // degradê de transparência: a ponta distante da barra surge aos poucos, sem "pular" na tela
           const gr = c.createLinearGradient(0, y2, 0, y1);
           const rgb = [1, 3, 5].map((i) => parseInt(COR_NOTA[n.lane].slice(i, i + 2), 16));
@@ -1189,19 +1236,20 @@ function desenhar() {
           for (let k = 0; k <= amostras; k++) {
             const dk = d2 + ((d1 - d2) * k) / amostras;
             const posicao = y1 === y2 ? 0 : (yDeEscala(g, escalaDeD(dk)) - y2) / (y1 - y2);
-            gr.addColorStop(limitar(posicao, 0, 1), `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(apagada ? 0.25 : 0.8) * fadeFundo(dk)})`);
+            gr.addColorStop(limitar(posicao, 0, 1), `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(apagada ? 0.25 : 0.8) * (n.lane === LANE_ABERTA ? 0.45 : 1) * fadeFundo(dk)})`);
           }
           c.fillStyle = gr;
           c.beginPath();
-          c.moveTo(x1 - lw * 0.13 * s1, y1);
-          c.lineTo(x1 + lw * 0.13 * s1, y1);
-          c.lineTo(x2 + lw * 0.13 * s2, y2);
-          c.lineTo(x2 - lw * 0.13 * s2, y2);
+          c.moveTo(x1 - lw * meia * s1, y1);
+          c.lineTo(x1 + lw * meia * s1, y1);
+          c.lineTo(x2 + lw * meia * s2, y2);
+          c.lineTo(x2 - lw * meia * s2, y2);
           c.closePath();
           c.fill();
         }
       }
       if (n.estado === 'segurando') continue;
+      if (n.lane === LANE_ABERTA) { barraAberta(c, x, y, lw, sc, (apagada ? 0.3 : 1) * surge); continue; }
       const img = imagensNota[n.lane];
       if (!img?.complete || !img.naturalWidth) continue;
       const escala = Math.min((lw * 0.84) / img.naturalWidth, (lw * 0.92) / img.naturalHeight) * sc;
@@ -1227,7 +1275,7 @@ function desenhar() {
         const ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.1;
         const vel = lw * (1.6 + Math.random() * 2.4);
         faiscas.push({
-          x: cx + (n.lane - 2) * lw + (Math.random() - 0.5) * lw * 0.5, y: hitY - lw * 0.05,
+          x: cx + posLane(n.lane) * lw + (Math.random() - 0.5) * lw * (n.lane === LANE_ABERTA ? 4.4 : 0.5), y: hitY - lw * 0.05,
           vx: Math.cos(ang) * vel, vy: Math.sin(ang) * vel, vida: 0, dura: 0.3 + Math.random() * 0.4,
           cor: Math.random() < 0.45 ? '#fff6c8' : Math.random() < 0.5 ? '#ffd24a' : COR_NOTA[n.lane], tam: 1.5 + Math.random() * 2.2,
         });
@@ -1263,7 +1311,8 @@ function desenhar() {
   for (const e of s.efeitos) {
     const k = (agora - e.t0) / 350;
     c.beginPath();
-    c.ellipse(cx + (e.lane - 2) * lw, hitY, lw * (0.42 + k * 0.5), lw * (0.28 + k * 0.33), 0, 0, Math.PI * 2);
+    if (e.lane === LANE_ABERTA) c.ellipse(cx, hitY, lw * (2.5 + k * 0.5), lw * (0.14 + k * 0.3), 0, 0, Math.PI * 2);
+    else c.ellipse(cx + (e.lane - 2) * lw, hitY, lw * (0.42 + k * 0.5), lw * (0.28 + k * 0.33), 0, 0, Math.PI * 2);
     c.strokeStyle = COR_NOTA[e.lane];
     c.globalAlpha = 1 - k;
     c.lineWidth = 4;
@@ -1354,6 +1403,9 @@ function faixaDoPonto(e) {
   const g = geometria();
   const r = mgTela.getBoundingClientRect();
   const sc = escalaDeY(g, e.clientY - r.top);
+  const yRel = e.clientY - r.top;
+  // Faixa estreita abaixo das elipses: toque na Nota Aberta
+  if (yRel > g.hitY + g.lw * 0.33 && yRel < g.hitY + g.lw * 0.9 && Math.abs(e.clientX - r.left - g.cx) <= g.lw * 2.5) return LANE_ABERTA;
   const l = Math.floor((e.clientX - r.left - g.cx) / (sc * g.lw) + 2.5);
   return l >= 0 && l < 5 ? l : -1;
 }

@@ -27,6 +27,8 @@ Cabeçalho (chave: valor):
 Notas, uma por linha:  TEMPO  NOTAS  [:DURAÇÃO]
   TEMPO   segundos (12.5) ou batidas com "b" (16b, 16.5b)
   NOTAS   1 a 5 (esquerda para direita). Acorde: 1+3+5
+          0 = NOTA ABERTA (barra branca que cobre as 5 faixas, tecla própria: Espaço)
+          Pode ser longa (0:2b) e combinar com outras (0+3).
   DURAÇÃO opcional, vira nota longa (segurar): 1:2b  ou  3:1.5  (segundos)
 Linhas começadas por # ou // são comentários.
 
@@ -41,4 +43,17 @@ Entrando como administrador, em Treinar Minigames > Singing Machine, cada músic
 botão "Gravar": você ouve a música e aperta A S D F G (ou 1 a 5) no ritmo. No fim, as
 linhas prontas aparecem para copiar e colar no beatmap. Depois é só ajustar à mão.
 
-TECLAS NO JOGO: A S D F G (ou 1 a 5), ou toque nas 5 faixas.
+TECLAS NO JOGO: A S D F G (ou 1 a 5) e Espaço para a Nota Aberta (todas configuráveis),
+ou toque nas 5 faixas (a Nota Aberta é a barra logo abaixo dos alvos).
+
+EDITOR DE BEATMAPS (somente administradores)
+--------------------------------------------
+Em Treinar Minigames: painel "Minigames (administrador)" > "Editor de beatmaps" (ou o botão na
+tela de músicas do Singing Machine). Abra uma música do site ou um áudio do seu computador,
+edite as notas e use "Baixar .txt" para salvar o beatmap na pasta da música.
+
+VÍDEO DE FUNDO
+--------------
+Não há limite de tamanho para o vídeo no jogo: ele é reproduzido enquanto baixa. Atenção: o GitHub
+recusa arquivos acima de 100 MB. Para vídeos maiores, hospede-os em outro lugar e use o endereço
+completo no beatmap:  video: https://exemplo.com/fundo.mp4

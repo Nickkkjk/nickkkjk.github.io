@@ -120,11 +120,11 @@ function emSerializar() {
   for (const n of [...em.notas].sort((a, b) => a.t - b.t || a.lane - b.lane)) {
     const chave = `${n.t.toFixed(3)}|${n.dur > 0 ? n.dur.toFixed(3) : 0}`;
     if (!grupos.has(chave)) grupos.set(chave, []);
-    grupos.get(chave).push(n.lane + 1);
+    grupos.get(chave).push(n.lane === LANE_ABERTA ? 0 : n.lane + 1);
   }
   for (const [chave, lanes] of grupos) {
     const [t, dur] = chave.split('|');
-    l.push(`${t} ${[...new Set(lanes)].join('+')}${dur !== '0' ? ':' + dur : ''}`);
+    l.push(`${t} ${[...new Set(lanes)].sort((a, b) => a - b).join('+')}${dur !== '0' ? ':' + dur : ''}`);
   }
   return l.join('\n') + '\n';
 }
@@ -292,15 +292,17 @@ function emSnap(t) {
 function emAcharNota(x, y, g) {
   let achada = null;
   for (const n of em.notas) {
-    const cx = g.x0 + n.lane * g.lw + g.lw / 2;
+    const aberta = n.lane === LANE_ABERTA;
+    const cx = aberta ? g.x0 + g.larg / 2 : g.x0 + n.lane * g.lw + g.lw / 2;
     const yn = emYde(n.t, g);
-    if (Math.abs(x - cx) > g.lw * 0.45) continue;
+    if (Math.abs(x - cx) > (aberta ? g.larg / 2 : g.lw * 0.45)) continue;
+    if (aberta && achada && !(n.dur > 0)) continue; // as notas comuns têm preferência no clique
     if (n.dur > 0) {
       const yt = emYde(n.t + n.dur, g);
       if (Math.abs(y - yt) < 9) return { n, modo: 'duracao' };
       if (y >= yt && y <= yn + 14) achada = { n, modo: 'mover' };
     }
-    if (Math.abs(y - yn) < g.lw * 0.42) achada = { n, modo: 'mover' };
+    if (Math.abs(y - yn) < g.lw * (aberta ? 0.2 : 0.42)) achada = { n, modo: 'mover' };
   }
   return achada;
 }
@@ -344,7 +346,7 @@ function emMover(e) {
     n.dur = dur >= 0.2 ? dur : 0;
   } else {
     n.t = emSnap(emTde(y, g) - dt);
-    n.lane = Math.min(4, Math.max(0, Math.floor((x - g.x0) / g.lw)));
+    if (n.lane !== LANE_ABERTA) n.lane = Math.min(4, Math.max(0, Math.floor((x - g.x0) / g.lw)));
   }
   em.sujo = true;
   emMostrarSel();
@@ -364,7 +366,7 @@ function emMostrarSel() {
   emR.selBox.hidden = !n;
   if (!n) return;
   emR.selT.value = n.t.toFixed(3);
-  emR.selLane.value = String(n.lane + 1);
+  emR.selLane.value = String(n.lane === LANE_ABERTA ? 0 : n.lane + 1);
   emR.selDur.value = n.dur ? n.dur.toFixed(3) : '0';
 }
 
@@ -450,10 +452,21 @@ function emMontar() {
   const mudancaNota = (fn) => () => { if (!em?.sel) return; emGuardar(); fn(em.sel); emOrdenar(); emLimparDuplicadas(); emMostrarSel(); };
   emR.selT = el('input', { type: 'number', min: 0, step: 0.001 });
   emR.selT.addEventListener('change', mudancaNota((n) => { n.t = Math.max(0, numero(emR.selT.value, n.t)); }));
-  emR.selLane = el('select', {}, ...[1, 2, 3, 4, 5].map((v) => el('option', { value: String(v) }, `Faixa ${v} (${ROTULO_TECLA[v - 1]})`)));
-  emR.selLane.addEventListener('change', mudancaNota((n) => { n.lane = Number(emR.selLane.value) - 1; }));
+  emR.selLane = el('select', {}, ...[1, 2, 3, 4, 5].map((v) => el('option', { value: String(v) }, `Faixa ${v} (${ROTULO_TECLA[v - 1]})`)), el('option', { value: '0' }, `Nota Aberta (${ROTULO_TECLA[LANE_ABERTA]})`));
+  emR.selLane.addEventListener('change', mudancaNota((n) => { n.lane = Number(emR.selLane.value) === 0 ? LANE_ABERTA : Number(emR.selLane.value) - 1; }));
   emR.selDur = el('input', { type: 'number', min: 0, step: 0.001 });
   emR.selDur.addEventListener('change', mudancaNota((n) => { const d = Math.max(0, numero(emR.selDur.value, n.dur)); n.dur = d >= 0.2 ? d : 0; }));
+  const novaAberta = () => {
+    if (!em) return;
+    emGuardar();
+    const n = { t: emSnap(emTempo()), lane: LANE_ABERTA, dur: 0 };
+    em.notas.push(n);
+    emOrdenar();
+    em.sel = n;
+    em.sujo = true;
+    emMostrarSel();
+  };
+  emR.novaAberta = botaoEm('+ Nota Aberta no cursor', novaAberta);
   emR.selBox = el('section', { className: 'em-bloco', hidden: true },
     el('h3', {}, 'Nota selecionada'), campo('Tempo (s)', emR.selT), campo('Faixa', emR.selLane), campo('Duração (s, 0 = toque)', emR.selDur),
     botaoEm('Excluir nota', emExcluir));
@@ -478,6 +491,7 @@ function emMontar() {
       el('label', { className: 'em-mini' }, emR.snap, ' Prender notas à grade'), campo('Divisão', emR.div),
       botaoEm('Marcar offset aqui', () => { emGuardar(); em.offset = Math.round(em.T * 1000) / 1000; emPreencher(); }),
       el('p', { className: 'dica' }, 'Toque até uma batida forte, pause nela e use "Marcar offset aqui". Ajuste o BPM até a grade acompanhar a música.')),
+    el('section', { className: 'em-bloco' }, emR.novaAberta, el('p', { className: 'dica' }, 'Nota Aberta: barra branca que cobre as 5 faixas. Aqui no editor o Espaço sempre toca/pausa, então crie-a pelo botão acima (ou pela tecla dela, se você a trocou nas configurações).')),
     emR.selBox,
     el('section', { className: 'em-bloco' }, el('h3', {}, 'Ferramentas'),
       botaoEm('Ajustar todas as notas à grade', () => { if (!emPasso()) { avisar('Defina um BPM maior que 0.'); return; } emGuardar(); em.notas.forEach((n) => { n.t = emSnap(n.t); if (n.dur) n.dur = Math.max(0, emSnap(n.t + n.dur) - n.t); if (n.dur < 0.2) n.dur = 0; }); emLimparDuplicadas(); }),
@@ -556,7 +570,7 @@ function emTecla(e) {
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyZ') { e.preventDefault(); if (e.shiftKey) emRefazer(); else emDesfazer(); return; }
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyY') { e.preventDefault(); emRefazer(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  const lane = TECLAS_NOTA.findIndex((c) => c.includes(e.code));
+  const lane = e.code === 'Space' ? -1 : TECLAS_NOTA.findIndex((c) => c.includes(e.code)); // no editor o Espaço sempre toca/pausa
   if (lane >= 0) {
     e.preventDefault();
     if (e.repeat || em.gravando.has(e.code)) return;
@@ -677,8 +691,14 @@ function emDesenhar() {
     const y = emYde(n.t, g);
     const yt = n.dur > 0 ? emYde(n.t + n.dur, g) : y;
     if (y < -lw || yt > h + lw) continue;
-    const cx = x0 + n.lane * lw + lw / 2;
+    const aberta = n.lane === LANE_ABERTA;
+    const cx = aberta ? x0 + larg / 2 : x0 + n.lane * lw + lw / 2;
     const sel = n === em.sel;
+    if (aberta) {
+      if (n.dur > 0) { c.fillStyle = 'rgba(255,255,255,' + (sel ? '.45' : '.28') + ')'; c.fillRect(x0 + lw * 0.1, yt, larg - lw * 0.2, y - yt); }
+      barraAberta(c, cx, y, lw, 1, sel ? 1 : 0.9, sel);
+      continue;
+    }
     if (n.dur > 0) {
       c.fillStyle = COR_NOTA[n.lane] + (sel ? 'ee' : 'aa');
       c.fillRect(cx - lw * 0.13, yt, lw * 0.26, y - yt);
@@ -702,6 +722,8 @@ function emDesenhar() {
     c.fillStyle = '#ffffffcc'; c.textAlign = 'center'; c.font = `700 ${Math.round(lw * 0.22)}px system-ui, sans-serif`;
     c.fillText(ROTULO_TECLA[l], cx, hitY + lw * 0.52);
   }
+  c.fillStyle = '#ffffffaa'; c.textAlign = 'center'; c.font = `700 ${Math.round(lw * 0.17)}px system-ui, sans-serif`;
+  c.fillText(`NOTA ABERTA · ${ROTULO_TECLA[LANE_ABERTA]}`, x0 + larg / 2, hitY + lw * 0.85);
   if (!em.audio) {
     c.fillStyle = '#e8c27a'; c.textAlign = 'center'; c.font = '600 16px system-ui, sans-serif';
     c.fillText('Escolha uma música do site ou um áudio do computador →', w / 2, h * 0.3);

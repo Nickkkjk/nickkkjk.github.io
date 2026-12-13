@@ -4,7 +4,30 @@ import { firebaseConfig } from './firebase-config.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const $ = (s) => document.querySelector(s);
-const COR_NOTA = ['#5fb36a', '#ff8a3a', '#b36bff', '#5ab8ff', '#f2c14e'];
+const COR_NOTA = ['#5fb36a', '#ff8a3a', '#b36bff', '#5ab8ff', '#f2c14e', '#f4f1ea'];
+const LANE_ABERTA = 5; // Nota Aberta: barra branca que cobre as 5 faixas
+const posLane = (lane) => (lane === LANE_ABERTA ? 0 : lane - 2);
+/* Nota Aberta: barra branca arredondada que cobre as 5 faixas. */
+function barraAberta(c, cx, y, lw, sc, alpha) {
+  const w = lw * 4.9 * sc;
+  const h = lw * 0.22 * sc;
+  const r = h / 2;
+  c.save();
+  c.globalAlpha = Math.min(1, Math.max(0, alpha));
+  c.shadowColor = '#ffffff';
+  c.shadowBlur = 14 * sc;
+  c.fillStyle = '#ffffff';
+  c.beginPath();
+  c.moveTo(cx - w / 2 + r, y - h / 2);
+  c.lineTo(cx + w / 2 - r, y - h / 2);
+  c.arc(cx + w / 2 - r, y, r, -Math.PI / 2, Math.PI / 2);
+  c.lineTo(cx - w / 2 + r, y + h / 2);
+  c.arc(cx - w / 2 + r, y, r, Math.PI / 2, -Math.PI / 2);
+  c.closePath();
+  c.fill();
+  c.restore();
+}
+
 const IMAGENS = ['primeiranota', 'segundanota', 'terceiranota', 'quartanota', 'quintanota'].map((n) => {
   const i = new Image();
   i.src = `ui/${n}.webp`;
@@ -54,12 +77,12 @@ function lerMapa(bruto) {
       else if (['queda', 'velocidade'].includes(chave)) m.queda = limitar(num(valor, 1.8), 0.8, 4);
       continue;
     }
-    const nota = /^(\d+(?:[.,]\d+)?b?)\s+([1-5](?:\s*[+,\s]\s*[1-5])*)(?:\s*[:~]\s*(\d+(?:[.,]\d+)?b?))?(?:\s+#.*)?$/i.exec(linha);
+    const nota = /^(\d+(?:[.,]\d+)?b?)\s+([0-5](?:\s*[+,\s]\s*[0-5])*)(?:\s*[:~]\s*(\d+(?:[.,]\d+)?b?))?(?:\s+#.*)?$/i.exec(linha);
     if (!nota) continue;
     const t = tempo(nota[1].replace(',', '.'), true);
     const dur = nota[3] ? tempo(nota[3].replace(',', '.'), false) : 0;
     if (t === null || dur === null) continue;
-    for (const faixa of new Set(nota[2].match(/[1-5]/g).map(Number))) m.notas.push({ t, lane: faixa - 1, dur: dur >= 0.2 ? dur : 0 });
+    for (const faixa of new Set(nota[2].match(/[0-5]/g).map(Number))) m.notas.push({ t, lane: faixa === 0 ? LANE_ABERTA : faixa - 1, dur: dur >= 0.2 ? dur : 0 });
   }
   m.notas.sort((a, b) => a.t - b.t || a.lane - b.lane);
   return m;
@@ -199,6 +222,7 @@ function desenharPista(T, ref) {
   }
   c.fillStyle = 'rgba(255,255,255,.3)';
   c.fillRect(xLado(-1, 1), g.hitY - 2, larg, 4);
+  barraAberta(c, cx, g.hitY, lw, 1, 0.3);
   for (let l = 0; l < 5; l++) {
     const x = cx + (l - 2) * lw;
     c.beginPath();
@@ -218,7 +242,7 @@ function desenharPista(T, ref) {
     const n = visiveis[i];
     const d = (n.t - T) / queda;
     const sc = escalaDeD(d);
-    const x = cx + (n.lane - 2) * lw * sc;
+    const x = cx + posLane(n.lane) * lw * sc;
     const y = yDe(sc);
     const surge = limitar((1 - d) * 4, 0, 1);
     if (n.dur > 0) {
@@ -229,21 +253,23 @@ function desenharPista(T, ref) {
         const s2 = escalaDeD(d2);
         const y1 = yDe(s1);
         const y2 = yDe(s2);
-        const x1 = cx + (n.lane - 2) * lw * s1;
-        const x2 = cx + (n.lane - 2) * lw * s2;
-        c.globalAlpha = 0.8 * surge;
+        const x1 = cx + posLane(n.lane) * lw * s1;
+        const x2 = cx + posLane(n.lane) * lw * s2;
+        const meia = n.lane === LANE_ABERTA ? 2.35 : 0.13;
+        c.globalAlpha = (n.lane === LANE_ABERTA ? 0.36 : 0.8) * surge;
         c.fillStyle = COR_NOTA[n.lane];
         c.beginPath();
-        c.moveTo(x1 - lw * 0.13 * s1, y1);
-        c.lineTo(x1 + lw * 0.13 * s1, y1);
-        c.lineTo(x2 + lw * 0.13 * s2, y2);
-        c.lineTo(x2 - lw * 0.13 * s2, y2);
+        c.moveTo(x1 - lw * meia * s1, y1);
+        c.lineTo(x1 + lw * meia * s1, y1);
+        c.lineTo(x2 + lw * meia * s2, y2);
+        c.lineTo(x2 - lw * meia * s2, y2);
         c.closePath();
         c.fill();
         c.globalAlpha = 1;
       }
     }
     if (d < -0.03) continue; // a cabeça da nota some ao passar da linha de acerto
+    if (n.lane === LANE_ABERTA) { barraAberta(c, x, y, lw, sc, surge); continue; }
     const img = IMAGENS[n.lane];
     if (!img.complete || !img.naturalWidth) continue;
     const escala = Math.min((lw * 0.84) / img.naturalWidth, (lw * 0.92) / img.naturalHeight) * sc;
