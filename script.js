@@ -675,8 +675,7 @@ function renderCorrosao() {
   enchimento.style.width = chance + '%';
   $('#chanceCorrosao').replaceChildren(
     el('strong', { className: chance ? 'ativa' : '' }, chance + '%'),
-    el('div', { className: 'trilho' }, enchimento),
-    el('p', { className: 'dica' }, 'Cada 1% de Sanidade abaixo de 50% soma 2%.'));
+    el('div', { className: 'trilho' }, enchimento));
 }
 
 function renderPanico() {
