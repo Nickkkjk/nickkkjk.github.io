@@ -927,7 +927,8 @@ dialog#editorMapa::backdrop { background: #000; }
 /* ---------- Index: Manifestação E.G.O. e anotações ---------- */
 .ind-ego-col { display: grid; gap: 14px; align-content: start; }
 .ind-manif { display: grid; gap: 8px; justify-items: center; text-align: center; }
-.ind-manif .ind-img { width: 100%; }
+.ind-manif .ind-img { width: 100%; min-height: 220px; }
+.ind-manif { min-height: 420px; align-content: start; }
 .ind-manif p { margin: 2px 0 0; text-align: left; font-size: .92rem; line-height: 1.45; white-space: pre-wrap; width: 100%; }
 .ind-manif-alt { width: 100%; font-weight: 700; letter-spacing: .04em; border-color: #e8741f; }
 .ind-manif.corrosao .ind-manif-alt { border-color: #b36bff; color: #d9b3ff; background: #2a1238; }

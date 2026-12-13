@@ -8,7 +8,7 @@ const COR_RISCO = { Nenhum: '#9a9a9a', Zayin: '#4dd04d', Teth: '#3aa0ff', He: '#
 const TRABALHOS = [['instinto', 'Instinto'], ['analise', 'Análise'], ['conexao', 'Conexão'], ['repressao', 'Repressão']];
 const ICONE_TRABALHO = { instinto: 'ui/instinto.webp', analise: 'ui/analise.webp', conexao: 'ui/conex_o.webp', repressao: 'ui/repress_o.webp' };
 const LINHAS_TRABALHO = ['0', 'I', 'II', 'III'];
-const CHAVES_FIXAS = ['img', 'nome', 'codigo', 'risco', 'dano', ...TRABALHOS.flatMap(([k]) => LINHAS_TRABALHO.map((_, i) => `${k}:${i}`)), 'presente', 'arma', 'traje', 'manif:arma', 'manif:traje'];
+const CHAVES_FIXAS = ['img', 'nome', 'codigo', 'risco', 'dano', ...TRABALHOS.flatMap(([k]) => LINHAS_TRABALHO.map((_, i) => `${k}:${i}`)), 'presente', 'arma', 'traje', 'manif'];
 const LIMITE_IMAGEM_INDICE = 900000;
 
 let acessoIndice = null;
@@ -17,7 +17,7 @@ const imagensIndice = new Map(); // id -> data URL
 let vistaIndice = null; // null = lista; id = página aberta
 const notasIndice = new Map(); // id -> anotação (post-it) de qualquer página
 let vistaNotas = false; // true = vendo as anotações da página aberta
-const variantesManif = new Map(); // 'página:arma' -> 'padrao' | 'corrosao' (só visual)
+const variantesManif = new Map(); // id da página -> 'padrao' | 'corrosao' (só visual)
 const recentes = new Map(); // id -> instante da última edição local (o admin ignora o eco do servidor)
 
 const curto = (v, n = 120) => texto(v).slice(0, n);
@@ -103,9 +103,10 @@ function normalizarPagina(bruta) {
   const arr4 = (v) => Array.from({ length: 4 }, (_, i) => curto(Array.isArray(v) && v[i] !== undefined && v[i] !== null ? String(v[i]) : '', 20).trim());
   const risco = (v) => (RISCOS_INDICE.includes(v) ? v : 'Nenhum');
   const ego = (e) => ({ nome: curto(e?.nome, 80), risco: risco(e?.risco), desc: curto(e?.desc ?? e?.efeito, 1500) });
-  // Manifestação E.G.O. (arma e traje): foto, nível de risco e descrição, na versão padrão e na de corrosão.
+  // Manifestação E.G.O. (uma por página): foto, nível de risco e descrição, na versão padrão e na de corrosão.
   const variante = (m) => ({ img: refImagem(m?.img), risco: risco(m?.risco), desc: curto(m?.desc, 1500) });
-  const egoManif = (e) => ({ ...ego(e), manif: { padrao: variante(e?.manif?.padrao), corrosao: variante(e?.manif?.corrosao) } });
+  // Versões anteriores guardavam uma manifestação na arma e outra no traje: aproveita a primeira que existir.
+  const origemManif = p.manif || p.arma?.manif || p.traje?.manif;
   const ocultos = {};
   if (p.ocultos && typeof p.ocultos === 'object') for (const [k, v] of Object.entries(p.ocultos)) if (v === true) ocultos[curto(k, 40)] = true;
   // Antes, o tipo inteiro era oculto de uma vez: passa a valer para cada uma das 4 linhas.
@@ -113,7 +114,9 @@ function normalizarPagina(bruta) {
     if (ocultos[k]) { LINHAS_TRABALHO.forEach((_, i) => { ocultos[`${k}:${i}`] = true; }); delete ocultos[k]; }
   }
   // Páginas anteriores à Manifestação E.G.O. começam com ela oculta para os jogadores.
-  for (const k of ['arma', 'traje']) if (!p[k]?.manif) ocultos['manif:' + k] = true;
+  const manifAntigaOculta = ocultos['manif:arma'] && ocultos['manif:traje'];
+  delete ocultos['manif:arma']; delete ocultos['manif:traje'];
+  if (!origemManif || manifAntigaOculta) ocultos.manif = true;
   return {
     id: /^[a-z0-9-]{1,40}$/.test(texto(p.id)) ? p.id : novoId(),
     criada: numero(p.criada, 0),
@@ -127,8 +130,9 @@ function normalizarPagina(bruta) {
       .map((r) => ({ id: /^[a-z0-9-]{1,40}$/.test(texto(r.id)) ? r.id : novoId(), texto: curto(r.texto, 1500) })),
     trabalho: Object.fromEntries(TRABALHOS.map(([k]) => [k, arr4(p.trabalho?.[k])])),
     presente: ego(p.presente),
-    arma: egoManif(p.arma),
-    traje: egoManif(p.traje),
+    arma: ego(p.arma),
+    traje: ego(p.traje),
+    manif: { padrao: variante(origemManif?.padrao), corrosao: variante(origemManif?.corrosao) },
     ocultos,
   };
 }
@@ -149,9 +153,7 @@ function versaoPublica(p) {
   c.regras = c.regras.filter((r) => !o['regra:' + r.id]);
   for (const [k] of TRABALHOS) LINHAS_TRABALHO.forEach((_, i) => { if (o[`${k}:${i}`]) c.trabalho[k][i] = ''; });
   for (const k of ['presente', 'arma', 'traje']) if (o[k]) c[k] = { ...c[k], nome: '', risco: 'Nenhum', desc: '' };
-  for (const k of ['arma', 'traje']) {
-    if (o['manif:' + k]) { const v = () => ({ img: null, risco: 'Nenhum', desc: '' }); c[k].manif = { padrao: v(), corrosao: v() }; }
-  }
+  if (o.manif) { const v = () => ({ img: null, risco: 'Nenhum', desc: '' }); c.manif = { padrao: v(), corrosao: v() }; }
   return c;
 }
 
@@ -200,7 +202,7 @@ function imagemIndice(ref, classe = '') {
   return caixa;
 }
 
-const idsImagensPagina = (p) => [p.img, ...['arma', 'traje'].flatMap((k) => [p[k].manif.padrao.img, p[k].manif.corrosao.img])].filter(Boolean).map((r) => r.i);
+const idsImagensPagina = (p) => [p.img, p.manif.padrao.img, p.manif.corrosao.img].filter(Boolean).map((r) => r.i);
 
 function apagarImagensIndice(ids) {
   ids.forEach((id) => { imagensIndice.delete(id); acessoIndice?.excluirImagem(id); });
@@ -306,9 +308,8 @@ function editarBloco(p, bloco) {
       },
     }, 'Excluir regra');
     abrirEditorIndice('Regra de gerenciamento', [t], () => { regra.texto = t.ler().trim(); fim(); }, [excluir]);
-  } else if (bloco === 'manif:arma' || bloco === 'manif:traje') {
-    const k = bloco.slice(6);
-    const m = p[k].manif;
+  } else if (bloco === 'manif') {
+    const m = p.manif;
     const par = (v, rotulo) => ({
       foto: campoFoto(`Imagem (${rotulo})`, m[v].img),
       risco: campoRisco(m[v].risco),
@@ -317,9 +318,9 @@ function editarBloco(p, bloco) {
     const padrao = par('padrao', 'padrão');
     const corrosao = par('corrosao', 'corrosão');
     const lista = (x) => [x.foto, x.risco, x.desc];
-    abrirEditorIndice(`Manifestação E.G.O. — ${k === 'arma' ? 'Arma' : 'Traje'}`, [...lista(padrao), ...lista(corrosao)], () => {
+    abrirEditorIndice('Manifestação E.G.O.', [...lista(padrao), ...lista(corrosao)], () => {
       const ler = (x) => ({ img: x.foto.resolver(), risco: x.risco.ler(), desc: x.desc.ler().trim() });
-      p[k].manif = { padrao: ler(padrao), corrosao: ler(corrosao) };
+      p.manif = { padrao: ler(padrao), corrosao: ler(corrosao) };
       fim();
     });
   } else if (['presente', 'arma', 'traje'].includes(bloco)) {
@@ -417,16 +418,16 @@ function desenharPagina(p) {
     el('strong', {}, p[chave].nome || '(sem nome)'),
     p[chave].desc ? el('p', {}, ...formatar(p[chave].desc)) : null)));
   const presente = painelEgo('Presente E.G.O.', 'presente');
-  const manifestacao = (chave) => painelInd('Manifestação E.G.O.', it('manif:' + chave, 'manif:' + chave, () => {
+  const manifestacao = painelInd('Manifestação E.G.O.', it('manif', 'manif', () => {
     const caixa = el('div', { className: 'ind-manif' });
     const desenhar = () => {
-      const v = variantesManif.get(p.id + ':' + chave) === 'corrosao' ? 'corrosao' : 'padrao';
-      const d = p[chave].manif[v];
+      const v = variantesManif.get(p.id) === 'corrosao' ? 'corrosao' : 'padrao';
+      const d = p.manif[v];
       caixa.className = 'ind-manif ' + v;
       caixa.replaceChildren(
         el('button', {
           type: 'button', className: 'ind-manif-alt', title: 'Alternar entre a versão padrão e a corrosão',
-          onclick: () => { variantesManif.set(p.id + ':' + chave, v === 'padrao' ? 'corrosao' : 'padrao'); desenhar(); },
+          onclick: () => { variantesManif.set(p.id, v === 'padrao' ? 'corrosao' : 'padrao'); desenhar(); },
         }, v === 'padrao' ? 'Padrão  ⇄  ver Corrosão' : 'Corrosão  ⇄  ver Padrão'),
         imagemIndice(d.img, 'manif'),
         textoRisco(d.risco),
@@ -435,13 +436,13 @@ function desenharPagina(p) {
     desenhar();
     return caixa;
   }));
-  const arma = el('div', { className: 'ind-ego-col' }, painelEgo('Arma E.G.O.', 'arma'), manifestacao('arma'));
-  const traje = el('div', { className: 'ind-ego-col' }, painelEgo('Traje E.G.O.', 'traje'), manifestacao('traje'));
+  const arma = painelEgo('Arma E.G.O.', 'arma');
+  const traje = painelEgo('Traje E.G.O.', 'traje');
 
   return el('div', { className: 'ind-pagina' },
     el('div', { className: 'ind-col' }, basicas, dano),
     el('div', { className: 'ind-col' }, regras, preferencias),
-    el('div', { className: 'ind-col' }, presente, el('div', { className: 'ind-egos' }, arma, traje)));
+    el('div', { className: 'ind-col' }, presente, el('div', { className: 'ind-egos' }, arma, traje), manifestacao));
 }
 
 
