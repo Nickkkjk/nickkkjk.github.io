@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=63">
+  <link rel="stylesheet" href="style.css?v=64">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -241,7 +241,6 @@
       <nav class="abas" role="tablist">
         <button role="tab" data-aba="pericias">Perícias</button>
         <button role="tab" data-aba="inventario" class="so-id">Inventário</button>
-        <button role="tab" data-aba="equipamentos" class="so-id">Equipamentos</button>
         <button role="tab" data-aba="efeitos">Efeitos</button>
         <button role="tab" data-aba="egos" class="so-id">E.G.O.</button>
         <button role="tab" data-aba="habilidades">Habilidades</button>
@@ -350,21 +349,6 @@
           <div id="chanceCorrosao" class="chance-corrosao"></div>
           <div id="egos" class="cartoes"></div>
         </div>
-      </section>
-
-      <section class="painel aba so-id" id="aba-equipamentos">
-        <div class="cabecalho">
-          <h2>Equipamentos</h2>
-          <div class="alterna-equip" role="group" aria-label="Modo de exibição">
-            <button type="button" data-equip-modo="equipamentos" aria-pressed="true">Equipamentos</button>
-            <button type="button" data-equip-modo="modificacoes" aria-pressed="false">Modificações</button>
-          </div>
-        </div>
-        <div class="holo-palco" id="holoPalco">
-          <canvas id="holoEcg" aria-hidden="true"></canvas>
-          <div id="holoCorpo"></div>
-        </div>
-        <div id="holoLista" class="holo-lista"></div>
       </section>
 
       <section class="painel aba" id="aba-habilidades">
@@ -487,14 +471,12 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=63"></script>
-  <script src="corpo3d.js?v=63"></script>
-  <script src="equipamentos.js?v=63"></script>
-  <script src="inicio.js?v=63"></script>
-  <script src="indice.js?v=63"></script>
-  <script src="minigames.js?v=63"></script>
-  <script src="editor-mapas.js?v=63"></script>
-  <script src="qte.js?v=63"></script>
-  <script type="module" src="nuvem.js?v=63"></script>
+  <script src="script.js?v=64"></script>
+  <script src="inicio.js?v=64"></script>
+  <script src="indice.js?v=64"></script>
+  <script src="minigames.js?v=64"></script>
+  <script src="editor-mapas.js?v=64"></script>
+  <script src="qte.js?v=64"></script>
+  <script type="module" src="nuvem.js?v=64"></script>
 </body>
 </html>

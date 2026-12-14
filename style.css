@@ -994,39 +994,3 @@ body.visitando .retrato-clicavel { cursor: default; pointer-events: none; }
 /* Inventário: caixa de equipar ao lado do nome */
 .marca-equipar { display: inline-flex; align-items: center; margin-right: 6px; }
 .marca-equipar input { width: 20px; height: 20px; accent-color: #e8c27a; cursor: pointer; }
-
-/* Aba Equipamentos: corpo holográfico */
-.alterna-equip { display: inline-flex; gap: 0; }
-.alterna-equip button { border-radius: 0; }
-.alterna-equip button[aria-pressed="true"] { background: #5ae6ff; color: #04202a; font-weight: 700; }
-.holo-palco { position: relative; margin: 8px auto; max-width: 900px; background: radial-gradient(ellipse at 50% 40%, rgba(20,80,100,.45), rgba(2,10,14,.95)); border: 1px solid rgba(90,230,255,.4); border-radius: 8px; overflow: hidden; }
-.holo-palco #holoEcg { position: absolute; inset: 0; width: 100%; height: 100%; }
-#holoCorpo { position: relative; }
-.holo-svg { display: block; width: 100%; height: auto; }
-.holo-forma { fill: url(#holoGrade); stroke: #5ae6ff; stroke-width: 1.6; }
-.holo-svg .holo-forma { fill-opacity: 1; }
-.holo-corpo { filter: drop-shadow(0 0 4px rgba(90,230,255,.7)); }
-.holo-grade { stroke: rgba(90,230,255,.55); stroke-width: 1; fill: none; }
-.holo-detalhe { fill: none; stroke: rgba(90,230,255,.8); stroke-width: 1.2; }
-.holo-varredura { fill: rgba(150,245,255,.16); animation: holo-varre 4s linear infinite; }
-@keyframes holo-varre { from { transform: translateY(-20px); } to { transform: translateY(650px); } }
-.holo-svg.com-traje .holo-forma { stroke: #e8c27a; }
-.holo-svg.com-traje .holo-grade { stroke: rgba(232,194,122,.5); }
-.holo-membro { fill: rgba(90,230,255,.75); font: 600 14px system-ui, sans-serif; text-transform: uppercase; letter-spacing: .06em; }
-.holo-item { fill: rgba(190,235,245,.45); font: 600 18px system-ui, sans-serif; }
-.holo-item.cheio { fill: #fff; }
-.holo-lider { fill: none; stroke: rgba(90,230,255,.28); stroke-width: 1; }
-.holo-lider.cheio { stroke: rgba(232,194,122,.85); }
-.holo-ponto { fill: rgba(90,230,255,.5); }
-.holo-ponto.cheio { fill: #e8c27a; stroke: #fff; stroke-width: 1; }
-.holo-traje { fill: #e8c27a; font: 700 16px system-ui, sans-serif; letter-spacing: .08em; }
-.holo-lista { display: grid; gap: 4px; max-width: 900px; margin: 8px auto 0; }
-.holo-linha { display: flex; justify-content: space-between; gap: 12px; padding: 4px 8px; background: rgba(90,230,255,.06); border-left: 3px solid #5ae6ff; }
-.holo-linha span { opacity: .75; text-transform: uppercase; font-size: .8rem; }
-@media (prefers-reduced-motion: reduce) { .holo-varredura { animation: none; } }
-
-/* Modelo 3D do corpo */
-.holo-palco { aspect-ratio: 760 / 640; }
-#holoCorpo { position: absolute; inset: 0; }
-.holo-3d { display: block; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
-.holo-3d:active { cursor: grabbing; }

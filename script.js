@@ -851,7 +851,7 @@ function abrirPersonalizacao() {
     $('#modal').close();
     renderRetrato();
     renderIds();
-    window.renderEquipamentos?.();
+    
     salvar();
   };
   $('#modal').showModal();
@@ -891,7 +891,7 @@ function renderLateral() {
   $('#risco').value = ficha.risco;
   for (const k of Object.keys(SELETORES_ORDEM)) SELETORES_ORDEM[k].value = ficha.ordem[k];
   renderRetrato();
-  window.renderEquipamentos?.();
+  
   $('#nome').value = ficha.nome;
   renderDestaques();
   renderPares('resistencias');
@@ -1556,7 +1556,7 @@ function preencher(id, cartoes, mensagem) {
 function caixaEquipar(item) {
   const caixa = el('input', { type: 'checkbox', checked: !!item.equipado, ariaLabel: 'Equipar ' + item.nome, title: item.equipado ? 'Equipado' : 'Equipar' });
   caixa.addEventListener('click', (e) => e.stopPropagation());
-  caixa.addEventListener('change', () => { item.equipado = caixa.checked; salvar(); window.renderEquipamentos?.(); });
+  caixa.addEventListener('change', () => { item.equipado = caixa.checked; salvar();  });
   return el('label', { className: 'marca-equipar', onclick: (e) => e.stopPropagation() }, caixa);
 }
 
@@ -1573,7 +1573,7 @@ function renderItens() {
   $('#pesoMax').value = ficha.pesoMax;
   renderLimites();
   atualizarCarga();
-  window.renderEquipamentos?.();
+  
 }
 
 function renderEgos() {
