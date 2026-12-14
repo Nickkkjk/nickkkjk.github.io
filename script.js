@@ -6,6 +6,13 @@ const BARRAS = [['vida', 'Vida'], ['sanidade', 'Sanidade'], ['energia', 'Energia
 const CLASSES_EGO = ['Base', 'Zayin', 'Teth', 'He', 'Waw', 'Aleph'];
 const CLASSES_PRESENTE = ['Zayin', 'Teth', 'He', 'Waw', 'Aleph', 'Especial'];
 const CATEGORIAS = ['0', '1', '2', '3', '4'];
+const GENEROS = ['Masculino', 'Feminino', 'Outro'];
+const FUNCOES_ITEM = ['Acessório', 'Traje', 'Vestimenta', 'Modificação Corporal', 'Arma', 'Item Operacional', 'Varia'];
+const FUNCOES_EQUIPAVEIS = ['Acessório', 'Traje', 'Vestimenta', 'Arma']; // ganham caixa de equipar
+const FUNCOES_COM_MEMBRO = ['Acessório', 'Vestimenta', 'Modificação Corporal'];
+const MEMBROS_EQUIPAMENTO = ['Cabeça', 'Torso', 'Braço Direito', 'Braço Esquerdo', 'Perna Direita', 'Perna Esquerda', 'Cintura', 'Pé Direito', 'Pé Esquerdo', 'Mão Direita', 'Mão Esquerda'];
+const MEMBROS_TODOS = [...MEMBROS_EQUIPAMENTO, 'Cérebro', 'Ouvido Direito', 'Ouvido Esquerdo', 'Olho Direito', 'Olho Esquerdo', 'Boca', 'Coração', 'Pulmões', 'Esqueleto', 'Sistema Nervoso'];
+const membrosDa = (funcao) => (funcao === 'Modificação Corporal' ? MEMBROS_TODOS : MEMBROS_EQUIPAMENTO);
 const PERICIAS_FIXAS = ['Iniciativa', 'Reflexos', 'Fortitude', 'Ocultismo', 'Arma', 'Vontade'];
 const MOEDAS_MAXIMAS = 10;
 // Informações que podem ser mostradas ou ocultadas em combate.
@@ -363,6 +370,7 @@ function normalizar(f = {}) {
     nivel,
     nex: limitar(Math.trunc(numero(f.nex, 0)), 0, 100),
     raridade: criatura ? 0 : limitar(Math.trunc(numero(f.raridade, 1)), 1, 3),
+    genero: GENEROS.includes(f.genero) ? f.genero : 'Outro',
     humanitas: { max: humanitasMax, atual: Math.max(0, numero(f.humanitas?.atual)) },
     foto: idImagem(f.foto),
     token: idImagem(f.token),
@@ -386,6 +394,9 @@ function normalizar(f = {}) {
       categoria: CATEGORIAS.includes(String(i.categoria)) ? String(i.categoria) : '0',
       peso: Math.max(0, numero(i.peso, 1)),
       imagem: idImagem(i.imagem),
+      funcao: FUNCOES_ITEM.includes(i.funcao) ? i.funcao : 'Item Operacional',
+      membro: FUNCOES_COM_MEMBRO.includes(i.funcao) && membrosDa(i.funcao).includes(i.membro) ? i.membro : '',
+      equipado: FUNCOES_EQUIPAVEIS.includes(i.funcao) && i.equipado === true,
     })),
     egos: lista(criatura ? null : f.egos).map((e) => ({
       ...comId(e),
@@ -802,16 +813,54 @@ function molduraFoto(id, dados, origem, raridade) {
   return el('div', { className: 'retrato' }, img, seloRaridade(raridade));
 }
 
-$('#btnAparencia').addEventListener('click', () => abrirModal('aparencia', ficha));
-$('#btnToken').addEventListener('click', () => abrirModal('token', ficha));
+/* Clicar na foto abre a personalização: foto, token, raridade e gênero. */
+function abrirPersonalizacao() {
+  if (document.body.classList.contains('visitando')) return;
+  const criatura = ficha.tipo === 'criatura';
+  const fotoF = { nova: undefined, atual: '', ocupada: false, desenhar: () => {} };
+  const tokenF = { nova: undefined, atual: '', ocupada: false, desenhar: () => {} };
+  const noFoto = campoImagem({ chave: 'foto', rotulo: 'Foto do personagem', tipo: 'imagem' }, ficha, fotoF, {});
+  const noToken = campoImagem({ chave: 'token', rotulo: 'Imagem do token (PNG com fundo transparente fica melhor)', tipo: 'imagem' }, ficha, tokenF, {});
+  const raridade = el('select', {}, ...[1, 2, 3].map((n) => el('option', { value: n }, String(n))));
+  raridade.value = ficha.raridade || 1;
+  const genero = el('select', {}, ...GENEROS.map((g) => el('option', { value: g }, g)));
+  genero.value = ficha.genero;
+  $('#modalTitulo').textContent = 'Personalizar personagem';
+  $('#modalErro').textContent = '';
+  $('#modalConfirmar').disabled = false;
+  $('#modalExcluir').hidden = true;
+  $('#modalCampos').replaceChildren(
+    el('h3', {}, 'Foto'), noFoto,
+    el('h3', {}, 'Token'), noToken,
+    ...(criatura ? [] : [rotulado('Raridade', raridade), rotulado('Gênero', genero)]));
+  edicao = { tipo: 'personagem', original: null, controles: {}, foto: fotoF, destino: null, alvo: null };
+  window.edicaoIndice = (evento) => {
+    evento.preventDefault();
+    if (fotoF.ocupada || tokenF.ocupada) return;
+    const antigas = [];
+    for (const [chave, f] of [['foto', fotoF], ['token', tokenF]]) {
+      if (f.nova === undefined) continue;
+      antigas.push(ficha[chave]);
+      ficha[chave] = f.nova ? guardarImagem(f.nova) : '';
+    }
+    if (!criatura) {
+      ficha.raridade = limitar(Math.trunc(numero(raridade.value, 1)), 1, 3);
+      ficha.genero = GENEROS.includes(genero.value) ? genero.value : 'Outro';
+    }
+    liberarImagens(antigas.filter((a) => a && a !== ficha.foto && a !== ficha.token));
+    $('#modal').close();
+    renderRetrato();
+    renderIds();
+    window.renderEquipamentos?.();
+    salvar();
+  };
+  $('#modal').showModal();
+}
+$('#retrato').addEventListener('click', abrirPersonalizacao);
+$('#retrato').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirPersonalizacao(); } });
 $('#nex').addEventListener('change', (e) => {
   ficha.nex = limitar(Math.trunc(numero(e.target.value, 0)), 0, 100);
   e.target.value = ficha.nex;
-  salvar();
-});
-$('#raridade').addEventListener('change', (e) => {
-  ficha.raridade = limitar(Math.trunc(numero(e.target.value, 1)), 1, 3);
-  renderRetrato();
   salvar();
 });
 const SELETORES_ORDEM = {};
@@ -839,10 +888,10 @@ $('#nivel').addEventListener('change', (e) => {
 function renderLateral() {
   $('#nivel').value = ficha.nivel;
   $('#nex').value = ficha.nex;
-  $('#raridade').value = ficha.raridade || 1;
   $('#risco').value = ficha.risco;
   for (const k of Object.keys(SELETORES_ORDEM)) SELETORES_ORDEM[k].value = ficha.ordem[k];
   renderRetrato();
+  window.renderEquipamentos?.();
   $('#nome').value = ficha.nome;
   renderDestaques();
   renderPares('resistencias');
@@ -1443,7 +1492,7 @@ async function excluirId(id) {
 
 const abertos = new Set(); // cartões expandidos (tudo começa minimizado)
 
-function cartao(tipo, item, { etiqueta, extra = [], corpo, classe = '', icone = null, selo = null, rodape = null, leitura = false }) {
+function cartao(tipo, item, { etiqueta, extra = [], corpo, classe = '', icone = null, selo = null, rodape = null, leitura = false, marca = null }) {
   const chave = tipo + ':' + item.id;
   const nome = el('div', { className: 'nome-cartao' },
     el('strong', {}, item.nome),
@@ -1456,7 +1505,7 @@ function cartao(tipo, item, { etiqueta, extra = [], corpo, classe = '', icone = 
   const cabeca = el('div', {
     className: 'titulo alternar', role: 'button', tabIndex: 0,
     ariaExpanded: String(abertos.has(chave)), title: 'Expandir ou minimizar',
-  }, icone, selo, nome, el('span', { className: 'seta', ariaHidden: 'true' }, '▾'));
+  }, marca, icone, selo, nome, el('span', { className: 'seta', ariaHidden: 'true' }, '▾'));
   const artigo = el('article', { className: 'cartao ' + classe + (abertos.has(chave) ? '' : ' recolhido') },
     el('div', { className: 'cabecalho' }, cabeca),
     el('div', { className: 'detalhe' },
@@ -1504,18 +1553,27 @@ function preencher(id, cartoes, mensagem) {
   $('#' + id).replaceChildren(...(cartoes.length ? cartoes : [vazio(mensagem)]));
 }
 
+function caixaEquipar(item) {
+  const caixa = el('input', { type: 'checkbox', checked: !!item.equipado, ariaLabel: 'Equipar ' + item.nome, title: item.equipado ? 'Equipado' : 'Equipar' });
+  caixa.addEventListener('click', (e) => e.stopPropagation());
+  caixa.addEventListener('change', () => { item.equipado = caixa.checked; salvar(); window.renderEquipamentos?.(); });
+  return el('label', { className: 'marca-equipar', onclick: (e) => e.stopPropagation() }, caixa);
+}
+
 function renderItens() {
   const modo = ficha.ordem.itens;
   const lista = modo === 'categoria' ? ordenar(ficha.itens, CATEGORIAS, 'categoria') : porNome(ficha.itens, modo);
   preencher('itens', lista.map((i) =>
     cartao('itens', i, {
-      etiqueta: `Categoria ${i.categoria} · Peso ${i.peso}`, corpo: i.descricao, icone: molduraItem(i),
+      etiqueta: `${i.funcao}${i.membro ? ' · ' + i.membro : ''} · Categoria ${i.categoria} · Peso ${i.peso}`, corpo: i.descricao, icone: molduraItem(i),
+      marca: FUNCOES_EQUIPAVEIS.includes(i.funcao) ? caixaEquipar(i) : null,
       extra: modo === 'custom' ? botoesMover('itens', i) : [],
     })),
   'Inventário vazio.');
   $('#pesoMax').value = ficha.pesoMax;
   renderLimites();
   atualizarCarga();
+  window.renderEquipamentos?.();
 }
 
 function renderEgos() {
@@ -1832,12 +1890,15 @@ const FORMULARIOS = {
     titulo: 'item',
     campos: [
       CAMPO_NOME,
+      { chave: 'funcao', rotulo: 'Função', opcoes: FUNCOES_ITEM, padrao: 'Item Operacional' },
+      { chave: 'membro', rotulo: 'Membro do corpo', opcoes: [] },
       { chave: 'categoria', rotulo: 'Categoria', opcoes: CATEGORIAS },
       { chave: 'peso', rotulo: 'Peso', tipo: 'number', padrao: 1 },
       { chave: 'imagem', rotulo: 'Imagem', tipo: 'imagem' },
       CAMPO_DESCRICAO,
     ],
     validar(dados, original) {
+      if (FUNCOES_COM_MEMBRO.includes(dados.funcao) && !dados.membro) return 'Escolha o membro do corpo.';
       const c = dados.categoria;
       const mudou = !original || original.categoria !== c;
       if (mudou && c !== '0' && quantos(c, original) >= ficha.limites[c]) {
@@ -2252,6 +2313,19 @@ function abrirModal(tipo, original = null, { destino = null, base = null, alvo =
     return rotulos[campo.chave];
   }));
 
+  if (tipo === 'itens') {
+    const ajustarMembro = () => {
+      const f = controles.funcao.value;
+      const precisa = FUNCOES_COM_MEMBRO.includes(f);
+      const anterior = controles.membro.value || original?.membro || '';
+      controles.membro.replaceChildren(...membrosDa(f).map((m) => el('option', { value: m }, m)));
+      controles.membro.value = membrosDa(f).includes(anterior) ? anterior : membrosDa(f)[0];
+      rotulos.membro.hidden = !precisa;
+    };
+    controles.funcao.addEventListener('change', ajustarMembro);
+    ajustarMembro();
+  }
+
   if (tipo === 'egos') {
     const ajustar = () => {
       rotulos.corrosao.hidden = rotulos.moedasCorrosao.hidden = controles.classe.value === 'Base';
@@ -2326,6 +2400,10 @@ $('#modalForm').addEventListener('submit', (evento) => {
   }
   const dados = {};
   config.campos.filter((c) => c.tipo !== 'imagem').forEach((c) => { dados[c.chave] = controles[c.chave].value; });
+  if (tipo === 'itens') {
+    if (!FUNCOES_COM_MEMBRO.includes(dados.funcao)) dados.membro = '';
+    if (!FUNCOES_EQUIPAVEIS.includes(dados.funcao)) dados.equipado = false;
+  }
   dados.nome = dados.nome.trim();
   if (!dados.nome) { $('#modalErro').textContent = tipo === 'curiosidades' ? 'Escreva a curiosidade.' : 'Informe um nome.'; return; }
 

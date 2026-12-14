@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=59">
+  <link rel="stylesheet" href="style.css?v=60">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -167,8 +167,7 @@
   <div class="layout">
     <aside class="lateral">
       <section class="painel">
-        <div id="retrato"></div>
-        <div class="duplo"><button type="button" id="btnAparencia">Foto</button><button type="button" id="btnToken">Token</button></div>
+        <div id="retrato" class="retrato-clicavel" role="button" tabindex="0" title="Personalizar foto, token, raridade e gênero" aria-label="Personalizar personagem"></div>
         <label class="campo">Nome do personagem
           <input type="text" id="nome">
         </label>
@@ -180,9 +179,6 @@
             <input type="number" id="nex" min="0" max="100" step="1">
           </label>
         </div>
-        <label class="campo so-id">Raridade
-          <select id="raridade"><option value="1">1</option><option value="2">2</option><option value="3">3</option></select>
-        </label>
         <label class="campo so-criatura">Nível de Risco
           <select id="risco"><option>Nenhum</option><option>Zayin</option><option>Teth</option><option>He</option><option>Waw</option><option>Aleph</option></select>
         </label>
@@ -245,9 +241,9 @@
       <nav class="abas" role="tablist">
         <button role="tab" data-aba="pericias">Perícias</button>
         <button role="tab" data-aba="inventario" class="so-id">Inventário</button>
+        <button role="tab" data-aba="equipamentos" class="so-id">Equipamentos</button>
         <button role="tab" data-aba="efeitos">Efeitos</button>
-        <button role="tab" data-aba="egos" class="so-id">E.G.O.s</button>
-        <button role="tab" data-aba="presentes" class="so-id">Presentes</button>
+        <button role="tab" data-aba="egos" class="so-id">E.G.O.</button>
         <button role="tab" data-aba="habilidades">Habilidades</button>
         <button role="tab" data-aba="ataques">Ataques</button>
         <button role="tab" data-aba="ids" class="so-id">IDs</button>
@@ -332,26 +328,43 @@
 
       <section class="painel aba so-id" id="aba-egos">
         <div class="cabecalho">
-          <h2>E.G.O.s</h2>
-          <button class="primario" data-novo="egos">+ Criar E.G.O.</button>
+          <h2>E.G.O.</h2>
         </div>
         <div class="divisoria">
           <h3>Recursos de Pecado</h3>
           <div id="recursos" class="recursos"></div>
         </div>
         <div class="divisoria">
-          <h3>Chance de Corrosão</h3>
-          <div id="chanceCorrosao" class="chance-corrosao"></div>
+          <div class="cabecalho">
+            <h3>Presentes E.G.O.</h3>
+            <button class="primario" data-novo="presentes">+ Criar Presente</button>
+          </div>
+          <div id="presentes" class="cartoes"></div>
         </div>
-        <div id="egos" class="cartoes"></div>
+        <div class="divisoria">
+          <div class="cabecalho">
+            <h3>E.G.O.</h3>
+            <button class="primario" data-novo="egos">+ Criar E.G.O.</button>
+          </div>
+          <h4>Chance de Corrosão</h4>
+          <div id="chanceCorrosao" class="chance-corrosao"></div>
+          <div id="egos" class="cartoes"></div>
+        </div>
       </section>
 
-      <section class="painel aba so-id" id="aba-presentes">
+      <section class="painel aba so-id" id="aba-equipamentos">
         <div class="cabecalho">
-          <h2>Presentes E.G.O.</h2>
-          <button class="primario" data-novo="presentes">+ Criar Presente</button>
+          <h2>Equipamentos</h2>
+          <div class="alterna-equip" role="group" aria-label="Modo de exibição">
+            <button type="button" data-equip-modo="equipamentos" aria-pressed="true">Equipamentos</button>
+            <button type="button" data-equip-modo="modificacoes" aria-pressed="false">Modificações</button>
+          </div>
         </div>
-        <div id="presentes" class="cartoes"></div>
+        <div class="holo-palco" id="holoPalco">
+          <canvas id="holoEcg" aria-hidden="true"></canvas>
+          <div id="holoCorpo"></div>
+        </div>
+        <div id="holoLista" class="holo-lista"></div>
       </section>
 
       <section class="painel aba" id="aba-habilidades">
@@ -474,12 +487,13 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=59"></script>
-  <script src="inicio.js?v=59"></script>
-  <script src="indice.js?v=59"></script>
-  <script src="minigames.js?v=59"></script>
-  <script src="editor-mapas.js?v=59"></script>
-  <script src="qte.js?v=59"></script>
-  <script type="module" src="nuvem.js?v=59"></script>
+  <script src="script.js?v=60"></script>
+  <script src="equipamentos.js?v=60"></script>
+  <script src="inicio.js?v=60"></script>
+  <script src="indice.js?v=60"></script>
+  <script src="minigames.js?v=60"></script>
+  <script src="editor-mapas.js?v=60"></script>
+  <script src="qte.js?v=60"></script>
+  <script type="module" src="nuvem.js?v=60"></script>
 </body>
 </html>
