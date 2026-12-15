@@ -8,10 +8,9 @@ const SANIDADE_MIN = -45; // a Sanidade é um valor fixo entre -45 e 45 (não te
 const SANIDADE_MAX = 45;
 const CLASSES_EGO = ['Base', 'Zayin', 'Teth', 'He', 'Waw', 'Aleph'];
 const CLASSES_PRESENTE = ['Zayin', 'Teth', 'He', 'Waw', 'Aleph', 'Especial'];
-const CATEGORIAS = ['0', '1', '2', '3', '4'];
 const GENEROS = ['Masculino', 'Feminino', 'Outro'];
 const FUNCOES_ITEM = ['Acessório', 'Traje', 'Vestimenta', 'Modificação Corporal', 'Arma', 'Item Operacional', 'Varia'];
-const FUNCOES_EQUIPAVEIS = ['Acessório', 'Traje', 'Vestimenta', 'Arma']; // ganham caixa de equipar
+const FUNCOES_EQUIPAVEIS = ['Acessório', 'Traje', 'Vestimenta', 'Modificação Corporal', 'Arma']; // ganham caixa de equipar
 const FUNCOES_COM_MEMBRO = ['Acessório', 'Vestimenta', 'Modificação Corporal'];
 const MEMBROS_EQUIPAMENTO = ['Cabeça', 'Torso', 'Braço Direito', 'Braço Esquerdo', 'Perna Direita', 'Perna Esquerda', 'Cintura', 'Pé Direito', 'Pé Esquerdo', 'Mão Direita', 'Mão Esquerda'];
 const MEMBROS_TODOS = [...MEMBROS_EQUIPAMENTO, 'Cérebro', 'Ouvido Direito', 'Ouvido Esquerdo', 'Olho Direito', 'Olho Esquerdo', 'Boca', 'Coração', 'Pulmões', 'Esqueleto', 'Sistema Nervoso'];
@@ -28,7 +27,7 @@ const CAMPOS_COMBATE = [
 ];
 // Criaturas: níveis de risco; não têm inventário, E.G.O.s, presentes, anotações nem raridade.
 const RISCOS = ['Nenhum', 'Zayin', 'Teth', 'He', 'Waw', 'Aleph'];
-const ORDENS = ['custom', 'az', 'za', 'categoria'];
+const ORDENS = ['custom', 'az', 'za'];
 const SO_ID_COMBATE = ['itens'];
 const camposCombate = (criatura) => CAMPOS_COMBATE.filter(([c]) => (criatura ? !SO_ID_COMBATE.includes(c) : c !== 'risco'));
 // Fórmulas padrão: máximo no nível 1 (base) e ganho por nível seguinte. Cada ficha pode alterar as suas.
@@ -353,8 +352,6 @@ function normalizar(f = {}) {
   const barras = {};
   BARRAS.forEach(([chave]) => { barras[chave] = chave === 'sanidade' ? normalizarSanidade(f.barras?.sanidade) : normalizarBarra(f.barras?.[chave], chave, atributos, nivel); });
   const humanitasMax = Math.max(0, numero(f.humanitas?.max, 10));
-  const limites = {};
-  CATEGORIAS.slice(1).forEach((c) => { limites[c] = Math.max(0, numero(f.limites?.[c], 5 - Number(c))); });
   // Resistências e fraquezas agora são texto livre; as listas antigas viram linhas de texto.
   const textoLivre = (v) => (Array.isArray(v)
     ? lista(v).map((x) => `${texto(x.nome)} ${numero(x.valor)}`.trim()).filter(Boolean).join('\n')
@@ -372,7 +369,7 @@ function normalizar(f = {}) {
     ordem: {
       pericias: ['custom', 'az', 'za'].includes(f.ordem?.pericias) ? f.ordem.pericias : 'custom',
       habilidades: ['custom', 'az', 'za'].includes(f.ordem?.habilidades) ? f.ordem.habilidades : 'custom',
-      itens: ORDENS.includes(f.ordem?.itens) ? f.ordem.itens : 'categoria',
+      itens: ORDENS.includes(f.ordem?.itens) ? f.ordem.itens : 'custom',
     },
     risco: RISCOS.includes(f.risco) ? f.risco : 'Zayin',
     nome: texto(f.nome),
@@ -394,10 +391,8 @@ function normalizar(f = {}) {
       fixa: p.fixa === true,
     })),
     pesoMax: Math.max(0, numero(f.pesoMax, 10)),
-    limites,
     itens: lista(criatura ? null : f.itens).map((i) => ({
       ...descritivo(i),
-      categoria: CATEGORIAS.includes(String(i.categoria)) ? String(i.categoria) : '0',
       peso: Math.max(0, numero(i.peso, 1)),
       imagem: idImagem(i.imagem),
       funcao: FUNCOES_ITEM.includes(i.funcao) ? i.funcao : 'Item Operacional',
@@ -874,8 +869,8 @@ function abrirPersonalizacao() {
 $('#retrato').addEventListener('click', abrirPersonalizacao);
 $('#retrato').addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirPersonalizacao(); } });
 const SELETORES_ORDEM = {};
-[['habilidades', 'habilidades', ['custom', 'az', 'za']], ['itens', 'itens', ['categoria', 'custom', 'az', 'za']], ['pericias', 'pericias', ['custom', 'az', 'za']]].forEach(([chave, alvo, modos]) => {
-  const rotulos = { custom: 'Personalizada', az: 'A → Z', za: 'Z → A', categoria: 'Por categoria' };
+[['habilidades', 'habilidades', ['custom', 'az', 'za']], ['itens', 'itens', ['custom', 'az', 'za']], ['pericias', 'pericias', ['custom', 'az', 'za']]].forEach(([chave, alvo, modos]) => {
+  const rotulos = { custom: 'Personalizada', az: 'A → Z', za: 'Z → A' };
   const sel = el('select', { ariaLabel: 'Ordem' }, ...modos.map((m) => el('option', { value: m }, rotulos[m])));
   sel.addEventListener('change', () => { ficha.ordem[chave] = sel.value; RENDER[alvo](); salvar(); });
   SELETORES_ORDEM[chave] = sel;
@@ -1081,9 +1076,6 @@ $('#formDado').addEventListener('submit', (e) => {
 
 /* ---------- Inventário ---------- */
 
-const quantos = (categoria, ignorar) =>
-  ficha.itens.filter((i) => i.categoria === categoria && i !== ignorar).length;
-
 function atualizarCarga() {
   const carga = Math.round(ficha.itens.reduce((soma, i) => soma + i.peso, 0) * 100) / 100;
   const acima = carga > ficha.pesoMax;
@@ -1092,25 +1084,6 @@ function atualizarCarga() {
   const largura = ficha.pesoMax ? Math.min(100, (carga / ficha.pesoMax) * 100) : (carga ? 100 : 0);
   $('#pesoBarra').style.width = largura + '%';
   $('#pesoBarra').classList.toggle('excedido', acima);
-}
-
-function renderLimites() {
-  $('#limites').replaceChildren(...CATEGORIAS.map((c) => {
-    const contagem = el('span', {});
-    const atualizar = () => {
-      const max = c === '0' ? '∞' : ficha.limites[c];
-      contagem.textContent = `Categoria ${c}: ${quantos(c)}/${max}`;
-      contagem.className = c !== '0' && quantos(c) > ficha.limites[c] ? 'excedido' : '';
-    };
-    atualizar();
-    const controle = c === '0'
-      ? el('input', { value: 'Ilimitado', disabled: true })
-      : campoNumero(ficha.limites[c], (v) => {
-          ficha.limites[c] = Math.max(0, Math.trunc(v));
-          atualizar();
-        }, { min: 0, step: 1 });
-    return rotulado(contagem, controle);
-  }));
 }
 
 /* ---------- Efeitos de status (definidos em efeitos.txt) ---------- */
@@ -1522,16 +1495,15 @@ function caixaEquipar(item) {
 
 function renderItens() {
   const modo = ficha.ordem.itens;
-  const lista = modo === 'categoria' ? ordenar(ficha.itens, CATEGORIAS, 'categoria') : porNome(ficha.itens, modo);
+  const lista = porNome(ficha.itens, modo);
   preencher('itens', lista.map((i) =>
     cartao('itens', i, {
-      etiqueta: `${i.funcao}${i.membro ? ' · ' + i.membro : ''} · Categoria ${i.categoria} · Peso ${i.peso}`, corpo: i.descricao, icone: molduraItem(i),
+      etiqueta: `${i.funcao}${i.membro ? ' · ' + i.membro : ''} · Peso ${i.peso}`, corpo: i.descricao, icone: molduraItem(i),
       marca: FUNCOES_EQUIPAVEIS.includes(i.funcao) ? caixaEquipar(i) : null,
       extra: modo === 'custom' ? botoesMover('itens', i) : [],
     })),
   'Inventário vazio.');
   $('#pesoMax').value = ficha.pesoMax;
-  renderLimites();
   atualizarCarga();
   renderEquipamentos();
 }
@@ -1547,17 +1519,17 @@ function renderEquipamentos() {
   $('#equipHumanitas').hidden = !modificacoes;
   const peso = (i) => (i.funcao === 'Traje' ? 0 : i.funcao === 'Arma' ? 1 : 2 + Math.max(0, MEMBROS_TODOS.indexOf(i.membro)));
   const itens = ficha.itens
-    .filter((i) => (modificacoes ? i.funcao === 'Modificação Corporal' : FUNCOES_EQUIPAVEIS.includes(i.funcao) && i.equipado))
+    .filter((i) => (modificacoes ? i.funcao === 'Modificação Corporal' : i.funcao !== 'Modificação Corporal' && FUNCOES_EQUIPAVEIS.includes(i.funcao)) && i.equipado)
     .sort((a, b) => peso(a) - peso(b) || a.nome.localeCompare(b.nome, 'pt-BR'));
   preencher('equipLista', itens.map((i) => cartao('itens', i, {
     leitura: true,
     etiqueta: [i.funcao, i.membro].filter(Boolean).join(' · '),
     icone: molduraItem(i),
     corpo: i.descricao,
-    rodape: modificacoes ? null : el('div', { className: 'acoes' },
+    rodape: el('div', { className: 'acoes' },
       el('button', { type: 'button', onclick: () => { i.equipado = false; renderItens(); salvar(); } }, 'Desequipar')),
   })), modificacoes
-    ? 'Nenhuma modificação corporal. Crie um item com a função "Modificação Corporal" no inventário.'
+    ? 'Nenhuma modificação equipada. Marque a caixa de um item "Modificação Corporal" no inventário.'
     : 'Nada equipado. Marque a caixa de um Acessório, Traje, Vestimenta ou Arma no inventário.');
 }
 document.querySelectorAll('[data-equip]').forEach((b) => b.addEventListener('click', () => { modoEquip = b.dataset.equip; renderEquipamentos(); }));
@@ -1778,18 +1750,12 @@ const FORMULARIOS = {
       CAMPO_NOME,
       { chave: 'funcao', rotulo: 'Função', opcoes: FUNCOES_ITEM, padrao: 'Item Operacional' },
       { chave: 'membro', rotulo: 'Membro do corpo', opcoes: [] },
-      { chave: 'categoria', rotulo: 'Categoria', opcoes: CATEGORIAS },
       { chave: 'peso', rotulo: 'Peso', tipo: 'number', padrao: 1 },
       { chave: 'imagem', rotulo: 'Imagem', tipo: 'imagem' },
       CAMPO_DESCRICAO,
     ],
     validar(dados, original) {
       if (FUNCOES_COM_MEMBRO.includes(dados.funcao) && !dados.membro) return 'Escolha o membro do corpo.';
-      const c = dados.categoria;
-      const mudou = !original || original.categoria !== c;
-      if (mudou && c !== '0' && quantos(c, original) >= ficha.limites[c]) {
-        return `Limite da categoria ${c} atingido (${ficha.limites[c]}).`;
-      }
       return '';
     },
   },
@@ -3213,8 +3179,8 @@ function verMembro(m) {
   }
   if (dados.habilidades) secoes.push(['habilidades', 'Habilidades', cartoes(f.habilidades, (h) => cartao('habilidades', h, { leitura: true, corpo: h.descricao }), 'Nenhuma habilidade.')]);
   if (dados.itens && f.tipo !== 'criatura') {
-    secoes.push(['itens', 'Inventário', cartoes(ordenar(f.itens, CATEGORIAS, 'categoria'), (i) => cartao('itens', i, {
-      leitura: true, etiqueta: `Categoria ${i.categoria} · Peso ${i.peso}`, corpo: i.descricao, icone: molduraItem(i, undefined, origem),
+    secoes.push(['itens', 'Inventário', cartoes(f.itens, (i) => cartao('itens', i, {
+      leitura: true, etiqueta: `${i.funcao}${i.membro ? ' · ' + i.membro : ''} · Peso ${i.peso}`, corpo: i.descricao, icone: molduraItem(i, undefined, origem),
     }), 'Inventário vazio.')]);
   }
 
