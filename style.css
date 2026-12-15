@@ -1002,3 +1002,11 @@ body.visitando .retrato-clicavel { cursor: default; pointer-events: none; }
 #equipHumanitas { margin-top: 16px; }
 
 #deslocamento { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+
+/* Seleção do Singing Machine: músicas à esquerda, placares à direita */
+.mg-tela.larga { width: min(980px, 96vw); }
+.mg-duas { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(250px, 1fr); gap: 16px; align-items: start; }
+.mg-col { display: grid; gap: 10px; min-width: 0; }
+.mg-placares { display: grid; gap: 8px; align-content: start; padding: 10px; border: 1px solid var(--borda); background: #140a07; text-align: left; }
+.mg-placares .mg-placar-lista { max-height: 420px; }
+@media (max-width: 760px) { .mg-duas { grid-template-columns: 1fr; } }
