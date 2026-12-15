@@ -1,8 +1,7 @@
 'use strict';
 
 const CHAVE = 'fichas-rpg-v1';
-const ATRIBUTOS = ['Fortitude', 'Prudência', 'Temperança', 'Justiça']; // as Virtudes
-const ICONES_VIRTUDE = { Fortitude: 'ui/Fortitude.webp', Prudência: 'ui/Prudencia.webp', Temperança: 'ui/Temperanca.webp', Justiça: 'ui/Justica.webp' };
+const ATRIBUTOS = ['Força', 'Vigor', 'Agilidade', 'Carisma', 'Mental'];
 const BARRAS = [['vida', 'Vida'], ['sanidade', 'Sanidade']];
 const SANIDADE_MIN = -45; // a Sanidade é um valor fixo entre -45 e 45 (não tem fórmula nem máximo editável)
 const SANIDADE_MAX = 45;
@@ -20,7 +19,7 @@ const MOEDAS_MAXIMAS = 10;
 // Informações que podem ser mostradas ou ocultadas em combate.
 const CAMPOS_COMBATE = [
   ['nome', 'Nome'], ['foto', 'Foto'], ['nivel', 'Nível'], ['vida', 'Vida'], ['sanidade', 'Sanidade'],
-  ['humanitas', 'Humanitas'], ['atributos', 'Virtudes'], ['deslocamento', 'Deslocamento'],
+  ['humanitas', 'Humanitas'], ['atributos', 'Atributos'], ['deslocamento', 'Deslocamento'],
   ['resistencias', 'Resistências e fraquezas'], ['efeitos', 'Efeitos'], ['pericias', 'Perícias'],
   ['habilidades', 'Habilidades'], ['mao', 'Mão de habilidades (overlay)'], ['ataques', 'Ataques (todos)'],
   ['itens', 'Inventário'], ['panico', 'Tipo de Pânico'], ['risco', 'Nível de Risco'],
@@ -32,7 +31,7 @@ const SO_ID_COMBATE = ['itens'];
 const camposCombate = (criatura) => CAMPOS_COMBATE.filter(([c]) => (criatura ? !SO_ID_COMBATE.includes(c) : c !== 'risco'));
 // Fórmulas padrão: máximo no nível 1 (base) e ganho por nível seguinte. Cada ficha pode alterar as suas.
 const FORMULAS = {
-  vida: { base: '16+Fortitude', nivel: '3+Fortitude' },
+  vida: { base: '16+Vigor', nivel: '3+Vigor' },
 };
 // Nome exibido -> nome usado nos arquivos da pasta icones/
 const AFINIDADES = {
@@ -564,7 +563,7 @@ function campoFormula(chave, rotulo, parte, nome, aoMudar) {
   input.addEventListener('change', () => {
     const valida = calcular(input.value, ficha.atributos) !== null;
     input.classList.toggle('invalido', !valida);
-    input.title = valida ? '' : 'Fórmula inválida. Use números, + - * / ( ) e nomes de virtudes.';
+    input.title = valida ? '' : 'Fórmula inválida. Use números, + - * / ( ) e nomes de atributos.';
     if (!valida) return;
     b[parte] = input.value.trim();
     recalcular(ficha);
@@ -778,17 +777,10 @@ function renderHumanitas() {
   $('#humanitas').replaceChildren(bloco);
 }
 
-/* Quadro de uma Virtude: o ícone vem antes do valor. */
-function quadroVirtude(nome, valor, aoMudar, emEdicao, aoConfirmar) {
-  const q = quadro(nome, valor, aoMudar, emEdicao, aoConfirmar);
-  q.prepend(el('img', { className: 'icone-virtude', src: ICONES_VIRTUDE[nome], alt: '' }));
-  return q;
-}
-
 function renderDestaques() {
   const aposAtributo = () => { recalcular(ficha); renderBarras(); salvar(); };
   $('#atributos').replaceChildren(...ATRIBUTOS.map((a) =>
-    quadroVirtude(a, ficha.atributos[a], (v) => { ficha.atributos[a] = v; }, editando.has('atributos'), aposAtributo)));
+    quadro(a, ficha.atributos[a], (v) => { ficha.atributos[a] = v; }, editando.has('atributos'), aposAtributo)));
   renderBarras();
   renderHumanitas();
   $('#deslocamento').replaceChildren(
@@ -3136,8 +3128,7 @@ function verMembro(m) {
   }
   if (dados.atributos) {
     const caixas = quadros(ATRIBUTOS.map((a) => [a, f.atributos[a]]));
-    caixas.forEach((q, i) => q.prepend(el('img', { className: 'icone-virtude', src: ICONES_VIRTUDE[ATRIBUTOS[i]], alt: '' })));
-    resumo.push(el('h3', {}, 'Virtudes'), el('div', { className: 'atributos' }, ...caixas));
+    resumo.push(el('h3', {}, 'Atributos'), el('div', { className: 'atributos' }, ...caixas));
   }
   if ('deslocamento' in dados) resumo.push(el('h3', {}, 'Deslocamento'), el('div', { className: 'grade-defesa' }, ...quadros([['Deslocamento', f.deslocamento], ['Pontos de Ação', f.pontosAcao]])));
   if (dados.resistencias !== undefined) {
