@@ -2697,17 +2697,26 @@ function rolarTodos(combate) {
   if (resumo.length) mostrarRolagem('Nova iniciativa', [], -1, resumo.join(' · '));
 }
 
+/* Cada rodada tem duas partes: Preparação e Ação. */
+const NOMES_FASE = { preparacao: 'Preparação', acao: 'Ação' };
+const faseDe = (c) => (c.fase === 'acao' ? 'acao' : 'preparacao');
+
 function proximoTurno(combate) {
   const total = combate.membros.length;
   if (!total) return;
   let turno = Math.min(combate.turno, total - 1) + 1;
   let rodada = combate.rodada;
+  let fase = faseDe(combate);
   if (turno >= total) {
     turno = 0;
-    rodada += 1;
-    if (combate.autoRolar) rolarTodos(combate);
+    if (fase === 'preparacao') fase = 'acao'; // a rodada tem duas partes: Preparação e depois Ação
+    else {
+      fase = 'preparacao';
+      rodada += 1;
+      if (combate.autoRolar) rolarTodos(combate);
+    }
   }
-  mudarCombate(combate, { turno, rodada });
+  mudarCombate(combate, { turno, rodada, fase });
 }
 
 function turnoAnterior(combate) {
@@ -2715,12 +2724,17 @@ function turnoAnterior(combate) {
   if (!total) return;
   let turno = Math.min(combate.turno, total - 1) - 1;
   let rodada = combate.rodada;
+  let fase = faseDe(combate);
   if (turno < 0) {
-    if (rodada <= 1) return;
+    if (fase === 'acao') fase = 'preparacao';
+    else {
+      if (rodada <= 1) return;
+      fase = 'acao';
+      rodada -= 1;
+    }
     turno = total - 1;
-    rodada -= 1;
   }
-  mudarCombate(combate, { turno, rodada });
+  mudarCombate(combate, { turno, rodada, fase });
 }
 
 function mudarMembro(combate, m, campos) {
@@ -2900,16 +2914,17 @@ function blocoCombate(combate) {
   const nomeAtual = atual ? dadosMembro(atual).nome : '';
   const marcador = el('div', { className: 'contador-turno', role: 'status' },
     el('span', {}, 'Rodada ', el('strong', {}, String(combate.rodada))),
+    el('span', {}, 'Parte ', el('strong', {}, NOMES_FASE[faseDe(combate)])),
     el('span', {}, 'Turno ', el('strong', {}, atual ? `${ordem.indexOf(atual) + 1}/${ordem.length} · ${nomeAtual}` : '–')),
     ...(admin ? [
       el('button', {
-        type: 'button', disabled: !ordem.length || (combate.rodada <= 1 && combate.turno <= 0),
+        type: 'button', disabled: !ordem.length || (combate.rodada <= 1 && faseDe(combate) === 'preparacao' && combate.turno <= 0),
         onclick: () => turnoAnterior(combate),
       }, 'Turno anterior'),
       el('button', { type: 'button', className: 'primario', disabled: !ordem.length, onclick: () => proximoTurno(combate) }, 'Próximo turno'),
       el('button', {
         type: 'button',
-        onclick: async () => { if (await confirmar('Voltar para a rodada 1, turno 1?', 'Reiniciar')) mudarCombate(combate, { rodada: 1, turno: 0 }); },
+        onclick: async () => { if (await confirmar('Voltar para a rodada 1, Preparação, turno 1?', 'Reiniciar')) mudarCombate(combate, { rodada: 1, turno: 0, fase: 'preparacao' }); },
       }, 'Reiniciar'),
       el('label', { className: 'auto-rolar' },
         el('input', { type: 'checkbox', checked: combate.autoRolar, onchange: (e) => mudarCombate(combate, { autoRolar: e.target.checked }) }),
@@ -2992,11 +3007,12 @@ function montarOverlay(combate) {
   if (!ordem.length) return null;
   const i = Math.min(combate.turno, ordem.length - 1);
   const atual = ordem[i];
-  const anterior = combate.rodada > 1 || i > 0 ? ordem[(i - 1 + ordem.length) % ordem.length] : null;
+  const anterior = combate.rodada > 1 || faseDe(combate) === 'acao' || i > 0 ? ordem[(i - 1 + ordem.length) % ordem.length] : null;
   const proximo = ordem.length > 1 ? ordem[(i + 1) % ordem.length] : null;
   const saida = {
     combate: combate.nome,
     rodada: combate.rodada,
+    fase: faseDe(combate),
     membros: ordem.map((m) => {
       const r = overlayResultados.get(m.id);
       return {

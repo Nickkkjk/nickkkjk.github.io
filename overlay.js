@@ -35,11 +35,15 @@ function iconeAtaque({ afinidade, poder, tipo }) {
 }
 
 let temporizadorRodada = 0;
-let inicio = true, rodadaVista = null, combateVisto = null;
+let inicio = true, rodadaVista = null, faseVista = null, combateVisto = null;
 
-function mostrarRodada(n) {
+const NOMES_FASE = { preparacao: 'Preparação', acao: 'Ação' };
+const faseDoOverlay = (d) => (d?.fase === 'acao' ? 'acao' : 'preparacao');
+
+function mostrarRodada(n, fase) {
   const caixa = $('#rodada');
-  caixa.replaceChildren(el('small', {}, 'Nova rodada'), el('strong', {}, 'Rodada ' + n));
+  caixa.replaceChildren(...[el('small', {}, fase === 'acao' ? 'Rodada ' + n : 'Nova rodada'), el('strong', {}, fase === 'acao' ? NOMES_FASE.acao : 'Rodada ' + n),
+    fase === 'acao' ? null : el('small', {}, NOMES_FASE.preparacao)].filter(Boolean));
   caixa.hidden = false;
   caixa.classList.remove('entrando');
   void caixa.offsetWidth;
@@ -51,8 +55,10 @@ function mostrarRodada(n) {
 /* A primeira leitura só registra o estado: abrir ou recarregar o overlay não repete o aviso de rodada. */
 function reagir(d) {
   const rodada = d ? Number(d.rodada) || 1 : null;
-  if (!inicio && d && d.combate === combateVisto && rodadaVista !== null && rodada > rodadaVista) mostrarRodada(rodada);
+  const fase = d ? faseDoOverlay(d) : null;
+  if (!inicio && d && d.combate === combateVisto && rodadaVista !== null && (rodada > rodadaVista || (rodada === rodadaVista && fase === 'acao' && faseVista === 'preparacao'))) mostrarRodada(rodada, fase);
   rodadaVista = rodada;
+  faseVista = fase;
   combateVisto = d ? d.combate : null;
   inicio = false;
 }
@@ -194,7 +200,7 @@ function desenhar(d) {
   }
   const etiquetas = { atual: 'Atual', proximo: 'Próximo', ultimo: 'Último' };
   $('#iniciativa').replaceChildren(
-    el('h2', {}, el('span', {}, texto(d.combate, 40) || 'Combate'), el('span', {}, 'Rodada ' + (Number(d.rodada) || 1))),
+    el('h2', {}, el('span', {}, texto(d.combate, 40) || 'Combate'), el('span', {}, 'Rodada ' + (Number(d.rodada) || 1) + ' · ' + NOMES_FASE[faseDoOverlay(d)])),
     el('div', { className: 'linhas' }, ...lista.map((m) => {
       const marca = ['atual', 'proximo', 'ultimo'].includes(m.tag) ? m.tag : '';
       return el('div', { className: 'linha ' + marca },

@@ -357,6 +357,7 @@ async function iniciar() {
           nome: dd.nome, criadoEm: dd.criadoEm,
           rodada: Number.isInteger(dd.rodada) ? dd.rodada : 1,
           turno: Number.isInteger(dd.turno) ? dd.turno : 0,
+          fase: dd.fase === 'acao' ? 'acao' : 'preparacao',
           autoRolar: dd.autoRolar === true,
         };
         if (combates.has(d.id)) {
