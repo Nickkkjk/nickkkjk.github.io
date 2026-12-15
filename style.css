@@ -733,10 +733,9 @@ dialog#aviso .botoes { display: flex; gap: 8px; justify-content: flex-end; flex-
 .mg-trava { display: flex; align-items: center; gap: 8px; font-size: .85rem; cursor: pointer; }
 .mg-trava[hidden] { display: none; }
 #mgAviso:empty { display: none; }
-.minigame-cartao { display: grid; gap: 6px; justify-items: center; padding: 10px; text-align: center; white-space: normal; }
-.minigame-cartao img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 50%; border: 2px solid #a87945; }
-.minigame-cartao strong { font: 700 1.05rem var(--titulo); text-transform: uppercase; color: var(--destaque); }
-.minigame-cartao small { color: var(--fraco); }
+.minigame-cartao { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: flex-end; min-height: 84px; width: 100%; padding: 10px 14px; text-align: right; white-space: normal; border-radius: 4px; }
+.minigame-cartao img { position: absolute; left: 0; top: 0; width: 70%; height: 100%; object-fit: cover; object-position: center; border: 0; border-radius: 0; -webkit-mask-image: linear-gradient(to right, #000 35%, transparent); mask-image: linear-gradient(to right, #000 35%, transparent); pointer-events: none; }
+.minigame-cartao strong { position: relative; max-width: 55%; font: 700 1.05rem var(--titulo); text-transform: uppercase; color: var(--destaque); text-shadow: 0 1px 4px #000; }
 .minigame-cartao:disabled { filter: grayscale(.9) brightness(.6); cursor: not-allowed; }
 .mg-jogadores { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 6px; margin-top: 10px; }
 .mg-jogador { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--borda); background: #140a07; flex-wrap: wrap; }
@@ -746,7 +745,7 @@ dialog#aviso .botoes { display: flex; gap: 8px; justify-content: flex-end; flex-
 .mg-estado.pendente { color: #ffe3a6; border-color: var(--destaque); }
 .mg-estado.vitoria { color: #7be07b; border-color: #4dd04d; }
 .mg-estado.derrota { color: #ff8a8a; border-color: #ff4a4a; }
-@media (max-width: 1060px) { .inicio-externo { grid-template-columns: 1fr; } .minigame-cartao { grid-template-columns: 90px 1fr; justify-items: start; align-items: center; text-align: left; } .minigame-cartao img { grid-row: span 2; } }
+@media (max-width: 1060px) { .inicio-externo { grid-template-columns: 1fr; } }
 
 dialog#minigame { position: fixed; inset: 0; width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; padding: 0; border: 0; background: #000; overflow: hidden; color: #fff; }
 dialog#minigame:not([open]) { display: none; }
