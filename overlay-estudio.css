@@ -1,6 +1,0 @@
-/* Overlay do Estúdio (OBS, 1920x1080): painel inferior com o piano roll de todas as trilhas e o espectro. */
-#palco { position: fixed; left: 50%; bottom: 2rem; width: 118rem; height: 25rem; transform: translateX(-50%); transition: opacity .5s; }
-#palco.pausado { opacity: .72; }
-#quadro { width: 100%; height: 100%; display: block; }
-#ativarSom { position: fixed; left: 50%; top: 2rem; transform: translateX(-50%); padding: .8rem 1.6rem; font: 700 1.4rem var(--titulo); background: #e3b261; color: #17130a; border: 0; cursor: pointer; text-shadow: none; }
-#aviso { position: fixed; left: 1.2rem; bottom: 1rem; margin: 0; font-size: 1rem; color: #ff9a8e; }
