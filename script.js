@@ -391,6 +391,8 @@ function normalizar(f = {}) {
       fixa: p.fixa === true,
     })),
     pesoMax: Math.max(0, numero(f.pesoMax, 10)),
+    experiencia: Math.max(0, Math.trunc(numero(f.experiencia))),
+    ahn: criatura ? 0 : Math.max(0, Math.trunc(numero(f.ahn))),
     itens: lista(criatura ? null : f.itens).map((i) => ({
       ...descritivo(i),
       peso: Math.max(0, numero(i.peso, 1)),
@@ -877,6 +879,16 @@ $('#risco').addEventListener('change', (e) => {
   renderLista();
   salvar();
 });
+$('#experiencia').addEventListener('change', (e) => {
+  ficha.experiencia = Math.max(0, Math.trunc(numero(e.target.value)));
+  e.target.value = ficha.experiencia;
+  salvar();
+});
+$('#ahn').addEventListener('change', (e) => {
+  ficha.ahn = Math.max(0, Math.trunc(numero(e.target.value)));
+  e.target.value = ficha.ahn;
+  salvar();
+});
 $('#nivel').addEventListener('change', (e) => {
   ficha.nivel = limitar(Math.trunc(numero(e.target.value, 1)), 1, 999);
   e.target.value = ficha.nivel;
@@ -887,6 +899,8 @@ $('#nivel').addEventListener('change', (e) => {
 
 function renderLateral() {
   $('#nivel').value = ficha.nivel;
+  $('#experiencia').value = ficha.experiencia;
+  $('#ahn').value = ficha.ahn;
   $('#risco').value = ficha.risco;
   for (const k of Object.keys(SELETORES_ORDEM)) SELETORES_ORDEM[k].value = ficha.ordem[k];
   renderRetrato();
@@ -2574,7 +2588,8 @@ function instantaneo(f, visivel, resumo = false) {
   if (ve('nome')) dados.nome = f.nome;
   if (ve('foto')) dados.foto = f.foto;
   if (!visivel) Object.assign(dados, { mao: f.mao, recursos: f.recursos }); // só cópias completas (overlay)
-  if (ve('nivel')) dados.nivel = f.nivel;
+  if (ve('nivel')) Object.assign(dados, { nivel: f.nivel, experiencia: f.experiencia });
+  if (ve('itens')) dados.ahn = f.ahn;
   dados.barras = Object.fromEntries(BARRAS.filter(([c]) => ve(c))
     .map(([c]) => [c, { atual: f.barras[c].atual, max: f.barras[c].max, ...(c === 'sanidade' ? { numerico: true } : {}) }]));
   if (ve('deslocamento')) Object.assign(dados, { deslocamento: f.deslocamento, pontosAcao: f.pontosAcao });
@@ -3106,6 +3121,8 @@ function verMembro(m) {
         dados.tipo === 'criatura' ? el('span', { className: 'etiqueta' }, 'Criatura') : null,
         'risco' in dados ? el('span', { className: 'etiqueta' }, 'Risco ', seloRisco(f.risco) || 'Nenhum') : null,
         'nivel' in dados ? el('span', { className: 'etiqueta' }, 'Nível ' + f.nivel) : null,
+        'nivel' in dados ? el('span', { className: 'etiqueta' }, 'Experiência ' + f.experiencia) : null,
+        dados.itens && dados.ahn !== undefined && f.tipo !== 'criatura' ? el('span', { className: 'etiqueta' }, 'Ahn ' + f.ahn) : null,
         situacao ? el('span', { className: 'etiqueta ' + situacao }, situacao === 'panico' ? 'Pânico' : 'Moral baixa') : null)));
 
   const barras = BARRAS.map(([chave, rotulo]) => {

@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=69">
+  <link rel="stylesheet" href="style.css?v=71">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -168,9 +168,14 @@
         <label class="campo">Nome do personagem
           <input type="text" id="nome">
         </label>
-        <label class="campo">Nível
-          <input type="number" id="nivel" min="1" max="999" step="1">
-        </label>
+        <div class="duplo">
+          <label class="campo">Nível
+            <input type="number" id="nivel" min="1" max="999" step="1">
+          </label>
+          <label class="campo">Experiência
+            <input type="number" id="experiencia" min="0" step="1">
+          </label>
+        </div>
         <label class="campo so-criatura">Nível de Risco
           <select id="risco"><option>Nenhum</option><option>Zayin</option><option>Teth</option><option>He</option><option>Waw</option><option>Aleph</option></select>
         </label>
@@ -280,6 +285,9 @@
         <div class="peso">
           <label class="campo curto">Peso máximo
             <input type="number" id="pesoMax" min="0" step="any">
+          </label>
+          <label class="campo curto">Ahn
+            <input type="number" id="ahn" min="0" step="1">
           </label>
           <div class="cresce">
             <div id="pesoTexto"></div>
@@ -417,11 +425,11 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=69"></script>
-  <script src="inicio.js?v=69"></script>
-  <script src="minigames.js?v=69"></script>
-  <script src="editor-mapas.js?v=69"></script>
-  <script src="qte.js?v=69"></script>
-  <script type="module" src="nuvem.js?v=69"></script>
+  <script src="script.js?v=71"></script>
+  <script src="inicio.js?v=71"></script>
+  <script src="minigames.js?v=71"></script>
+  <script src="editor-mapas.js?v=71"></script>
+  <script src="qte.js?v=71"></script>
+  <script type="module" src="nuvem.js?v=71"></script>
 </body>
 </html>
