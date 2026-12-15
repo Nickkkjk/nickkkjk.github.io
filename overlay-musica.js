@@ -4,7 +4,7 @@ import { firebaseConfig } from './firebase-config.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const $ = (s) => document.querySelector(s);
-const COR_NOTA = ['#5fb36a', '#ff8a3a', '#b36bff', '#5ab8ff', '#f2c14e', '#f4f1ea'];
+const COR_NOTA = ['#4cc04a', '#e5393a', '#e6c52c', '#3b8fe0', '#e88a2a', '#f4f1ea'];
 const LANE_ABERTA = 5; // Nota Aberta: barra branca que cobre as 5 faixas
 const posLane = (lane) => (lane === LANE_ABERTA ? 0 : lane - 2);
 /* Nota Aberta: barra branca arredondada que cobre as 5 faixas. */
