@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=64">
+  <link rel="stylesheet" href="style.css?v=65">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -98,9 +98,6 @@
         <h2>Fato curioso</h2>
         <div id="curiosidade"></div>
       </div>
-      <div class="painel area-sharex">
-        <button type="button" id="btnIndex" class="sharex"><img src="ui/index.webp" alt=""><span>Index</span></button>
-      </div>
     </div>
     </div>
     <nav class="abas-admin" id="abasAdmin" role="tablist" aria-label="Administração" hidden>
@@ -167,18 +164,13 @@
   <div class="layout">
     <aside class="lateral">
       <section class="painel">
-        <div id="retrato" class="retrato-clicavel" role="button" tabindex="0" title="Personalizar foto, token, raridade e gênero" aria-label="Personalizar personagem"></div>
+        <div id="retrato" class="retrato-clicavel" role="button" tabindex="0" title="Personalizar foto, token e gênero" aria-label="Personalizar personagem"></div>
         <label class="campo">Nome do personagem
           <input type="text" id="nome">
         </label>
-        <div class="duplo">
-          <label class="campo">Nível
-            <input type="number" id="nivel" min="1" max="999" step="1">
-          </label>
-          <label class="campo">NEX (%)
-            <input type="number" id="nex" min="0" max="100" step="1">
-          </label>
-        </div>
+        <label class="campo">Nível
+          <input type="number" id="nivel" min="1" max="999" step="1">
+        </label>
         <label class="campo so-criatura">Nível de Risco
           <select id="risco"><option>Nenhum</option><option>Zayin</option><option>Teth</option><option>He</option><option>Waw</option><option>Aleph</option></select>
         </label>
@@ -186,7 +178,7 @@
 
       <section class="painel">
         <div class="cabecalho titulo-painel">
-          <h2>Atributos</h2>
+          <h2>Virtudes</h2>
           <button type="button" class="editar" data-editar="atributos">✎ Editar</button>
         </div>
         <div id="atributos" class="atributos"></div>
@@ -202,30 +194,16 @@
 
       <section class="painel">
         <div class="cabecalho titulo-painel">
-          <h2>Humanitas</h2>
-          <button type="button" class="editar" data-editar="humanitas">✎ Editar</button>
+          <h2>Deslocamento</h2>
+          <button type="button" class="editar" data-editar="deslocamento">✎ Editar</button>
         </div>
-        <div id="humanitas"></div>
-      </section>
+        <div id="deslocamento"></div>
 
-      <section class="painel">
-        <div class="cabecalho titulo-painel">
-          <h2>Defesa</h2>
-          <button type="button" class="editar" data-editar="defesa">✎ Editar</button>
-        </div>
-        <div id="defesa"></div>
+        <h3>Resistências</h3>
+        <div id="resistencias" class="texto-lateral"></div>
 
-        <div class="cabecalho">
-          <h3>Resistências</h3>
-          <button data-add="resistencias">+ Adicionar</button>
-        </div>
-        <div id="resistencias"></div>
-
-        <div class="cabecalho">
-          <h3>Fraquezas</h3>
-          <button data-add="fraquezas">+ Adicionar</button>
-        </div>
-        <div id="fraquezas"></div>
+        <h3>Fraquezas</h3>
+        <div id="fraquezas" class="texto-lateral"></div>
       </section>
 
       <section class="painel">
@@ -241,11 +219,10 @@
       <nav class="abas" role="tablist">
         <button role="tab" data-aba="pericias">Perícias</button>
         <button role="tab" data-aba="inventario" class="so-id">Inventário</button>
+        <button role="tab" data-aba="equipamentos" class="so-id">Equipamentos</button>
         <button role="tab" data-aba="efeitos">Efeitos</button>
-        <button role="tab" data-aba="egos" class="so-id">E.G.O.</button>
         <button role="tab" data-aba="habilidades">Habilidades</button>
         <button role="tab" data-aba="ataques">Ataques</button>
-        <button role="tab" data-aba="ids" class="so-id">IDs</button>
         <button role="tab" data-aba="combate">Combate</button>
         <button role="tab" data-aba="notas" class="so-id">Anotações</button>
       </nav>
@@ -314,6 +291,24 @@
         <div id="itens" class="cartoes"></div>
       </section>
 
+      <section class="painel aba so-id" id="aba-equipamentos">
+        <div class="cabecalho">
+          <h2>Equipamentos</h2>
+          <div class="alternar-equip" role="group" aria-label="Exibir">
+            <button type="button" data-equip="equipamentos" aria-pressed="true">Equipamentos</button>
+            <button type="button" data-equip="modificacoes" aria-pressed="false">Modificações corporais</button>
+          </div>
+        </div>
+        <div id="equipLista" class="cartoes"></div>
+        <div id="equipHumanitas" hidden>
+          <div class="cabecalho titulo-painel">
+            <h3>Humanitas</h3>
+            <button type="button" class="editar" data-editar="humanitas">✎ Editar</button>
+          </div>
+          <div id="humanitas"></div>
+        </div>
+      </section>
+
       <section class="painel aba" id="aba-efeitos">
         <h2>Efeitos no personagem</h2>
         <div class="linha-form">
@@ -323,32 +318,6 @@
           <button type="button" class="primario" id="btnAddEfeito">Adicionar efeito</button>
         </div>
         <div id="ativos" class="cartoes"></div>
-      </section>
-
-      <section class="painel aba so-id" id="aba-egos">
-        <div class="cabecalho">
-          <h2>E.G.O.</h2>
-        </div>
-        <div class="divisoria">
-          <h3>Recursos de Pecado</h3>
-          <div id="recursos" class="recursos"></div>
-        </div>
-        <div class="divisoria">
-          <div class="cabecalho">
-            <h3>Presentes E.G.O.</h3>
-            <button class="primario" data-novo="presentes">+ Criar Presente</button>
-          </div>
-          <div id="presentes" class="cartoes"></div>
-        </div>
-        <div class="divisoria">
-          <div class="cabecalho">
-            <h3>E.G.O.</h3>
-            <button class="primario" data-novo="egos">+ Criar E.G.O.</button>
-          </div>
-          <h4>Chance de Corrosão</h4>
-          <div id="chanceCorrosao" class="chance-corrosao"></div>
-          <div id="egos" class="cartoes"></div>
-        </div>
       </section>
 
       <section class="painel aba" id="aba-habilidades">
@@ -379,14 +348,6 @@
         <div id="ataques" class="cartoes"></div>
       </section>
 
-      <section class="painel aba so-id" id="aba-ids">
-        <div class="cabecalho">
-          <h2>IDs</h2>
-          <button class="primario" data-novo="ids">+ Criar ID</button>
-        </div>
-        <div id="ids" class="cartoes"></div>
-      </section>
-
       <section class="painel aba" id="aba-combate">
         <h2>Combate</h2>
         <p id="avisoCombates" class="erro" role="status"></p>
@@ -414,19 +375,6 @@
       </section>
     </main>
   </div>
-
-  <dialog id="indice" aria-labelledby="indiceTitulo">
-    <div class="cabecalho ind-topo">
-      <button type="button" id="indiceVoltar" hidden>← Index</button>
-      <h2 id="indiceTitulo">Index</h2>
-      <button type="button" id="indiceAnotacoes" hidden>📝 Anotações</button>
-      <span id="avisoIndice" class="erro" role="status"></span>
-      <button type="button" id="indiceNova" class="primario" hidden>Nova Página</button>
-      <button type="button" id="indiceExcluir" class="perigo" hidden>Excluir página</button>
-      <button type="button" id="indiceFechar" aria-label="Fechar">×</button>
-    </div>
-    <div id="indiceCorpo"></div>
-  </dialog>
 
   <dialog id="minigame" aria-label="Minigame">
     <video id="mgVideo" muted loop playsinline></video>
@@ -471,12 +419,11 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=64"></script>
-  <script src="inicio.js?v=64"></script>
-  <script src="indice.js?v=64"></script>
-  <script src="minigames.js?v=64"></script>
-  <script src="editor-mapas.js?v=64"></script>
-  <script src="qte.js?v=64"></script>
-  <script type="module" src="nuvem.js?v=64"></script>
+  <script src="script.js?v=65"></script>
+  <script src="inicio.js?v=65"></script>
+  <script src="minigames.js?v=65"></script>
+  <script src="editor-mapas.js?v=65"></script>
+  <script src="qte.js?v=65"></script>
+  <script type="module" src="nuvem.js?v=65"></script>
 </body>
 </html>

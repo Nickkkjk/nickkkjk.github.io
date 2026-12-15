@@ -1,5 +1,5 @@
 'use strict';
-/* Tela inicial: fato curioso, botão do Index e a Cena de tokens.
+/* Tela inicial: fato curioso, a Cena de tokens.
    Roda depois de script.js (usa as funções e variáveis dele) e antes de nuvem.js. */
 
 /* ---------- Fato curioso ---------- */
@@ -10,9 +10,9 @@ const DICAS_INICIO = [
   'Escreva [Nome do Efeito] em qualquer descrição para mostrar o ícone e a explicação do efeito.',
   'Formatação de texto: **negrito**, *itálico*, __sublinhado__ e {20:texto maior}.',
   'O botão "Rolar crítico" multiplica os dados e os bônus do ataque pelo Multiplicador dele.',
-  'A Chance de Corrosão dos E.G.O.s sobe 2% para cada 1% de sanidade abaixo de 50%.',
+  'A Sanidade vai de −45 a 45: quanto maior, mais chances de a moeda girar cara.',
   'A Humanitas pode passar do limite, mas o perigo sobe a cada múltiplo dele.',
-  'Na aba Combate dá para acompanhar iniciativa, vida, sanidade e PE de todos os participantes.',
+  'Na aba Combate dá para acompanhar iniciativa, vida e sanidade de todos os participantes.',
   'Envie um Token do seu personagem: o mestre pode colocá-lo para andar na Cena.',
   'Em Anotações > Curiosidades você escreve fatos do personagem, e um deles pode aparecer aqui.',
   'Segure um token da Cena com o mouse para arrastá-lo e solte em movimento para jogá-lo.',
