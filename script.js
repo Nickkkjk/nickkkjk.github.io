@@ -381,6 +381,7 @@ function normalizar(f = {}) {
     foto: idImagem(f.foto),
     token: idImagem(f.token),
     deslocamento: numero(f.deslocamento),
+    pontosAcao: Math.max(0, Math.trunc(numero(f.pontosAcao, 4))),
     resistencias: textoLivre(f.resistencias),
     fraquezas: textoLivre(f.fraquezas),
     vantagem: limitar(Math.trunc(numero(f.vantagem)), -20, 20),
@@ -791,7 +792,8 @@ function renderDestaques() {
   renderBarras();
   renderHumanitas();
   $('#deslocamento').replaceChildren(
-    quadro('Deslocamento', ficha.deslocamento, (v) => { ficha.deslocamento = v; }, editando.has('deslocamento')));
+    quadro('Deslocamento', ficha.deslocamento, (v) => { ficha.deslocamento = v; }, editando.has('deslocamento')),
+    quadro('Pontos de Ação', ficha.pontosAcao, (v) => { ficha.pontosAcao = Math.max(0, Math.trunc(v)); }, editando.has('deslocamento')));
   document.querySelectorAll('[data-editar]').forEach((botao) => {
     const ativo = editando.has(botao.dataset.editar);
     botao.textContent = ativo ? '✓ Concluir' : '✎ Editar';
@@ -2575,7 +2577,7 @@ function instantaneo(f, visivel, resumo = false) {
   if (ve('nivel')) dados.nivel = f.nivel;
   dados.barras = Object.fromEntries(BARRAS.filter(([c]) => ve(c))
     .map(([c]) => [c, { atual: f.barras[c].atual, max: f.barras[c].max, ...(c === 'sanidade' ? { numerico: true } : {}) }]));
-  if (ve('deslocamento')) dados.deslocamento = f.deslocamento;
+  if (ve('deslocamento')) Object.assign(dados, { deslocamento: f.deslocamento, pontosAcao: f.pontosAcao });
   if (ve('resistencias')) Object.assign(dados, { resistencias: f.resistencias, fraquezas: f.fraquezas });
   for (const chave of ['humanitas', 'atributos', 'efeitos', 'pericias', 'habilidades', 'itens', 'panico']) {
     if (ve(chave)) dados[chave] = chave === 'habilidades' ? habilidadesEfetivas(f) : f[chave];
@@ -3137,7 +3139,7 @@ function verMembro(m) {
     caixas.forEach((q, i) => q.prepend(el('img', { className: 'icone-virtude', src: ICONES_VIRTUDE[ATRIBUTOS[i]], alt: '' })));
     resumo.push(el('h3', {}, 'Virtudes'), el('div', { className: 'atributos' }, ...caixas));
   }
-  if ('deslocamento' in dados) resumo.push(el('h3', {}, 'Deslocamento'), el('div', { className: 'grade-defesa' }, ...quadros([['Deslocamento', f.deslocamento]])));
+  if ('deslocamento' in dados) resumo.push(el('h3', {}, 'Deslocamento'), el('div', { className: 'grade-defesa' }, ...quadros([['Deslocamento', f.deslocamento], ['Pontos de Ação', f.pontosAcao]])));
   if (dados.resistencias !== undefined) {
     const livre = (t) => (t ? el('p', {}, ...formatar(t)) : el('span', { className: 'dica' }, 'nada'));
     resumo.push(el('h3', {}, 'Resistências'), livre(f.resistencias), el('h3', {}, 'Fraquezas'), livre(f.fraquezas));

@@ -1001,3 +1001,5 @@ body.visitando .retrato-clicavel { cursor: default; pointer-events: none; }
 .alternar-equip { display: flex; gap: 6px; margin-left: auto; }
 .alternar-equip button[aria-pressed="true"] { background: var(--destaque); color: #1a1208; border-color: var(--destaque); }
 #equipHumanitas { margin-top: 16px; }
+
+#deslocamento { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
