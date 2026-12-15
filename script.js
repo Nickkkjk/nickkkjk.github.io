@@ -394,6 +394,7 @@ function normalizar(f = {}) {
     itens: lista(criatura ? null : f.itens).map((i) => ({
       ...descritivo(i),
       peso: Math.max(0, numero(i.peso, 1)),
+      grau: i.funcao === 'Arma' ? Math.trunc(numero(i.grau)) : 0,
       imagem: idImagem(i.imagem),
       funcao: FUNCOES_ITEM.includes(i.funcao) ? i.funcao : 'Item Operacional',
       membro: FUNCOES_COM_MEMBRO.includes(i.funcao) && membrosDa(i.funcao).includes(i.membro) ? i.membro : '',
@@ -1480,6 +1481,9 @@ function preencher(id, cartoes, mensagem) {
   $('#' + id).replaceChildren(...(cartoes.length ? cartoes : [vazio(mensagem)]));
 }
 
+/* Função, membro do corpo e, nas armas, o Grau. */
+const etiquetaItem = (i) => [i.funcao, i.membro, i.funcao === 'Arma' ? `Grau ${i.grau}` : ''].filter(Boolean).join(' · ');
+
 function caixaEquipar(item) {
   const caixa = el('input', { type: 'checkbox', checked: !!item.equipado, ariaLabel: 'Equipar ' + item.nome, title: item.equipado ? 'Equipado' : 'Equipar' });
   caixa.addEventListener('click', (e) => e.stopPropagation());
@@ -1492,7 +1496,7 @@ function renderItens() {
   const lista = porNome(ficha.itens, modo);
   preencher('itens', lista.map((i) =>
     cartao('itens', i, {
-      etiqueta: `${i.funcao}${i.membro ? ' · ' + i.membro : ''} · Peso ${i.peso}`, corpo: i.descricao, icone: molduraItem(i),
+      etiqueta: `${etiquetaItem(i)} · Peso ${i.peso}`, corpo: i.descricao, icone: molduraItem(i),
       marca: FUNCOES_EQUIPAVEIS.includes(i.funcao) ? caixaEquipar(i) : null,
       extra: modo === 'custom' ? botoesMover('itens', i) : [],
     })),
@@ -1517,7 +1521,7 @@ function renderEquipamentos() {
     .sort((a, b) => peso(a) - peso(b) || a.nome.localeCompare(b.nome, 'pt-BR'));
   preencher('equipLista', itens.map((i) => cartao('itens', i, {
     leitura: true,
-    etiqueta: [i.funcao, i.membro].filter(Boolean).join(' · '),
+    etiqueta: etiquetaItem(i),
     icone: molduraItem(i),
     corpo: i.descricao,
     rodape: el('div', { className: 'acoes' },
@@ -1745,6 +1749,7 @@ const FORMULARIOS = {
       { chave: 'funcao', rotulo: 'Função', opcoes: FUNCOES_ITEM, padrao: 'Item Operacional' },
       { chave: 'membro', rotulo: 'Membro do corpo', opcoes: [] },
       { chave: 'peso', rotulo: 'Peso', tipo: 'number', padrao: 1 },
+      { chave: 'grau', rotulo: 'Grau', tipo: 'number', padrao: 0 },
       { chave: 'imagem', rotulo: 'Imagem', tipo: 'imagem' },
       CAMPO_DESCRICAO,
     ],
@@ -2162,8 +2167,10 @@ function abrirModal(tipo, original = null, { destino = null, base = null, alvo =
       controles.membro.value = membrosDa(f).includes(anterior) ? anterior : membrosDa(f)[0];
       rotulos.membro.hidden = !precisa;
     };
-    controles.funcao.addEventListener('change', ajustarMembro);
+    const ajustarGrau = () => { rotulos.grau.hidden = controles.funcao.value !== 'Arma'; };
+    controles.funcao.addEventListener('change', () => { ajustarMembro(); ajustarGrau(); });
     ajustarMembro();
+    ajustarGrau();
   }
 
   if (tipo === 'egos') {
@@ -2220,6 +2227,7 @@ $('#modalForm').addEventListener('submit', (evento) => {
   if (tipo === 'itens') {
     if (!FUNCOES_COM_MEMBRO.includes(dados.funcao)) dados.membro = '';
     if (!FUNCOES_EQUIPAVEIS.includes(dados.funcao)) dados.equipado = false;
+    dados.grau = dados.funcao === 'Arma' ? Math.trunc(numero(dados.grau)) : 0;
   }
   dados.nome = dados.nome.trim();
   if (!dados.nome) { $('#modalErro').textContent = tipo === 'curiosidades' ? 'Escreva a curiosidade.' : 'Informe um nome.'; return; }
@@ -3173,7 +3181,7 @@ function verMembro(m) {
   if (dados.habilidades) secoes.push(['habilidades', 'Habilidades', cartoes(f.habilidades, (h) => cartao('habilidades', h, { leitura: true, corpo: h.descricao }), 'Nenhuma habilidade.')]);
   if (dados.itens && f.tipo !== 'criatura') {
     secoes.push(['itens', 'Inventário', cartoes(f.itens, (i) => cartao('itens', i, {
-      leitura: true, etiqueta: `${i.funcao}${i.membro ? ' · ' + i.membro : ''} · Peso ${i.peso}`, corpo: i.descricao, icone: molduraItem(i, undefined, origem),
+      leitura: true, etiqueta: `${etiquetaItem(i)} · Peso ${i.peso}`, corpo: i.descricao, icone: molduraItem(i, undefined, origem),
     }), 'Inventário vazio.')]);
   }
 
