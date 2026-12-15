@@ -64,7 +64,7 @@ const mg = {
   lista: null,
   pontuacoes: [], // [{ uid, nome, musicas: { idMusica: { pontos, rank, em } } }] de todos os jogadores
   meus: {}, // minhas melhores pontuações (otimista: inclui o que acabei de gravar)
-  placares: new Map(), // idMusica -> { cont, resumo } (blocos da lista de músicas, atualizados ao vivo)
+  painelPlacar: null, // { id, cont }: painel de placares da tela de seleção (atualizado ao vivo)
 };
 let sessao = null; // jogo aberto na janela
 
@@ -135,7 +135,7 @@ function blocoTeclas() {
   const caixa = el('div', { className: 'mg-teclas' });
   const desenhar = () => {
     const personalizado = lerLocal(CHAVE_TECLAS, null) !== null;
-    caixa.replaceChildren(
+    caixa.replaceChildren(...[
       el('span', { className: 'dica' }, capturaTecla
         ? `Aperte a nova tecla ${capturaTecla.lane === LANE_ABERTA ? 'da Nota Aberta' : 'da faixa ' + (capturaTecla.lane + 1)} (Esc cancela)…`
         : 'Suas teclas (clique para mudar; também dá para tocar nas faixas):'),
@@ -151,7 +151,7 @@ function blocoTeclas() {
         return b;
       })),
       personalizado ? el('button', { type: 'button', onclick: () => { pararCaptura(); aplicarTeclas(null); try { localStorage.removeItem(CHAVE_TECLAS); } catch { /* sem armazenamento */ } desenhar(); } }, 'Restaurar padrão') : null,
-    );
+    ].filter(Boolean));
   };
   desenhar();
   return caixa;
@@ -419,13 +419,13 @@ async function telaSelecao() {
   try { lista = await lerLista(); } catch { erro = 'Não foi possível ler musicas/lista.txt. Confira se a pasta "musicas" foi publicada.'; }
   if (sessao !== s) return;
   mg.lista = lista;
-  mg.placares.clear();
+  mg.painelPlacar = null;
   const recordes = lerLocal(CHAVE_RECORDES, {});
   const admin = !!mg.acesso?.ehAdmin;
   const latencia = el('input', { type: 'range', min: -300, max: 300, step: 5, value: lerLocal(CHAVE_LATENCIA, 0) });
   const latenciaTexto = el('span', {}, `${latencia.value} ms`);
   latencia.addEventListener('input', () => { latenciaTexto.textContent = `${latencia.value} ms`; gravarLocal(CHAVE_LATENCIA, Number(latencia.value)); });
-  tela(
+  const esquerda = el('div', { className: 'mg-col' },
     el('img', { className: 'mg-banner', src: 'ui/musicabanner.webp', alt: '' }),
     el('h2', {}, 'Singing Machine'),
     blocoTeclas(),
@@ -434,13 +434,15 @@ async function telaSelecao() {
     el('div', { className: 'mg-musicas' }, ...lista.map((m) => el('div', { className: 'mg-musica' },
       el('div', { className: 'info' }, el('strong', {}, m.nome),
         el('small', {}, [m.artista, m.dificuldade, recordes[m.id] ? `Recorde: ${recordes[m.id]}` : ''].filter(Boolean).join(' · ') || ' '),
-        blocoPlacar(m.id)),
+        ),
       botao('Jogar', () => iniciarMusica(m.id, false), 'primario'),
       admin ? botao('Gravar', () => iniciarMusica(m.id, true), '') : null))),
     el('label', { className: 'mg-ajuste' }, el('span', {}, 'Ajuste de latência: ', latenciaTexto,
       ' (se você acerta sempre atrasado, por exemplo com fone Bluetooth, aumente)'), latencia),
     el('div', { className: 'botoes' }, admin ? botao('Editor de beatmaps', () => { encerrar(true); emAbrir(); }) : null, fecharTopo()),
   );
+  tela(el('div', { className: 'mg-duas' }, esquerda, painelPlacares(lista)));
+  document.querySelector('.mg-tela')?.classList.add('larga');
 }
 
 /* ---------- Carregar e preparar uma música ---------- */
@@ -1662,31 +1664,35 @@ function ranquear(idMusica) {
     .sort((a, b) => b.pontos - a.pontos || (a.em || 0) - (b.em || 0));
 }
 
-function preencherPlacar(idMusica) {
-  const b = mg.placares.get(idMusica);
+/* Redesenha a lista do painel de placares (a música escolhida no menu do painel). */
+function preencherPlacar() {
+  const b = mg.painelPlacar;
   if (!b) return;
-  const lista = ranquear(idMusica);
-  b.resumo.textContent = lista.length ? `🏆 Pontuações (${lista.length})` : '🏆 Pontuações';
-  b.cont.replaceChildren(...(lista.length ? lista.map((x, i) => el('div', { className: 'mg-placar-linha' + (x.uid === mg.acesso?.meuUid ? ' eu' : '') },
-    el('span', { className: 'pos' }, `${i + 1}º`),
-    el('span', { className: 'nome' }, x.nome),
-    el('b', {}, String(x.pontos)),
-    el('span', { className: 'rank' }, x.rank || ''))) : [el('p', { className: 'dica' }, 'Ninguém terminou esta música ainda.')]));
+  const lista = b.id ? ranquear(b.id) : [];
+  b.cont.replaceChildren(...(!b.id ? [el('p', { className: 'dica' }, 'Nenhuma música na lista.')]
+    : lista.length ? lista.map((x, i) => el('div', { className: 'mg-placar-linha' + (x.uid === mg.acesso?.meuUid ? ' eu' : '') },
+      el('span', { className: 'pos' }, `${i + 1}º`),
+      el('span', { className: 'nome' }, x.nome),
+      el('b', {}, String(x.pontos)),
+      el('span', { className: 'rank' }, x.rank || '')))
+      : [el('p', { className: 'dica' }, 'Ninguém terminou esta música ainda.')]));
 }
 
-function blocoPlacar(idMusica) {
-  const resumo = el('summary', {}, '🏆 Pontuações');
+/* Menu separado, à direita: escolha uma música e veja as pontuações de todos os jogadores. */
+function painelPlacares(lista) {
+  const menu = el('select', { ariaLabel: 'Música do placar' }, ...lista.map((m) => el('option', { value: m.id }, m.nome)));
   const cont = el('div', { className: 'mg-placar-lista' });
-  mg.placares.set(idMusica, { cont, resumo });
-  preencherPlacar(idMusica);
-  return el('details', { className: 'mg-placar' }, resumo, cont);
+  mg.painelPlacar = { id: lista[0]?.id || '', cont };
+  menu.addEventListener('change', () => { mg.painelPlacar.id = menu.value; preencherPlacar(); });
+  preencherPlacar();
+  return el('aside', { className: 'mg-placares' }, el('h3', {}, '🏆 Placares'), menu, cont);
 }
 
 function registrarPontuacao(idMusica, pontos, rank) {
   if (!mg.acesso?.salvarPontuacao || pontos <= (mg.meus[idMusica]?.pontos || 0)) return;
   mg.meus[idMusica] = { pontos, rank, em: Date.now() };
   mg.acesso.salvarPontuacao(mg.meus);
-  preencherPlacar(idMusica);
+  preencherPlacar();
 }
 
 /* Junta o que está na nuvem com os recordes que este navegador já tinha (de antes do placar existir). */
@@ -1716,7 +1722,7 @@ Object.assign(window.App, {
     mg.acesso = null;
     mg.pontuacoes = [];
     mg.meus = {};
-    mg.placares.clear();
+    mg.painelPlacar = null;
     mg.bloqueado = false;
     mg.forcado = null;
     mg.feito = '';
@@ -1753,7 +1759,7 @@ Object.assign(window.App, {
   definirPontuacoes(lista) {
     mg.pontuacoes = lista;
     sincronizarPontuacoes();
-    for (const id of mg.placares.keys()) preencherPlacar(id);
+    preencherPlacar();
   },
 
   definirForcados(lista) {
