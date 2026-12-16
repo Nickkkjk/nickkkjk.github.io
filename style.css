@@ -1127,3 +1127,6 @@ dialog#editorHex[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) 
 .he-painel .he-campo input, .he-painel .he-campo select { width: 100%; }
 .he-prop input { width: 100%; }
 .he-transporte input.he-tnum[type=number] { width: 72px; }
+
+/* Desempenho: com um minigame ou editor em tela cheia aberto, a página de trás não é desenhada (tokens animados, grade etc. não gastam processamento). */
+body:has(dialog#minigame[open], dialog#editorHex[open], dialog#editorMapa[open]) > *:not(dialog) { visibility: hidden; }

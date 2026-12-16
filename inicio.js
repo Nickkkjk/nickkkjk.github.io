@@ -462,7 +462,8 @@ function quadroCena(agora) {
   requestAnimationFrame(quadroCena);
   const dt = Math.min(0.05, (agora - ultimoQuadro) / 1000);
   ultimoQuadro = agora;
-  if (!palco.offsetParent) return;
+  // Não gasta processamento com a Cena quando ela não está sendo vista (aba escondida ou janela por cima, como os minigames).
+  if (document.hidden || !palco.offsetParent || document.querySelector('dialog[open]')) return;
   const W = palco.clientWidth;
   const H = palco.clientHeight;
   const relogio = agora / 1000;

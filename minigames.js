@@ -429,7 +429,7 @@ async function telaSelecao() {
   const admin = !!mg.acesso?.ehAdmin;
   const latencia = el('input', { type: 'range', min: -300, max: 300, step: 5, value: lerLocal(CHAVE_LATENCIA, 0) });
   const latenciaTexto = el('span', {}, `${latencia.value} ms`);
-  latencia.addEventListener('input', () => { latenciaTexto.textContent = `${latencia.value} ms`; gravarLocal(CHAVE_LATENCIA, Number(latencia.value)); });
+  latencia.addEventListener('input', () => { latenciaTexto.textContent = `${latencia.value} ms`; gravarLocal(CHAVE_LATENCIA, Number(latencia.value)); latenciaCache = Number(latencia.value) / 1000; });
   const esquerda = el('div', { className: 'mg-col' },
     el('img', { className: 'mg-banner', src: 'ui/musicabanner.webp', alt: '' }),
     el('h2', {}, 'Singing Machine'),
@@ -589,7 +589,8 @@ function tempoJogo() {
   return s.ultimoT;
 }
 
-const latenciaS = () => lerLocal(CHAVE_LATENCIA, 0) / 1000;
+let latenciaCache = null; // evita ler o localStorage a cada quadro
+const latenciaS = () => (latenciaCache ??= (Number(lerLocal(CHAVE_LATENCIA, 0)) || 0) / 1000);
 
 function julgar(nome, texto, cor) {
   sessao.julgamento = { texto, cor, t0: performance.now() };
