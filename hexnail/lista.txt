@@ -1,0 +1,2 @@
+# Uma cena por linha:  pasta/arquivo.json | Nome | Descrição (opcional)
+exemplo/cena.json | Cena de exemplo | Arena que encolhe, hitboxes e um prego que cai.

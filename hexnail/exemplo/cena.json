@@ -1,0 +1,41 @@
+{
+ "versao": 1,
+ "nome": "Cena de exemplo",
+ "descricao": "Arena que encolhe, hitboxes e um prego que cai.",
+ "duracao": 20,
+ "vida": 20,
+ "velocidade": 260,
+ "invul": 1,
+ "arena": {
+  "x": 640, "y": 400, "w": 360, "h": 360,
+  "kf": {
+   "w": [ { "t": 0, "v": 360, "e": "linear" }, { "t": 6, "v": 360, "e": "suave" }, { "t": 9, "v": 220, "e": "linear" } ],
+   "h": [ { "t": 0, "v": 360, "e": "linear" }, { "t": 6, "v": 360, "e": "suave" }, { "t": 9, "v": 220, "e": "linear" } ],
+   "x": [ { "t": 0, "v": 640, "e": "linear" }, { "t": 11, "v": 640, "e": "suave" }, { "t": 15, "v": 840, "e": "linear" } ]
+  }
+ },
+ "elementos": [
+  {
+   "id": "prego", "nome": "Prego que cai", "tipo": "imagem", "arquivo": "prego.svg",
+   "ini": 1, "fim": 6, "camada": "frente", "hit": "dano", "forma": "retangulo", "hitEsc": 0.5,
+   "x": 560, "y": 40, "w": 60, "h": 180, "rot": 0, "alpha": 1, "dano": 4,
+   "kf": { "y": [ { "t": 1, "v": -100, "e": "linear" }, { "t": 3, "v": 700, "e": "entra" } ] }
+  },
+  {
+   "id": "aviso", "nome": "Aviso (sem dano) e depois dano", "tipo": "hitbox",
+   "ini": 6, "fim": 12, "hit": "dano", "forma": "retangulo", "cor": "#ff3030", "visivel": true,
+   "x": 640, "y": 400, "w": 40, "h": 360, "rot": 0, "alpha": 0.4, "dano": 0,
+   "kf": {
+    "dano": [ { "t": 6, "v": 0, "e": "degrau" }, { "t": 8, "v": 5, "e": "linear" } ],
+    "alpha": [ { "t": 6, "v": 0.3, "e": "linear" }, { "t": 8, "v": 1, "e": "linear" } ],
+    "w": [ { "t": 6, "v": 40, "e": "linear" }, { "t": 8, "v": 120, "e": "linear" } ]
+   }
+  },
+  {
+   "id": "parede", "nome": "Parede sólida (não causa dano)", "tipo": "hitbox",
+   "ini": 12, "fim": 20, "hit": "solido", "forma": "elipse", "visivel": true,
+   "x": 840, "y": 400, "w": 70, "h": 70, "rot": 0, "alpha": 1, "dano": 0,
+   "kf": { "y": [ { "t": 12, "v": 300, "e": "linear" }, { "t": 16, "v": 500, "e": "suave" }, { "t": 20, "v": 300, "e": "suave" } ] }
+  }
+ ]
+}

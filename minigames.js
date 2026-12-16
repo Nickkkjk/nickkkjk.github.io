@@ -369,6 +369,7 @@ function abrirJanela(travado, nonce = '') {
 function encerrar(fechar = true) {
   pararCaptura();
   if (sessao) {
+    if (sessao.hex) hxLimpar();
     cancelAnimationFrame(sessao.raf);
     sessao.cancelado = true;
     sessao.travado = false;
@@ -392,6 +393,7 @@ function telaMensagem(titulo, mensagem, ...botoes) {
 mgDlg.addEventListener('cancel', (e) => {
   e.preventDefault();
   if (capturaTecla) return; // Esc só cancela a escolha da tecla
+  if (sessao?.hex) { hxEsc(); return; }
   if (!sessao) { mgDlg.close(); return; }
   if (sessao.fase === 'jogando' || sessao.fase === 'contagem') pausar();
   else if (sessao.fase === 'pausa') retomar();
@@ -399,7 +401,10 @@ mgDlg.addEventListener('cancel', (e) => {
 });
 // Alguns navegadores fecham a janela com um segundo Esc; se o jogador está travado, ela volta.
 mgDlg.addEventListener('close', () => { if (sessao?.travado) mgDlg.showModal(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && sessao?.fase === 'jogando') pausar(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && sessao?.fase === 'jogando') pausar();
+  if (document.hidden && sessao?.hex?.jogo?.fase === 'jogando') hxPausar();
+});
 
 /* ---------- Seleção de música ---------- */
 
@@ -1517,6 +1522,7 @@ function renderAba() {
   $('#mgBloquear').checked = mg.bloqueado;
   const bloqueadoParaMim = mg.bloqueado && !admin;
   $('#btnSinging').disabled = bloqueadoParaMim || !mg.acesso;
+  $('#btnHexNail').disabled = bloqueadoParaMim || !mg.acesso;
   $('#mgAviso').textContent = bloqueadoParaMim ? 'Bloqueado pelo administrador.' : mg.bloqueado ? 'Bloqueado para os jogadores.' : '';
 }
 $('#btnSinging').addEventListener('click', abrirSelecao);
@@ -1557,13 +1563,34 @@ $('#mgRecarregar').addEventListener('click', carregarListaAdmin);
 $('#mgTodos').addEventListener('click', () => { App.contas().forEach((c) => { if (c.uid !== mg.acesso?.meuUid) mg.marcados.add(c.uid); }); renderAdminMinigames(); });
 $('#mgNenhum').addEventListener('click', () => { mg.marcados.clear(); renderAdminMinigames(); });
 $('#mgForcar').addEventListener('click', async () => {
-  const musica = $('#mgForcarMusica').value;
+  const hex = $('#mgForcarJogo').value === 'hexnail';
+  const musica = hex ? [...document.querySelectorAll('#mgForcarCenas input:checked')].map((c) => c.value).join('|') : $('#mgForcarMusica').value;
   const uids = [...mg.marcados];
+  if (hex && !musica) { avisar('Marque ao menos uma cena de Hex Nail.'); return; }
+  if (hex && musica.length >= 200) { avisar('Cenas demais para uma convocação só (limite de 200 caracteres nos nomes). Marque menos cenas.'); return; }
   if (!musica) { avisar('Escolha uma música (a lista vem de musicas/lista.txt).'); return; }
   if (!uids.length) { avisar('Marque ao menos um jogador.'); return; }
   if (!(await confirmar(`Forçar ${uids.length} jogador(es) a jogar agora? A janela deles só fecha depois que terminarem a música.`, 'Forçar'))) return;
   mg.acesso.forcar(uids, $('#mgForcarJogo').value, musica);
 });
+
+/* Troca entre música (Singing Machine) e lista de cenas (Hex Nail) no painel do administrador. */
+async function carregarCenasAdmin() {
+  const caixa = $('#mgForcarCenas');
+  try {
+    const lista = await hxLerLista();
+    caixa.replaceChildren(...(lista.length ? lista.map((c) => el('label', {}, el('input', { type: 'checkbox', value: c.id }), c.nome)) : [el('span', { className: 'dica' }, '(nenhuma cena na lista)')]));
+  } catch { caixa.replaceChildren(el('span', { className: 'dica' }, '(não foi possível ler hexnail/lista.txt)')); }
+}
+function ajustarJogoAdmin() {
+  const hex = $('#mgForcarJogo').value === 'hexnail';
+  $('#mgForcarMusica').hidden = hex;
+  $('#mgForcarCenas').hidden = !hex;
+  if (hex) carregarCenasAdmin();
+}
+$('#mgForcarJogo').addEventListener('change', ajustarJogoAdmin);
+$('#mgRecarregar').addEventListener('click', () => { if ($('#mgForcarJogo').value === 'hexnail') carregarCenasAdmin(); });
+$('#btnEditorHex').addEventListener('click', () => hxEditorAbrir());
 
 /* ---------- Overlay da música (administrador) ---------- */
 
@@ -1645,6 +1672,7 @@ function renderOverlayMusica() {
 /* ---------- Convocação do jogador ---------- */
 
 function convocar(doc) {
+  if (doc.jogo === 'hexnail') { hxConvocar(doc); return; }
   if (doc.jogo !== 'singing' || !caminhoSeguro(doc.musica)) return;
   const s = abrirJanela(true, doc.nonce);
   tela(el('h2', {}, 'Minigame obrigatório'), el('p', {}, 'O administrador pediu que você jogue Singing Machine.'));
@@ -1715,11 +1743,13 @@ Object.assign(window.App, {
   entrarMinigames(acesso) {
     mg.acesso = acesso;
     renderAba();
+    $('#btnEditorHex').hidden = !acesso.ehAdmin;
     if (acesso.ehAdmin) { renderAdminMinigames(); carregarListaAdmin(); renderOverlayMusica(); }
   },
 
   sairMinigames() {
     mg.acesso = null;
+    $('#btnEditorHex').hidden = true;
     mg.pontuacoes = [];
     mg.meus = {};
     mg.painelPlacar = null;
@@ -1752,7 +1782,7 @@ Object.assign(window.App, {
     // O administrador cancelou a convocação com a janela aberta: libera o fechamento.
     if (sessao?.travado && sessao.nonce && (!doc || doc.nonce !== sessao.nonce || doc.status !== 'pendente')) {
       sessao.travado = false;
-      if (['tela', 'pronto', 'carregando'].includes(sessao.fase)) telaMensagem('Convocação cancelada', 'O administrador cancelou o minigame.', botao('Fechar', () => encerrar(true)));
+      if (['tela', 'pronto', 'carregando', 'hex', 'hex-pronto', 'hex-carregando'].includes(sessao.fase)) telaMensagem('Convocação cancelada', 'O administrador cancelou o minigame.', botao('Fechar', () => encerrar(true)));
     }
   },
 

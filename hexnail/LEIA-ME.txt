@@ -1,0 +1,31 @@
+COMO ADICIONAR CENAS AO HEX NAIL
+================================
+
+1) Abra o "Editor de cenas (Hex Nail)" (painel Minigames do administrador, ou o botão
+   "Editor de cenas" na janela do Hex Nail), monte a cena e use "Exportar JSON".
+2) Crie uma pasta dentro de "hexnail" (ex.: hexnail/minha-cena/) e coloque lá:
+   - o .json exportado
+   - todas as imagens, vídeos e sons usados, com os mesmos nomes que aparecem no editor
+     (pode usar subpastas: o campo "Arquivo" aceita "sub/imagem.webp")
+3) Registre a cena em hexnail/lista.txt, uma por linha:
+   minha-cena/cena.json | Nome da cena | Descrição (opcional)
+
+Nada disso é baixado quando o jogador entra no site: o JSON e os arquivos da cena só são
+baixados quando alguém começa a jogá-la (treino ou convocação do administrador).
+
+FORMATOS ACEITOS
+  Imagens: png, apng, gif, webp (inclusive animado), jpg, avif, svg, bmp
+  Vídeos:  webm (aceita transparência), mp4, ogv, mov, m4v
+  Sons:    mp3, ogg, wav, m4a, flac, opus, aac
+
+COMO FUNCIONA
+  - O palco tem 1280 x 720. A alma (círculo vermelho, raio 9) é a hitbox do jogador.
+  - Movimento: WASD ou setas; Shift reduz a velocidade; Esc pausa.
+  - A arena (quadrado branco) é onde a alma anda. Pode mudar de posição e tamanho com keyframes.
+  - Imagens/vídeos podem ter colisão própria (Causa dano ou Sólida). Hitboxes são formas
+    retangulares/elípticas, com ou sem desenho na tela.
+  - "Sólida" não causa dano e não pode ser atravessada. Todo o resto é atravessado normalmente.
+  - Keyframes: X, Y, largura, altura, rotação, opacidade, volume e dano. Entre dois keyframes
+    o valor é interpolado (linear, suave, acelera, desacelera) ou salta (degrau).
+  - Fica-se invulnerável por alguns segundos depois de levar dano. A cena termina com vitória
+    quando a duração acaba (e a vida ainda não zerou) ou com derrota se a vida chegar a 0.
