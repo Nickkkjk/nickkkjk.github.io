@@ -13,6 +13,66 @@ const HE_CORES_PROP = { x: '#6fa3ff', y: '#6fe0a3', w: '#ffc06f', h: '#ff8f6f', 
 const heFmt = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
 const heItemSel = () => (he.sel === 'arena' ? he.cena.arena : he.cena.elementos.find((e) => e.id === he.sel) || null);
 const heArredondar = (v) => Math.round(v * 1000) / 1000;
+const heTxt = (v) => (typeof v === 'string' ? v : String(heArredondar(v)));
+const HE_ROTULO_REF = { ...HX_PROPS, ini: 'Aparece em (s)', fim: 'Some em (s)' };
+
+function heLimitarProp(prop, v) {
+  if (prop === 'alpha' || prop === 'vol') return limitar(v, 0, 1);
+  if (prop === 'w' || prop === 'h') return Math.max(1, v);
+  if (prop === 'dano' || prop === 'ini' || prop === 'fim') return Math.max(0, v);
+  return v;
+}
+
+/* Texto digitado -> { v } (número ou expressão válida) ou { erro }. */
+function heParseValor(txt, prop) {
+  const s = String(txt).trim().replace(/^(-?\d+),(\d+)$/, '$1.$2');
+  if (s === '') return { erro: 'Digite um número ou uma expressão.' };
+  if (Number.isFinite(Number(s))) return { v: heLimitarProp(prop, Number(s)) };
+  const erro = hxValidarExpr(s);
+  return erro ? { erro } : { v: s.slice(0, 200) };
+}
+
+/* Valor "de verdade" da propriedade no instante atual (texto se for expressão). */
+function heBruto(item, prop) {
+  const k = item.kf[prop];
+  if (!k?.length) return item[prop];
+  const ex = k.find((q) => Math.abs(q.t - he.t) < 0.02);
+  return ex ? ex.v : hxValor(item, prop, he.t);
+}
+
+function heSincVars() {
+  const novo = {};
+  for (const v of he.cena.variaveis) novo[v.nome] = v.nome in he.vars ? he.vars[v.nome] : hxSortear({ variaveis: [v] })[v.nome];
+  he.vars = novo;
+}
+
+function heNovoId(base) {
+  const slug = base.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').toLowerCase() || 'obj';
+  let id = slug;
+  for (let n = 2; id === 'arena' || he.cena.elementos.some((e) => e.id === id); n++) id = slug + '_' + n;
+  return id.slice(0, 40);
+}
+
+/* Troca $velho por $novo em todos os valores da cena. */
+function heRenomearVar(velho, novo) {
+  const re = new RegExp('\\$' + velho + '(?![A-Za-z0-9_])', 'g');
+  const troca = (v) => (typeof v === 'string' ? v.replace(re, '$' + novo) : v);
+  for (const it of [he.cena.arena, ...he.cena.elementos]) {
+    for (const p of [...HX_PROPS_REF]) if (p in it) it[p] = troca(it[p]);
+    for (const ks of Object.values(it.kf)) for (const k of ks) k.v = troca(k.v);
+  }
+}
+
+function heUsosVar(nome) {
+  const re = new RegExp('\\$' + nome + '(?![A-Za-z0-9_])');
+  let n = 0;
+  const conta = (v) => { if (typeof v === 'string' && re.test(v)) n++; };
+  for (const it of [he.cena.arena, ...he.cena.elementos]) {
+    for (const p of HX_PROPS_REF) if (p in it) conta(it[p]);
+    for (const ks of Object.values(it.kf)) for (const k of ks) conta(k.v);
+  }
+  return n;
+}
 
 function heNovaCena() {
   return hxNormalizar({ nome: 'Nova cena', duracao: 20, vida: 20, elementos: [] });
@@ -20,7 +80,7 @@ function heNovaCena() {
 
 function heNovoEstado(cena = heNovaCena()) {
   if (he) heLiberar();
-  he = { cena, t: 0, tocando: false, sel: 'arena', prop: 'x', locais: new Map(), base: '', idCena: '', desfazer: [], sujo: false, palco: null, raf: 0, ultimo: 0, arrasto: null };
+  he = { vars: hxSortear(cena), snap: true, passo: 0.1, loop: false, grade: false, keySel: null, ajuda: null, cena, t: 0, tocando: false, sel: 'arena', prop: 'x', locais: new Map(), base: '', idCena: '', desfazer: [], sujo: false, palco: null, raf: 0, ultimo: 0, arrasto: null };
 }
 
 function heLiberar() {
@@ -76,7 +136,8 @@ function heDefinir(item, prop, v) {
 
 function heAnimar(item, prop) {
   heGuardar();
-  const atual = hxValor(item, prop, he.t);
+  const bruto = heBruto(item, prop);
+  const atual = typeof bruto === 'string' ? bruto : hxValor(item, prop, he.t);
   const t = heArredondar(he.t);
   if (!item.kf[prop]?.length) {
     item.kf[prop] = t > 0.02 ? [{ t: 0, v: item[prop], e: 'linear' }] : [];
@@ -93,7 +154,7 @@ function heAdicionar(tipo) {
   heGuardar();
   const n = he.cena.elementos.length + 1;
   const item = hxNormalizarItem({
-    id: 'e' + Date.now().toString(36), nome: { imagem: 'Imagem', hitbox: 'Hitbox', som: 'Som' }[tipo] + ' ' + n, ini: heArredondar(he.t), fim: 9999,
+    id: heNovoId(tipo + '_' + n), nome: { imagem: 'Imagem', hitbox: 'Hitbox', som: 'Som' }[tipo] + ' ' + n, ini: heArredondar(he.t), fim: 9999,
     x: HX_W / 2, y: HX_H / 2, w: tipo === 'imagem' ? 150 : 80, h: tipo === 'imagem' ? 150 : 80,
   }, tipo, n);
   item.fim = he.cena.duracao;
@@ -115,7 +176,7 @@ function heDuplicar() {
   const it = heItemSel();
   if (!it || it.tipo === 'arena') return;
   heGuardar();
-  const copia = hxNormalizarItem({ ...JSON.parse(JSON.stringify(it)), id: 'e' + Date.now().toString(36), nome: it.nome + ' (cópia)' }, it.tipo, 0);
+  const copia = hxNormalizarItem({ ...JSON.parse(JSON.stringify(it)), id: heNovoId(it.id + '_copia'), nome: it.nome + ' (cópia)' }, it.tipo, 0);
   he.cena.elementos.push(copia);
   he.sel = copia.id;
   heReconstruir();
@@ -140,14 +201,18 @@ function heUrlDe(item) {
 
 /* Refaz o palco, o painel e a linha do tempo (quando algo estrutural muda). */
 function heReconstruir() {
+  heSincVars();
+  hxDefinirCtx(he.cena, he.vars);
   hxParar(he.palco);
   he.palco = hxMontarPalco(he.cena, { urlDe: heUrlDe, editor: true });
   he.selecao = el('div', { className: 'he-selecao' }, el('i', { className: 'he-alca' }));
   he.palco.quadro.append(he.selecao);
+  he.palco.quadro.classList.toggle('he-com-grade', he.grade);
   heR.palcoCaixa.replaceChildren(he.palco.raiz);
   hxEscalar(he.palco);
   heRenderTopo();
   heRenderLista();
+  heRenderVars();
   heRenderPainel();
   heRenderTempo();
   heAtualizar(true);
@@ -155,13 +220,14 @@ function heReconstruir() {
 
 function heAtualizar(seek = false) {
   if (!he.palco) return;
+  hxDefinirCtx(he.cena, he.vars);
   hxAtualizarPalco(he.palco, he.t, he.tocando, seek, volumeDe('minigames'));
   const it = heItemSel();
   const sel = he.selecao;
   if (it && sel) {
     const w = Math.max(4, hxValor(it, 'w', he.t));
     const h = Math.max(4, hxValor(it, 'h', he.t));
-    const visivel = it.tipo === 'arena' || hxAtivo(it, he.t);
+    const visivel = hxAtivo(it, he.t);
     sel.style.display = visivel && it.tipo !== 'som' ? '' : 'none';
     sel.style.width = w + 'px';
     sel.style.height = h + 'px';
@@ -169,6 +235,7 @@ function heAtualizar(seek = false) {
   }
   heR.relogio.textContent = `${heFmt(he.t)} / ${heFmt(he.cena.duracao)}`;
   heR.tempo.value = he.t;
+  if (document.activeElement !== heR.tempoNum) heR.tempoNum.value = heArredondar(he.t);
   heR.cabeca.style.left = (he.t / he.cena.duracao) * 100 + '%';
   heValoresPainel();
 }
@@ -179,7 +246,7 @@ function heQuadro(agora) {
   if (!heDlg.open || sessao) return; // pausa enquanto o teste está aberto
   if (he.tocando) {
     he.t += Math.min(0.05, (agora - (he.ultimo || agora)) / 1000);
-    if (he.t >= he.cena.duracao) { he.t = he.cena.duracao; heTocar(false); }
+    if (he.t >= he.cena.duracao) { if (he.loop) { he.t = 0; heAtualizar(true); } else { he.t = he.cena.duracao; heTocar(false); } }
     heAtualizar();
   }
   he.ultimo = agora;
@@ -196,6 +263,33 @@ function heTocar(sim) {
 function heIrPara(t) {
   he.t = limitar(t, 0, he.cena.duracao);
   heAtualizar(true);
+}
+
+/* Vai ao keyframe anterior (-1) ou seguinte (+1) do objeto selecionado (soProp: só da propriedade selecionada). */
+function heSaltarKey(dir, soProp) {
+  const it = heItemSel();
+  if (!it) return;
+  const tempos = [];
+  for (const [prop, ks] of Object.entries(it.kf)) if (!soProp || prop === he.prop) for (const k of ks) tempos.push(k.t);
+  const alvo = dir < 0 ? tempos.filter((t) => t < he.t - 0.004).sort((a, b) => b - a)[0] : tempos.filter((t) => t > he.t + 0.004).sort((a, b) => a - b)[0];
+  if (alvo === undefined) return;
+  he.tocando = false;
+  heR.tocar.textContent = '▶';
+  heIrPara(alvo);
+}
+
+/* Ímã da linha do tempo: gruda na grade, no cursor e nos keyframes/barras próximos (Alt segura o ímã). */
+function heImã(t, ev) {
+  if (!he.snap || ev?.altKey) return t;
+  const limite = he.cena.duracao * 0.008;
+  let melhor = null;
+  const pontos = [he.t];
+  for (const it of [he.cena.arena, ...he.cena.elementos]) {
+    for (const ks of Object.values(it.kf)) for (const k of ks) pontos.push(k.t);
+    if (it.tipo !== 'arena') pontos.push(hxInicio(it), Math.min(hxTermino(it), he.cena.duracao));
+  }
+  for (const p of pontos) if (Math.abs(p - t) <= limite && (melhor === null || Math.abs(p - t) < Math.abs(melhor - t))) melhor = p;
+  return melhor !== null ? melhor : Math.round(t / he.passo) * he.passo;
 }
 
 /* ---------- Arrastar no palco ---------- */
@@ -253,6 +347,16 @@ function heCampoNumero(rotulo, valor, aoMudar, props = {}) {
   return { no: el('label', { className: 'he-campo' }, el('span', {}, rotulo), i), input: i };
 }
 
+function heCampoExpr(rotulo, bruto, aoMudar, prop) {
+  const i = el('input', { type: 'text', inputMode: 'decimal', value: heTxt(bruto), className: typeof bruto === 'string' ? 'expr' : '' });
+  i.addEventListener('change', () => {
+    const r = heParseValor(i.value, prop);
+    if (r.erro) { avisar(r.erro); i.value = heTxt(bruto); return; }
+    aoMudar(r.v);
+  });
+  return { no: el('label', { className: 'he-campo' }, el('span', {}, rotulo), i), input: i };
+}
+
 function heRenderTopo() {
   const c = he.cena;
   heR.nome.value = c.nome;
@@ -283,11 +387,13 @@ function heRenderPainel() {
   const nome = el('input', { type: 'text', value: it.nome, maxLength: 60 });
   nome.addEventListener('change', () => { salvar(() => { it.nome = nome.value; }); heRenderLista(); heRenderTempo(); });
   partes.push(el('label', { className: 'he-campo largo' }, el('span', {}, 'Nome'), nome));
+  partes.push(el('small', { className: 'dica' }, `Para copiar atributos deste objeto em outro, use  @${arena ? 'arena' : it.id}.x  (ou y, w, h, rot, alpha, vol, dano).`));
   if (!arena) {
     partes.push(el('div', { className: 'he-acoes' },
       el('button', { type: 'button', onclick: () => heMover(-1), title: 'Mais para o fundo da lista' }, '▲'),
       el('button', { type: 'button', onclick: () => heMover(1), title: 'Mais para o fim da lista' }, '▼'),
-      el('button', { type: 'button', onclick: heDuplicar }, 'Duplicar'),
+      el('button', { type: 'button', onclick: heDuplicar, title: 'Ctrl+D' }, 'Duplicar'),
+      el('button', { type: 'button', onclick: heCentralizar, title: 'Põe o objeto no centro da arena (neste instante)' }, 'Centralizar'),
       el('button', { type: 'button', className: 'perigo', onclick: heRemover }, 'Excluir')));
     // Arquivo
     if (it.tipo !== 'hitbox') {
@@ -310,8 +416,8 @@ function heRenderPainel() {
         el('div', { className: 'he-linha' }, arq, el('button', { type: 'button', onclick: () => escolher.click() }, 'Escolher…'), escolher),
         el('small', { className: 'dica' }, 'O arquivo escolhido só serve para a prévia: depois, ponha-o na pasta da cena no site, com este mesmo nome.')));
     }
-    const ini = heCampoNumero('Aparece em (s)', it.ini, (v) => { salvar(() => { it.ini = Math.max(0, v); it.fim = Math.max(it.ini, it.fim); }); heRenderTempo(); heAtualizar(true); }, { min: 0 });
-    const fim = heCampoNumero('Some em (s)', Math.min(it.fim, he.cena.duracao), (v) => { salvar(() => { it.fim = Math.max(it.ini, v); }); heRenderTempo(); heAtualizar(true); }, { min: 0 });
+    const ini = heCampoExpr('Aparece em (s)', it.ini, (v) => { salvar(() => { it.ini = v; if (typeof v === 'number' && typeof it.fim === 'number') it.fim = Math.max(v, it.fim); }); heRenderPainel(); heRenderTempo(); heAtualizar(true); }, 'ini');
+    const fim = heCampoExpr('Some em (s)', typeof it.fim === 'number' ? Math.min(it.fim, he.cena.duracao) : it.fim, (v) => { salvar(() => { it.fim = typeof v === 'number' && typeof it.ini === 'number' ? Math.max(it.ini, v) : v; }); heRenderPainel(); heRenderTempo(); heAtualizar(true); }, 'fim');
     partes.push(el('div', { className: 'he-grade' }, ini.no, fim.no));
     const sel = (rotulo, valor, opcoes, aoMudar) => {
       const s = el('select', {}, ...opcoes.map(([v, r]) => el('option', { value: v }, r)));
@@ -348,18 +454,25 @@ function heRenderPainel() {
   // Propriedades animáveis
   const props = hxPropsDe(it);
   partes.push(el('h4', {}, 'Valores no instante atual'));
+  partes.push(el('small', { className: 'dica' }, 'Cada valor aceita número ou expressão (ƒ): variáveis aleatórias ($sorte), atributos de outro objeto (@obj.x), t (tempo) e contas.'));
   heR.entradas = {};
+  const aplicarExpr = (prop, texto) => {
+    heGuardar();
+    heDefinir(it, prop, texto);
+    heAtualizar(true);
+    heRenderTempo();
+    heRenderPainel();
+  };
   for (const prop of props) {
     const k = it.kf[prop]?.length;
-    const entrada = el('input', { type: 'number', step: 'any', value: heArredondar(hxValor(it, prop, he.t)) });
+    const bruto = heBruto(it, prop);
+    const entrada = el('input', { type: 'text', inputMode: 'decimal', value: heTxt(bruto), className: typeof bruto === 'string' ? 'expr' : '' });
     entrada.addEventListener('change', () => {
-      if (entrada.value === '') return;
+      const r = heParseValor(entrada.value, prop);
+      if (r.erro) { avisar(r.erro); entrada.value = heTxt(heBruto(it, prop)); return; }
       heGuardar();
-      let v = Number(entrada.value);
-      if (prop === 'alpha' || prop === 'vol') v = limitar(v, 0, 1);
-      if (prop === 'w' || prop === 'h') v = Math.max(1, v);
-      if (prop === 'dano') v = Math.max(0, v);
-      heDefinir(it, prop, v);
+      heDefinir(it, prop, r.v);
+      entrada.classList.toggle('expr', typeof r.v === 'string');
       heAtualizar(true);
       heRenderTempo();
       if (he.prop === prop) heRenderKeys();
@@ -368,8 +481,36 @@ function heRenderPainel() {
     partes.push(el('div', { className: 'he-prop' + (he.prop === prop ? ' sel' : '') },
       el('button', { type: 'button', className: 'he-nome-prop', style: `border-left-color:${HE_CORES_PROP[prop]}`, onclick: () => { he.prop = prop; heRenderPainel(); } }, HX_PROPS[prop]),
       entrada,
-      el('button', { type: 'button', className: 'he-key' + (k ? ' ativo' : ''), title: 'Criar keyframe neste instante (anima a propriedade)', onclick: () => heAnimar(it, prop) }, '◆'),
+      el('button', { type: 'button', className: 'he-key' + (typeof bruto === 'string' ? ' ativo' : ''), title: 'Usar variável, copiar de outro objeto ou escrever uma expressão', onclick: () => { he.ajuda = he.ajuda === prop ? null : prop; heRenderPainel(); } }, 'ƒ'),
+      el('button', { type: 'button', className: 'he-key' + (k ? ' ativo' : ''), title: 'Criar keyframe neste instante (anima a propriedade) · tecla K', onclick: () => heAnimar(it, prop) }, '◆'),
       el('small', {}, k ? `${k} key` : 'fixo')));
+    if (he.ajuda === prop) {
+      const outros = [['arena', 'Arena'], ...he.cena.elementos.filter((e) => e.id !== it.id).map((e) => [e.id, e.nome])];
+      const selVar = el('select', {}, el('option', { value: '' }, he.cena.variaveis.length ? 'Usar variável…' : '(sem variáveis)'), ...he.cena.variaveis.map((v) => el('option', { value: v.nome }, `$${v.nome}  (agora ${heTxt(he.vars[v.nome] ?? 0)})`)));
+      selVar.addEventListener('change', () => { if (selVar.value) aplicarExpr(prop, '$' + selVar.value); });
+      const selObj = el('select', {}, ...outros.map(([id, n]) => el('option', { value: id }, n)));
+      const selAtr = el('select', {}, ...HX_PROPS_REF.map((p) => el('option', { value: p }, HE_ROTULO_REF[p])));
+      selAtr.value = prop;
+      partes.push(el('div', { className: 'he-ajuda' },
+        selVar,
+        el('div', { className: 'he-linha' }, selObj, selAtr, el('button', { type: 'button', onclick: () => aplicarExpr(prop, `@${selObj.value}.${selAtr.value}`) }, 'Copiar')),
+        el('small', { className: 'dica' }, 'Exemplos: $sorte * 2 + 100  ·  @prego.x + 40  ·  640 + sin(t * 3) * 200  ·  lim($vel, 50, 300). Funções: sin cos abs min max round floor ceil sqrt sinal lim.')));
+    }
+  }
+  const outrosObj = [['arena', 'Arena'], ...he.cena.elementos.filter((e) => e.id !== it.id).map((e) => [e.id, e.nome])];
+  if (outrosObj.length) {
+    const alvo = el('select', {}, ...outrosObj.map(([id, n]) => el('option', { value: id }, n)));
+    const marcas = props.map((p) => { const c = el('input', { type: 'checkbox', checked: ['x', 'y'].includes(p), value: p }); return el('label', { className: 'he-marca' }, c, HX_PROPS[p]); });
+    partes.push(el('h4', {}, 'Seguir outro objeto'));
+    partes.push(el('div', { className: 'he-seguir' }, alvo, el('div', { className: 'he-marcas' }, ...marcas),
+      el('button', { type: 'button', onclick: () => {
+        const sel = marcas.map((m) => m.querySelector('input')).filter((c) => c.checked).map((c) => c.value);
+        if (!sel.length) { avisar('Marque ao menos um atributo para copiar.'); return; }
+        heGuardar();
+        for (const p of sel) { delete it.kf[p]; it[p] = `@${alvo.value}.${p}`; }
+        heReconstruir();
+      } }, 'Copiar atributos marcados'),
+      el('small', { className: 'dica' }, 'O objeto passa a copiar, a todo instante, os atributos marcados do outro (apaga os keyframes deles). Depois dá para somar um deslocamento, ex.: @arena.x + 100.')));
   }
   heR.keys = el('div', { className: 'he-keys' });
   partes.push(heR.keys);
@@ -382,7 +523,11 @@ function heValoresPainel() {
   const it = heItemSel();
   if (!it || !heR.entradas) return;
   for (const [prop, entrada] of Object.entries(heR.entradas)) {
-    if (document.activeElement !== entrada) entrada.value = heArredondar(hxValor(it, prop, he.t));
+    if (document.activeElement !== entrada) {
+      const bruto = heBruto(it, prop);
+      entrada.value = heTxt(typeof bruto === 'string' ? bruto : hxValor(it, prop, he.t));
+      entrada.classList.toggle('expr', typeof bruto === 'string');
+    }
   }
 }
 
@@ -395,16 +540,86 @@ function heRenderKeys() {
   if (!lista.length) { heR.keys.replaceChildren(el('p', { className: 'dica' }, `${HX_PROPS[prop]} é fixo. Vá até o instante desejado na linha do tempo e clique em ◆ para animar.`)); return; }
   heR.keys.replaceChildren(el('h4', {}, `Keyframes de ${HX_PROPS[prop]}`), ...lista.map((k, i) => {
     const t = el('input', { type: 'number', step: 0.05, min: 0, value: k.t });
-    const v = el('input', { type: 'number', step: 'any', value: k.v });
+    const v = el('input', { type: 'text', inputMode: 'decimal', value: heTxt(k.v), className: typeof k.v === 'string' ? 'expr' : '' });
     const e = el('select', {}, ...Object.entries(HX_ROTULO_FACILIDADE).map(([id, r]) => el('option', { value: id }, r)));
     e.value = k.e;
     t.addEventListener('change', () => { heGuardar(); k.t = Math.max(0, Number(t.value) || 0); lista.sort((a, b) => a.t - b.t); heRenderKeys(); heRenderTempo(); heAtualizar(true); });
-    v.addEventListener('change', () => { heGuardar(); k.v = Number(v.value) || 0; heAtualizar(true); });
+    v.addEventListener('change', () => {
+      const r = heParseValor(v.value, prop);
+      if (r.erro) { avisar(r.erro); v.value = heTxt(k.v); return; }
+      heGuardar(); k.v = r.v; v.classList.toggle('expr', typeof r.v === 'string'); heAtualizar(true);
+    });
     e.addEventListener('change', () => { heGuardar(); k.e = e.value; heAtualizar(true); });
-    return el('div', { className: 'he-key-linha' }, t, v, e,
-      el('button', { type: 'button', title: 'Ir para este instante', onclick: () => heIrPara(k.t) }, '⌖'),
-      el('button', { type: 'button', className: 'perigo', title: 'Remover keyframe', onclick: () => { heGuardar(); lista.splice(i, 1); if (!lista.length) delete it.kf[prop]; heRenderPainel(); heRenderTempo(); heAtualizar(true); } }, '✕'));
+    return el('div', { className: 'he-key-linha' + (k === he.keySel ? ' sel' : '') }, t, v, e,
+      el('button', { type: 'button', title: 'Ir para este instante', onclick: () => { he.keySel = k; heIrPara(k.t); heRenderTempo(); } }, '⌖'),
+      el('button', { type: 'button', className: 'perigo', title: 'Remover keyframe', onclick: () => { heGuardar(); if (he.keySel === k) he.keySel = null; lista.splice(i, 1); if (!lista.length) delete it.kf[prop]; heRenderPainel(); heRenderTempo(); heAtualizar(true); } }, '✕'));
   }));
+}
+
+function heCentralizar() {
+  const it = heItemSel();
+  if (!it || it.tipo === 'arena') return;
+  heGuardar();
+  heDefinir(it, 'x', heArredondar(hxValor(he.cena.arena, 'x', he.t)));
+  heDefinir(it, 'y', heArredondar(hxValor(he.cena.arena, 'y', he.t)));
+  heRenderPainel();
+  heRenderTempo();
+  heAtualizar(true);
+}
+
+/* ---------- Variáveis aleatórias ---------- */
+
+function heRenderVars() {
+  const c = he.cena;
+  const num = (valor, aoMudar) => {
+    const i = el('input', { type: 'number', step: 'any', value: valor });
+    i.addEventListener('change', () => { if (i.value === '') { i.value = valor; return; } aoMudar(Number(i.value)); });
+    return i;
+  };
+  const resortear = (v) => { he.vars[v.nome] = hxSortear({ variaveis: [v] })[v.nome]; };
+  const linhas = c.variaveis.map((v, idx) => {
+    const nome = el('input', { type: 'text', value: v.nome, maxLength: 30, title: 'Letras, números e _. Use como $' + v.nome });
+    nome.addEventListener('change', () => {
+      const novo = nome.value.trim().replace(/[^A-Za-z0-9_]/g, '_').replace(/^(\d)/, '_$1');
+      if (!novo || HX_RESERVADOS.has(novo) || c.variaveis.some((q, j) => j !== idx && q.nome === novo)) { avisar('Nome inválido ou já usado (t, pi e nomes de funções são reservados).'); nome.value = v.nome; return; }
+      heGuardar();
+      heRenomearVar(v.nome, novo);
+      he.vars[novo] = he.vars[v.nome];
+      delete he.vars[v.nome];
+      v.nome = novo;
+      heRenderVars(); heRenderPainel(); heRenderTempo(); heAtualizar(true);
+    });
+    const min = num(v.min, (n) => { heGuardar(); v.min = n; if (v.min > v.max) [v.min, v.max] = [v.max, v.min]; resortear(v); heRenderVars(); heRenderPainel(); heAtualizar(true); });
+    const max = num(v.max, (n) => { heGuardar(); v.max = n; if (v.min > v.max) [v.min, v.max] = [v.max, v.min]; resortear(v); heRenderVars(); heRenderPainel(); heAtualizar(true); });
+    const inteiro = el('input', { type: 'checkbox', checked: v.inteiro, title: 'Só números inteiros' });
+    inteiro.addEventListener('change', () => { heGuardar(); v.inteiro = inteiro.checked; resortear(v); heRenderVars(); heRenderPainel(); heAtualizar(true); });
+    const re = el('button', { type: 'button', title: 'Sortear só esta variável de novo', onclick: () => { resortear(v); heRenderVars(); heRenderPainel(); heAtualizar(true); } }, '🎲');
+    const del = el('button', { type: 'button', className: 'perigo', title: 'Excluir variável', onclick: async () => {
+      const usos = heUsosVar(v.nome);
+      if (usos && !(await confirmar(`$${v.nome} é usada em ${usos} valor(es). Eles passarão a valer 0. Excluir mesmo assim?`, 'Excluir'))) return;
+      heGuardar();
+      c.variaveis.splice(idx, 1);
+      delete he.vars[v.nome];
+      heRenderVars(); heRenderPainel(); heAtualizar(true);
+    } }, '✕');
+    return el('div', { className: 'he-var' }, nome, min, max, inteiro, el('b', { className: 'he-var-valor', title: 'Valor sorteado para a prévia' }, heTxt(he.vars[v.nome] ?? 0)), re, del);
+  });
+  heR.vars.replaceChildren(
+    el('summary', {}, `Variáveis aleatórias (${c.variaveis.length})`),
+    el('div', { className: 'he-vars-corpo' },
+      c.variaveis.length ? el('div', { className: 'he-var cab' }, el('span', {}, 'Nome'), el('span', {}, 'Mín.'), el('span', {}, 'Máx.'), el('span', {}, 'Int.'), el('span', {}, 'Agora')) : el('small', { className: 'dica' }, 'Uma variável é um número sorteado entre um mínimo e um máximo (inteiro ou com vírgula). Use-a em qualquer valor como $nome. No jogo ela é sorteada de novo a cada tentativa da cena.'),
+      ...linhas,
+      el('div', { className: 'he-acoes' },
+        el('button', { type: 'button', onclick: () => {
+          heGuardar();
+          let n = 1;
+          while (c.variaveis.some((q) => q.nome === 'sorte' + (n > 1 ? n : ''))) n++;
+          const v = { nome: 'sorte' + (n > 1 ? n : ''), min: 0, max: 100, inteiro: true };
+          c.variaveis.push(v);
+          he.vars[v.nome] = hxSortear({ variaveis: [v] })[v.nome];
+          heRenderVars(); heRenderPainel();
+        } }, '+ Variável'),
+        el('button', { type: 'button', onclick: () => { he.vars = hxSortear(c); heRenderVars(); heRenderPainel(); heAtualizar(true); }, title: 'Sorteia tudo de novo para ver outra versão da cena' }, '🎲 Sortear tudo'))));
 }
 
 /* ---------- Linha do tempo ---------- */
@@ -418,8 +633,8 @@ function heRenderTempo() {
     const sel = l.id === he.sel;
     const trilha = el('div', { className: 'he-trilha' });
     if (it.tipo !== 'arena') {
-      const ini = Math.min(it.ini, dur);
-      const fim = Math.min(it.fim, dur);
+      const ini = Math.min(hxInicio(it), dur);
+      const fim = Math.min(hxTermino(it), dur);
       const barra = el('div', { className: 'he-barra tipo-' + it.tipo, style: `left:${pct(ini)};width:${((fim - ini) / dur) * 100}%` },
         el('i', { className: 'borda e' }), el('i', { className: 'borda d' }));
       barra.addEventListener('pointerdown', (e) => heArrastarBarra(e, it, barra, trilha, e.target.classList.contains('e') ? 'ini' : e.target.classList.contains('d') ? 'fim' : 'tudo'));
@@ -427,7 +642,7 @@ function heRenderTempo() {
     }
     for (const [prop, ks] of Object.entries(it.kf)) {
       ks.forEach((k, i) => {
-        const d = el('i', { className: 'he-diamante' + (sel && prop === he.prop ? ' foco' : ''), title: `${HX_PROPS[prop]} · ${k.t}s`, style: `left:${pct(k.t)};background:${HE_CORES_PROP[prop]}` });
+        const d = el('i', { className: 'he-diamante' + (sel && prop === he.prop ? ' foco' : '') + (k === he.keySel ? ' escolhido' : ''), title: `${HX_PROPS[prop]} · ${k.t}s`, style: `left:${pct(k.t)};background:${HE_CORES_PROP[prop]}` });
         d.addEventListener('pointerdown', (e) => heArrastarKey(e, it, prop, k, trilha));
         trilha.append(d);
       });
@@ -446,12 +661,20 @@ function heTempoDoPonteiro(e, trilha) {
   return limitar(((e.clientX - r.left) / r.width) * he.cena.duracao, 0, he.cena.duracao);
 }
 
-function heArrastar(e, aoMover) {
+function heArrastar(e, aoMover, aoSoltar) {
   e.preventDefault();
   e.stopPropagation();
   heGuardar();
-  const mover = (ev) => aoMover(ev);
-  const fim = () => { document.removeEventListener('pointermove', mover); document.removeEventListener('pointerup', fim); heRenderPainel(); heRenderTempo(); heAtualizar(true); };
+  const x0 = e.clientX;
+  let moveu = false;
+  const mover = (ev) => { if (!moveu && Math.abs(ev.clientX - x0) < 3) return; moveu = true; aoMover(ev); };
+  const fim = () => {
+    document.removeEventListener('pointermove', mover);
+    document.removeEventListener('pointerup', fim);
+    if (!moveu) he.desfazer.pop(); // foi só um clique: nada a desfazer
+    aoSoltar?.(moveu);
+    heRenderPainel(); heRenderTempo(); heAtualizar(true);
+  };
   document.addEventListener('pointermove', mover);
   document.addEventListener('pointerup', fim);
 }
@@ -459,15 +682,15 @@ function heArrastar(e, aoMover) {
 function heArrastarBarra(e, it, barra, trilha, modo) {
   he.sel = it.id;
   const t0 = heTempoDoPonteiro(e, trilha);
-  const ini0 = it.ini;
-  const fim0 = Math.min(it.fim, he.cena.duracao);
+  const ini0 = hxInicio(it);
+  const fim0 = Math.min(hxTermino(it), he.cena.duracao);
   heArrastar(e, (ev) => {
     const dt = heTempoDoPonteiro(ev, trilha) - t0;
-    if (modo === 'ini') it.ini = heArredondar(limitar(ini0 + dt, 0, fim0));
-    else if (modo === 'fim') it.fim = heArredondar(limitar(fim0 + dt, ini0, he.cena.duracao));
+    if (modo === 'ini') it.ini = heArredondar(limitar(heImã(ini0 + dt, ev), 0, fim0));
+    else if (modo === 'fim') it.fim = heArredondar(limitar(heImã(fim0 + dt, ev), ini0, he.cena.duracao));
     else {
       const larg = fim0 - ini0;
-      it.ini = heArredondar(limitar(ini0 + dt, 0, he.cena.duracao - larg));
+      it.ini = heArredondar(limitar(heImã(ini0 + dt, ev), 0, he.cena.duracao - larg));
       it.fim = heArredondar(it.ini + larg);
     }
     heRenderTempo();
@@ -478,11 +701,14 @@ function heArrastarBarra(e, it, barra, trilha, modo) {
 function heArrastarKey(e, it, prop, k, trilha) {
   he.sel = it.id;
   he.prop = prop;
+  he.keySel = k;
   heArrastar(e, (ev) => {
-    k.t = heArredondar(heTempoDoPonteiro(ev, trilha));
+    k.t = Math.max(0, heArredondar(heImã(heTempoDoPonteiro(ev, trilha), ev)));
     it.kf[prop].sort((a, b) => a.t - b.t);
     heRenderTempo();
     heAtualizar(true);
+  }, (moveu) => {
+    if (!moveu) { he.tocando = false; heR.tocar.textContent = '▶'; heIrPara(k.t); } // clique no losango: leva o cursor até ele
   });
 }
 
@@ -588,7 +814,9 @@ function heMontar() {
     el('button', { type: 'button', onclick: () => heAdicionar('imagem') }, '+ Imagem/vídeo'),
     el('button', { type: 'button', onclick: () => heAdicionar('hitbox') }, '+ Hitbox'),
     el('button', { type: 'button', onclick: () => heAdicionar('som') }, '+ Som'));
-  const lateral = el('aside', { className: 'he-lateral' }, adicionar, heR.lista, heR.painel);
+  heR.vars = el('details', { className: 'he-vars' });
+  heR.vars.open = true;
+  const lateral = el('aside', { className: 'he-lateral' }, adicionar, heR.lista, heR.vars, heR.painel);
 
   heR.tocar = el('button', { type: 'button', className: 'primario', onclick: () => heTocar(!he.tocando) }, '▶');
   heR.tempo = el('input', { type: 'range', min: 0, max: 20, step: 0.01, value: 0 });
@@ -597,24 +825,69 @@ function heMontar() {
   heR.trilhas = el('div', { className: 'he-trilhas' });
   heR.cabeca = el('div', { className: 'he-cabeca' });
   const regua = el('div', { className: 'he-regua' });
-  const marcarRegua = (e) => { he.tocando = false; heR.tocar.textContent = '▶'; heIrPara(heTempoDoPonteiro(e, regua)); };
+  const marcarRegua = (e) => { he.tocando = false; heR.tocar.textContent = '▶'; heIrPara(e.altKey || !he.snap ? heTempoDoPonteiro(e, regua) : heArredondar(Math.round(heTempoDoPonteiro(e, regua) / he.passo) * he.passo)); };
   regua.addEventListener('pointerdown', (e) => { marcarRegua(e); regua.setPointerCapture(e.pointerId); regua.onpointermove = marcarRegua; });
   regua.addEventListener('pointerup', () => { regua.onpointermove = null; });
   const area = el('div', { className: 'he-area-tempo' }, el('div', { className: 'he-linha-tempo he-linha-regua' }, el('span', { className: 'he-rotulo' }, ''), regua), heR.trilhas);
   const cabecaBox = el('div', { className: 'he-cabeca-caixa' }, heR.cabeca);
   area.append(cabecaBox);
+  heR.tempoNum = el('input', { type: 'number', step: 0.05, min: 0, className: 'he-tnum', title: 'Ir para o instante (s)' });
+  heR.tempoNum.addEventListener('change', () => { he.tocando = false; heR.tocar.textContent = '▶'; heIrPara(Number(heR.tempoNum.value) || 0); });
+  const opcao = (rotulo, titulo, inicial, aoMudar) => {
+    const c = el('input', { type: 'checkbox', checked: inicial });
+    c.addEventListener('change', () => aoMudar(c.checked));
+    return el('label', { className: 'he-marca', title: titulo }, c, rotulo);
+  };
+  const passo = el('select', { title: 'Passo do ímã (segundos)' }, ...[0.05, 0.1, 0.25, 0.5, 1].map((p) => el('option', { value: p }, p + ' s')));
+  passo.value = '0.1';
+  passo.addEventListener('change', () => { he.passo = Number(passo.value); });
   const transporte = el('div', { className: 'he-transporte' },
-    el('button', { type: 'button', onclick: () => { heTocar(false); heIrPara(0); } }, '⏮'), heR.tocar, heR.tempo, heR.relogio,
-    el('small', { className: 'dica' }, 'Arraste itens no palco (Shift = grade de 10 px) · Ctrl+Z desfaz'));
+    el('button', { type: 'button', onclick: () => { heTocar(false); heIrPara(0); }, title: 'Início (Home)' }, '⏮'),
+    el('button', { type: 'button', onclick: (e) => heSaltarKey(-1, e.shiftKey), title: 'Keyframe anterior do objeto (,) · Shift: só da propriedade selecionada' }, '◀◆'),
+    heR.tocar,
+    el('button', { type: 'button', onclick: (e) => heSaltarKey(1, e.shiftKey), title: 'Próximo keyframe do objeto (.) · Shift: só da propriedade selecionada' }, '◆▶'),
+    el('button', { type: 'button', onclick: () => { const it = heItemSel(); if (it && hxPropsDe(it).includes(he.prop)) heAnimar(it, he.prop); }, title: 'Cria keyframe da propriedade selecionada neste instante (K)' }, '+◆'),
+    heR.tempoNum, heR.tempo, heR.relogio,
+    opcao('Repetir', 'Volta ao início ao chegar no fim', false, (v) => { he.loop = v; }),
+    opcao('Ímã', 'Gruda na grade, no cursor e em outros keyframes ao arrastar (Alt segura)', true, (v) => { he.snap = v; }), passo,
+    opcao('Grade', 'Mostra grade e centro no palco', false, (v) => { he.grade = v; he.palco?.quadro.classList.toggle('he-com-grade', v); }),
+    el('small', { className: 'dica' }, 'Espaço toca · ←/→ passo (Shift 1 s) · , e . pulam entre keyframes · K cria keyframe · Alt+setas move o objeto · Ctrl+Z desfaz'));
 
   heDlg.replaceChildren(topo, el('div', { className: 'he-corpo' }, heR.palcoCaixa, lateral), el('footer', { className: 'he-baixo' }, transporte, area));
   heDlg.addEventListener('cancel', (e) => { e.preventDefault(); heFechar(); });
   heDlg.addEventListener('keydown', (e) => {
     if (!he) return;
     const digitando = ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); heDesfazer(); }
-    else if (e.code === 'Space' && !digitando) { e.preventDefault(); heTocar(!he.tocando); }
-    else if (e.key === 'Delete' && !digitando) heRemover();
+    const ctrl = e.ctrlKey || e.metaKey;
+    if (ctrl && e.key.toLowerCase() === 'z') { e.preventDefault(); heDesfazer(); return; }
+    if (digitando) return;
+    const parar = () => { he.tocando = false; heR.tocar.textContent = '▶'; };
+    if (e.code === 'Space') { e.preventDefault(); heTocar(!he.tocando); }
+    else if (ctrl && e.key.toLowerCase() === 'd') { e.preventDefault(); heDuplicar(); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') {
+      const it = heItemSel();
+      const ks = he.keySel && it ? Object.entries(it.kf).find(([, l]) => l.includes(he.keySel)) : null;
+      if (ks) { heGuardar(); const [prop, l] = ks; l.splice(l.indexOf(he.keySel), 1); if (!l.length) delete it.kf[prop]; he.keySel = null; heRenderPainel(); heRenderTempo(); heAtualizar(true); }
+      else heRemover();
+    } else if (e.altKey && e.key.startsWith('Arrow')) {
+      const it = heItemSel();
+      if (!it) return;
+      e.preventDefault();
+      const n = e.shiftKey ? 10 : 1;
+      heGuardar();
+      if (e.key === 'ArrowLeft') heDefinir(it, 'x', heArredondar(hxValor(it, 'x', he.t) - n));
+      if (e.key === 'ArrowRight') heDefinir(it, 'x', heArredondar(hxValor(it, 'x', he.t) + n));
+      if (e.key === 'ArrowUp') heDefinir(it, 'y', heArredondar(hxValor(it, 'y', he.t) - n));
+      if (e.key === 'ArrowDown') heDefinir(it, 'y', heArredondar(hxValor(it, 'y', he.t) + n));
+      heAtualizar(true); heRenderTempo();
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault(); parar();
+      heIrPara(he.t + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1 : ctrl ? 0.01 : 0.05));
+    } else if (e.key === 'Home') { e.preventDefault(); parar(); heIrPara(0); }
+    else if (e.key === 'End') { e.preventDefault(); parar(); heIrPara(he.cena.duracao); }
+    else if (e.key === ',' || e.key === '<') heSaltarKey(-1, e.shiftKey);
+    else if (e.key === '.' || e.key === '>') heSaltarKey(1, e.shiftKey);
+    else if (e.key.toLowerCase() === 'k') { const it = heItemSel(); if (it && hxPropsDe(it).includes(he.prop)) heAnimar(it, he.prop); }
   });
   heR.cabeca.parentElement.style.setProperty('--rotulo', '110px');
 }

@@ -1094,3 +1094,36 @@ dialog#editorHex[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) 
 .he-cabeca-caixa { position: absolute; left: 110px; right: 0; top: 0; bottom: 0; pointer-events: none; }
 .he-cabeca { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #ffd400; z-index: 3; }
 @media (max-width: 900px) { .he-corpo { grid-template-columns: minmax(0, 1fr); grid-template-rows: 40% 60%; } }
+
+/* Hex Nail: editor — melhorias */
+.he-prop { grid-template-columns: 1fr 96px auto auto 40px; }
+.he-painel input.expr, .he-key-linha input.expr, .he-campo input.expr { color: #9fe3ff; font-style: italic; }
+.he-ajuda { display: grid; gap: 4px; padding: 6px; background: #1d120c; border: 1px solid #a8794555; }
+.he-seguir { display: grid; gap: 6px; }
+.he-marcas { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.he-vars { border-top: 1px solid var(--borda); }
+.he-vars summary { cursor: pointer; padding: 5px 8px; font-size: .8rem; text-transform: uppercase; color: var(--destaque); }
+.he-vars-corpo { display: grid; gap: 4px; padding: 0 6px 6px; max-height: 26dvh; overflow-y: auto; }
+.he-var { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, .8fr) minmax(0, .8fr) 22px 46px auto auto; gap: 3px; align-items: center; }
+.he-var input[type=text], .he-var input[type=number] { min-width: 0; font-size: .8rem; padding: 2px 4px; }
+.he-var.cab { font-size: .65rem; color: var(--fraco); text-transform: uppercase; }
+.he-var-valor { font-variant-numeric: tabular-nums; font-size: .8rem; color: #ffd400; overflow: hidden; text-overflow: ellipsis; }
+.he-key-linha.sel { outline: 1px solid #fff; }
+.he-diamante.escolhido { box-shadow: 0 0 0 2px #ffd400; opacity: 1; z-index: 4; }
+.he-transporte { flex-wrap: wrap; }
+.he-tnum { width: 72px; }
+.he-quadro-grade, .hx-quadro.he-com-grade { background-image: linear-gradient(#ffffff14 1px, transparent 1px), linear-gradient(90deg, #ffffff14 1px, transparent 1px), linear-gradient(#ffffff30 1px, transparent 1px), linear-gradient(90deg, #ffffff30 1px, transparent 1px); background-size: 40px 40px, 40px 40px, 160px 160px, 160px 160px; background-position: center; }
+.he-topo select, .he-transporte select, .he-transporte input[type=number], .he-transporte input[type=checkbox], .he-var input[type=checkbox] { width: auto; }
+.he-topo input[type=text] { width: 200px; min-width: 0; }
+.he-topo select { max-width: 200px; }
+.he-transporte input[type=range] { width: auto; min-width: 80px; }
+.he-transporte .dica { flex-basis: 100%; }
+.he-var input[type=checkbox] { margin: 0; justify-self: center; }
+.he-baixo { max-height: 34dvh; }
+.he-transporte .he-tnum { width: 72px; }
+.he-corpo { grid-template-columns: minmax(0, 1fr) 380px; }
+.he-lateral, .he-painel, .he-painel > *, .he-campo { min-width: 0; }
+.he-painel input, .he-painel select, .he-vars select { max-width: 100%; box-sizing: border-box; min-width: 0; }
+.he-painel .he-campo input, .he-painel .he-campo select { width: 100%; }
+.he-prop input { width: 100%; }
+.he-transporte input.he-tnum[type=number] { width: 72px; }

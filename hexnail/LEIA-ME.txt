@@ -29,3 +29,19 @@ COMO FUNCIONA
     o valor é interpolado (linear, suave, acelera, desacelera) ou salta (degrau).
   - Fica-se invulnerável por alguns segundos depois de levar dano. A cena termina com vitória
     quando a duração acaba (e a vida ainda não zerou) ou com derrota se a vida chegar a 0.
+
+
+VARIÁVEIS ALEATÓRIAS E EXPRESSÕES (versão 2 das cenas)
+------------------------------------------------------
+No JSON da cena existe a lista "variaveis": [{ "nome": "sorte", "min": 0, "max": 100, "inteiro": true }].
+Cada variável é sorteada entre min e max (inteiro = só números inteiros; senão com casas decimais) no início de CADA tentativa da cena.
+
+Qualquer valor numérico da cena (x, y, w, h, rot, alpha, vol, dano, ini, fim e o "v" de cada keyframe) pode ser um número OU um texto com uma expressão:
+  $sorte                valor sorteado da variável "sorte"
+  @prego.x              atributo (x y w h rot alpha vol dano ini fim) de outro objeto, no mesmo instante ("@arena.x" = a arena)
+  t                     instante atual da cena (segundos);  pi
+  + - * / % ^ ( )       contas
+  sin cos abs min max round floor ceil sqrt sinal lim(valor, mín, máx)
+Exemplos:  "x": "$sorte * 8 + 200"   |   "y": "@prego.y + 40"   |   "x": "640 + sin(t * 3) * 200"
+O id usado depois do "@" é o campo "id" do objeto (o editor mostra o id de cada objeto).
+Cenas antigas (versão 1) continuam funcionando sem mudanças.

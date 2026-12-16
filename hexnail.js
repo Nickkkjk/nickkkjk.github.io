@@ -29,6 +29,155 @@ const hxEhVideo = (nome) => HX_EXT_VIDEO.includes(hxExt(nome));
 const hxNum = (v, padrao) => (v === '' || v === null || v === undefined || !Number.isFinite(Number(v)) ? padrao : Number(v));
 const hxArquivoSeguro = (a) => typeof a === 'string' && a.length > 0 && a.length < 200 && !a.includes('..') && !/^[a-z]+:|^\/|\\|[?*"<>|\u0000-\u001f]/i.test(a);
 
+/* ---------- Expressões e variáveis ----------
+   Qualquer valor numérico da cena (posição, tamanho, opacidade, keyframes, "aparece em"…) pode ser um número ou uma
+   expressão de texto, como  $sorte * 2 + 100,  @prego.x + 40  ou  640 + sin(t * 3) * 200 :
+     $nome        valor sorteado da variável aleatória "nome" (sorteado de novo a cada tentativa da cena)
+     @id.atributo atributo (x y w h rot alpha vol dano ini fim) de outro objeto da cena no mesmo instante ("arena" = a arena)
+     t            instante atual da cena, em segundos;  pi
+     + - * / % ^ ( )   e as funções sin cos abs min max round floor ceil sqrt sinal lim(valor, mín, máx)  */
+const HX_FUNCOES = {
+  sin: Math.sin, cos: Math.cos, abs: Math.abs, min: Math.min, max: Math.max, round: Math.round, floor: Math.floor, ceil: Math.ceil,
+  sqrt: (a) => Math.sqrt(Math.max(0, a)), sinal: Math.sign, lim: (v, a, b) => Math.min(Math.max(v, Math.min(a, b)), Math.max(a, b)),
+};
+const HX_RESERVADOS = new Set(['t', 'pi', ...Object.keys(HX_FUNCOES)]);
+const HX_PROPS_REF = ['x', 'y', 'w', 'h', 'rot', 'alpha', 'vol', 'dano', 'ini', 'fim'];
+const HX_CTX = { cena: null, vars: {} };
+const HX_CACHE = new Map();
+let HX_PROF = 0;
+
+function hxDefinirCtx(cena, vars) { HX_CTX.cena = cena; HX_CTX.vars = vars || {}; }
+
+/* Sorteia o valor de cada variável aleatória da cena. */
+function hxSortear(cena) {
+  const vars = {};
+  for (const v of cena.variaveis || []) {
+    if (v.inteiro) {
+      const a = Math.ceil(v.min);
+      const b = Math.max(a, Math.floor(v.max));
+      vars[v.nome] = a + Math.floor(Math.random() * (b - a + 1));
+    } else vars[v.nome] = Math.round((v.min + Math.random() * (v.max - v.min)) * 1000) / 1000;
+  }
+  return vars;
+}
+
+function hxParse(src) {
+  const re = /\s*(?:(\d+\.?\d*|\.\d+)|([A-Za-z_]\w*)|([$@])([A-Za-z_]\w*)(?:\.([A-Za-z_]\w*))?|(\S))/y;
+  const tk = [];
+  while (re.lastIndex < src.length) {
+    const ini = re.lastIndex;
+    const m = re.exec(src);
+    if (!m) { if (/^\s*$/.test(src.slice(ini))) break; throw new Error('?'); }
+    tk.push(m);
+  }
+  const refs = [];
+  let p = 0;
+  const op = (c) => tk[p] && tk[p][6] === c;
+  const esperar = (c) => { if (!op(c)) throw new Error('esperava ' + c); p++; };
+  function expr() {
+    let a = termo();
+    while (op('+') || op('-')) { const mais = tk[p++][6] === '+'; const b = termo(); const x = a; a = mais ? (t) => x(t) + b(t) : (t) => x(t) - b(t); }
+    return a;
+  }
+  function termo() {
+    let a = unario();
+    while (op('*') || op('/') || op('%')) {
+      const o = tk[p++][6]; const b = unario(); const x = a;
+      a = o === '*' ? (t) => x(t) * b(t) : o === '/' ? (t) => { const d = b(t); return d ? x(t) / d : 0; } : (t) => { const d = b(t); return d ? x(t) % d : 0; };
+    }
+    return a;
+  }
+  function unario() {
+    if (op('-')) { p++; const a = unario(); return (t) => -a(t); }
+    if (op('+')) { p++; return unario(); }
+    const base = atomo();
+    if (op('^')) { p++; const e = unario(); return (t) => Math.pow(base(t), e(t)); }
+    return base;
+  }
+  function atomo() {
+    const m = tk[p++];
+    if (!m) throw new Error('fim inesperado');
+    if (m[1] !== undefined) { const n = Number(m[1]); return () => n; }
+    if (m[3] === '$') { refs.push({ tipo: 'var', nome: m[4] }); const nome = m[4]; return () => Number(HX_CTX.vars[nome]) || 0; }
+    if (m[3] === '@') {
+      if (!m[5]) throw new Error('falta o atributo');
+      refs.push({ tipo: 'obj', nome: m[4], prop: m[5] });
+      const [nome, prop] = [m[4], m[5]];
+      return (t) => {
+        if (HX_PROF > 30 || !HX_PROPS_REF.includes(prop)) return 0;
+        const it = nome === 'arena' ? HX_CTX.cena?.arena : HX_CTX.cena?.elementos.find((e) => e.id === nome);
+        if (!it) return 0;
+        HX_PROF++;
+        try { return prop === 'ini' ? hxInicio(it) : prop === 'fim' ? hxTermino(it) : hxResolver(hxValor(it, prop, t), t); } finally { HX_PROF--; }
+      };
+    }
+    if (m[2] !== undefined) {
+      const id = m[2];
+      if (op('(')) {
+        p++;
+        const f = HX_FUNCOES[id];
+        if (!f) throw new Error('função desconhecida');
+        const args = [];
+        if (!op(')')) { args.push(expr()); while (op(',')) { p++; args.push(expr()); } }
+        esperar(')');
+        return (t) => { const r = f(...args.map((a) => a(t))); return Number.isFinite(r) ? r : 0; };
+      }
+      if (id === 't') return (t) => t;
+      if (id === 'pi') return () => Math.PI;
+      throw new Error('nome desconhecido (use $ para variáveis e @ para objetos)');
+    }
+    if (m[6] === '(') { const a = expr(); esperar(')'); return a; }
+    throw new Error('símbolo inesperado');
+  }
+  const f = expr();
+  if (p < tk.length) throw new Error('sobrou texto');
+  return { f, refs };
+}
+
+function hxCompilar(src) {
+  if (HX_CACHE.has(src)) return HX_CACHE.get(src);
+  let r = null;
+  try { r = hxParse(src); } catch { r = null; }
+  if (HX_CACHE.size > 3000) HX_CACHE.clear();
+  HX_CACHE.set(src, r);
+  return r;
+}
+
+/* Devolve '' se a expressão é válida na cena atual (HX_CTX), senão a mensagem de erro. */
+function hxValidarExpr(src) {
+  const c = hxCompilar(src);
+  if (!c) return 'Expressão inválida. Exemplos: $sorte * 2 | @prego.x + 40 | 640 + sin(t * 3) * 200';
+  const cena = HX_CTX.cena;
+  for (const r of c.refs) {
+    if (r.tipo === 'var' && !(cena?.variaveis || []).some((v) => v.nome === r.nome)) return `A variável $${r.nome} não existe.`;
+    if (r.tipo === 'obj') {
+      if (r.nome !== 'arena' && !cena?.elementos.some((e) => e.id === r.nome)) return `O objeto @${r.nome} não existe.`;
+      if (!HX_PROPS_REF.includes(r.prop)) return `Atributo "${r.prop}" desconhecido. Use: ${HX_PROPS_REF.join(', ')}.`;
+    }
+  }
+  return '';
+}
+
+const hxResolver = (v, t) => {
+  if (typeof v === 'number') return v;
+  if (typeof v !== 'string') return 0;
+  const c = hxCompilar(v);
+  if (!c) return 0;
+  const r = c.f(t);
+  return Number.isFinite(r) ? r : 0;
+};
+/* Número simples ou expressão (texto válido); senão o padrão. */
+function hxNumX(v, padrao) {
+  if (typeof v === 'string') {
+    const s = v.trim().slice(0, 200);
+    if (s === '') return padrao;
+    if (Number.isFinite(Number(s))) return Number(s);
+    return hxCompilar(s) ? s : padrao;
+  }
+  return hxNum(v, padrao);
+}
+const hxLim = (v, a, b) => (typeof v === 'number' ? limitar(v, a, b) : v);
+
 /* Propriedades que cada tipo de item pode animar. */
 function hxPropsDe(item) {
   if (item.tipo === 'arena') return ['x', 'y', 'w', 'h', 'alpha'];
@@ -43,23 +192,24 @@ function hxNormalizarItem(b, tipo, indice) {
   b = b && typeof b === 'object' ? b : {};
   const arena = tipo === 'arena';
   const item = {
-    id: typeof b.id === 'string' && b.id ? b.id.slice(0, 40) : 'e' + indice,
+    id: typeof b.id === 'string' && b.id ? b.id.replace(/[^A-Za-z0-9_]/g, '_').slice(0, 40) : 'e' + indice,
     nome: String(b.nome || (arena ? 'Arena' : tipo === 'imagem' ? 'Imagem' : tipo === 'hitbox' ? 'Hitbox' : 'Som')).slice(0, 60),
     tipo,
-    x: hxNum(b.x, HX_W / 2),
-    y: hxNum(b.y, HX_H / 2),
-    w: Math.max(1, hxNum(b.w, arena ? 300 : tipo === 'som' ? 0 : 100)),
-    h: Math.max(1, hxNum(b.h, arena ? 300 : tipo === 'som' ? 0 : 100)),
-    rot: hxNum(b.rot, 0),
-    alpha: limitar(hxNum(b.alpha, 1), 0, 1),
-    vol: limitar(hxNum(b.vol, 1), 0, 1),
-    dano: Math.max(0, hxNum(b.dano, 3)),
+    x: hxNumX(b.x, HX_W / 2),
+    y: hxNumX(b.y, HX_H / 2),
+    w: hxLim(hxNumX(b.w, arena ? 300 : tipo === 'som' ? 0 : 100), 1, 1e6),
+    h: hxLim(hxNumX(b.h, arena ? 300 : tipo === 'som' ? 0 : 100), 1, 1e6),
+    rot: hxNumX(b.rot, 0),
+    alpha: hxLim(hxNumX(b.alpha, 1), 0, 1),
+    vol: hxLim(hxNumX(b.vol, 1), 0, 1),
+    dano: hxLim(hxNumX(b.dano, 3), 0, 1e6),
     kf: {},
   };
   if (!arena) {
     item.arquivo = hxArquivoSeguro(b.arquivo) ? b.arquivo : '';
-    item.ini = Math.max(0, hxNum(b.ini, 0));
-    item.fim = Math.max(item.ini, hxNum(b.fim, 9999));
+    item.ini = hxLim(hxNumX(b.ini, 0), 0, 1e6);
+    item.fim = hxLim(hxNumX(b.fim, 9999), 0, 1e6);
+    if (typeof item.ini === 'number' && typeof item.fim === 'number') item.fim = Math.max(item.ini, item.fim);
     item.loop = b.loop === true;
     item.camada = b.camada === 'fundo' ? 'fundo' : 'frente';
     item.hit = tipo === 'som' ? 'nenhuma' : ['nenhuma', 'dano', 'solido'].includes(b.hit) ? b.hit : tipo === 'hitbox' ? 'dano' : 'nenhuma';
@@ -72,7 +222,7 @@ function hxNormalizarItem(b, tipo, indice) {
   for (const [prop, lista] of Object.entries(b.kf && typeof b.kf === 'object' ? b.kf : {})) {
     if (!permitidas.has(prop) || !Array.isArray(lista)) continue;
     item.kf[prop] = lista.slice(0, 500)
-      .map((k) => ({ t: Math.max(0, hxNum(k?.t, 0)), v: hxNum(k?.v, 0), e: Object.hasOwn(HX_FACILIDADES, k?.e) ? k.e : 'linear' }))
+      .map((k) => ({ t: Math.max(0, hxNum(k?.t, 0)), v: hxNumX(k?.v, 0), e: Object.hasOwn(HX_FACILIDADES, k?.e) ? k.e : 'linear' }))
       .sort((a, c) => a.t - c.t);
     if (!item.kf[prop].length) delete item.kf[prop];
   }
@@ -82,7 +232,7 @@ function hxNormalizarItem(b, tipo, indice) {
 function hxNormalizar(bruto) {
   bruto = bruto && typeof bruto === 'object' ? bruto : {};
   const cena = {
-    versao: 1,
+    versao: 2,
     nome: String(bruto.nome || 'Cena sem nome').slice(0, 80),
     descricao: String(bruto.descricao || '').slice(0, 300),
     duracao: limitar(hxNum(bruto.duracao, 20), 1, 600),
@@ -90,9 +240,21 @@ function hxNormalizar(bruto) {
     velocidade: limitar(hxNum(bruto.velocidade, 260), 40, 1200),
     invul: limitar(hxNum(bruto.invul, 1), 0, 10),
     arena: hxNormalizarItem(bruto.arena, 'arena', 0),
+    variaveis: [],
     elementos: [],
   };
-  const usados = new Set();
+  const nomes = new Set(HX_RESERVADOS);
+  (Array.isArray(bruto.variaveis) ? bruto.variaveis : []).slice(0, 40).forEach((v) => {
+    const base = String(v?.nome || 'valor').replace(/[^A-Za-z0-9_]/g, '_').replace(/^(\d)/, '_$1').slice(0, 30) || 'valor';
+    let nome = base;
+    for (let n = 2; nomes.has(nome); n++) nome = base + n;
+    nomes.add(nome);
+    let min = hxNum(v?.min, 0);
+    let max = hxNum(v?.max, 1);
+    if (min > max) [min, max] = [max, min];
+    cena.variaveis.push({ nome, min, max, inteiro: v?.inteiro === true });
+  });
+  const usados = new Set(['arena']);
   (Array.isArray(bruto.elementos) ? bruto.elementos : []).slice(0, 300).forEach((e, i) => {
     if (!['imagem', 'hitbox', 'som'].includes(e?.tipo)) return;
     const item = hxNormalizarItem(e, e.tipo, i + 1);
@@ -105,18 +267,21 @@ function hxNormalizar(bruto) {
 
 function hxValor(item, prop, t) {
   const k = item.kf?.[prop];
-  if (!k?.length) return item[prop];
-  if (t <= k[0].t) return k[0].v;
+  if (!k?.length) return hxResolver(item[prop], t);
+  if (t <= k[0].t) return hxResolver(k[0].v, t);
   for (let i = 0; i < k.length - 1; i++) {
     if (t < k[i + 1].t) {
       const f = (t - k[i].t) / Math.max(1e-9, k[i + 1].t - k[i].t);
-      return k[i].v + (k[i + 1].v - k[i].v) * HX_FACILIDADES[k[i].e || 'linear'](f);
+      const a = hxResolver(k[i].v, t);
+      return a + (hxResolver(k[i + 1].v, t) - a) * HX_FACILIDADES[k[i].e || 'linear'](f);
     }
   }
-  return k[k.length - 1].v;
+  return hxResolver(k[k.length - 1].v, t);
 }
 
-const hxAtivo = (item, t) => item.tipo === 'arena' || (t >= item.ini && t < item.fim);
+const hxInicio = (item) => (item.tipo === 'arena' ? 0 : Math.max(0, hxResolver(item.ini, 0)));
+const hxTermino = (item) => (item.tipo === 'arena' ? Infinity : Math.max(hxInicio(item), hxResolver(item.fim, 0)));
+const hxAtivo = (item, t) => item.tipo === 'arena' || (t >= hxInicio(item) && t < hxTermino(item));
 
 /* ---------- Palco (usado pelo jogo e pelo editor) ---------- */
 
@@ -124,6 +289,7 @@ const hxUrlSegura = (base, arquivo) => base + arquivo.split('/').map(encodeURICo
 
 /* ctx.urlDe(item) devolve o endereço da mídia (ou '' se ainda não existe). */
 function hxMontarPalco(cena, ctx) {
+  if (!ctx.editor) hxDefinirCtx(cena, hxSortear(cena));
   const raiz = el('div', { className: 'hx-palco' });
   const quadro = el('div', { className: 'hx-quadro' });
   raiz.append(quadro);
@@ -187,7 +353,7 @@ function hxAtualizarPalco(palco, t, tocando, seek, volGlobal = 1) {
     if (e.midia) {
       e.midia.volume = limitar(vol, 0, 1);
       const dur = e.midia.duration;
-      const rel = Math.max(0, t - it.ini);
+      const rel = Math.max(0, t - hxInicio(it));
       const alvo = Number.isFinite(dur) && dur > 0 ? (it.loop ? rel % dur : Math.min(rel, dur)) : rel;
       if (!ativo) {
         if (!e.midia.paused) e.midia.pause();
@@ -480,9 +646,10 @@ function hxComecarCena() {
   pausaBtn.className = 'hx-pausa';
   h.palco.quadro.append(alma);
   h.palco.raiz.append(hud, pausaBtn);
+  hxDefinirCtx(c, hxSortear(c)); // sorteia as variáveis aleatórias a cada tentativa
   const ar = c.arena;
   h.jogo = {
-    fase: 'jogando', t: 0, hp: c.vida, x: hxValor(ar, 'x', 0), y: hxValor(ar, 'y', 0), invul: 0.6, alma, centro, dirX: 0, dirY: 0, hud,
+    fase: 'jogando', t: 0, hp: c.vida, x: hxValor(ar, 'x', 0), y: hxValor(ar, 'y', 0), invul: 0.6, alma, centro, dirX: 0, dirY: 0, vx: 0, vy: 0, hud,
     txtVida: hud.querySelector('.hx-vida-txt'), cheia: hud.querySelector('.hx-barra-cheia'), txtTempo: hud.querySelector('.hx-tempo'),
   };
   s.fase = 'hex-jogando';
@@ -506,18 +673,22 @@ function hxPasso(h, dt) {
   const c = h.cena;
   j.t += dt;
   const k = h.teclas;
-  let vx = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
-  let vy = (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0);
-  const norma = Math.hypot(vx, vy);
-  if (norma) {
-    const vel = c.velocidade * (k.has('ShiftLeft') || k.has('ShiftRight') ? 0.4 : 1);
-    vx = (vx / norma) * vel * dt;
-    vy = (vy / norma) * vel * dt;
-  }
-  j.x += vx;
-  j.y += vy;
-  if (norma) { j.dirX += (vx / dt / c.velocidade - j.dirX) * Math.min(1, dt * 18); j.dirY += (vy / dt / c.velocidade - j.dirY) * Math.min(1, dt * 18); }
-  else { j.dirX *= Math.max(0, 1 - dt * 10); j.dirY *= Math.max(0, 1 - dt * 10); }
+  const dx = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
+  const dy = (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0) - (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0);
+  const norma = Math.hypot(dx, dy);
+  const lento = k.has('ShiftLeft') || k.has('ShiftRight');
+  const vel = c.velocidade * (lento ? 0.4 : 1);
+  // Movimento suave: a velocidade acelera e freia de forma exponencial em vez de mudar de uma vez.
+  const alvoX = norma ? (dx / norma) * vel : 0;
+  const alvoY = norma ? (dy / norma) * vel : 0;
+  const f = 1 - Math.exp(-(norma ? 13 : 17) * dt);
+  j.vx += (alvoX - j.vx) * f;
+  j.vy += (alvoY - j.vy) * f;
+  if (!norma && Math.hypot(j.vx, j.vy) < 4) { j.vx = 0; j.vy = 0; }
+  const x0 = j.x;
+  const y0 = j.y;
+  j.x += j.vx * dt;
+  j.y += j.vy * dt;
   const formas = hxFormas(c, j.t);
   for (let volta = 0; volta < 3; volta++) {
     for (const f of formas) {
@@ -527,6 +698,16 @@ function hxPasso(h, dt) {
     }
     hxPrenderNaArena(c, j);
   }
+  if (dt > 0) { // encostou numa parede: perde a velocidade nessa direção (desliza na outra)
+    const rx = j.x - x0;
+    const ry = j.y - y0;
+    if (Math.abs(rx) < Math.abs(j.vx * dt) - 1e-6) j.vx = rx / dt;
+    if (Math.abs(ry) < Math.abs(j.vy * dt) - 1e-6) j.vy = ry / dt;
+  }
+  const rapidez = Math.hypot(j.vx, j.vy);
+  const forca = Math.min(1, rapidez / (c.velocidade * 0.4));
+  j.dirX = rapidez > 1 ? (j.vx / rapidez) * forca : 0;
+  j.dirY = rapidez > 1 ? (j.vy / rapidez) * forca : 0;
   j.invul = Math.max(0, j.invul - dt);
   if (!j.invul) {
     let dano = 0;
