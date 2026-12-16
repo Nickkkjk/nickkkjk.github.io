@@ -471,7 +471,8 @@ function hxComecarCena() {
   const h = s.hex;
   const c = h.cena;
   mgCamada.replaceChildren();
-  const alma = el('div', { className: 'hx-alma' });
+  const centro = el('img', { className: 'hx-alma-centro', src: 'ui/jogadorcentro.png', alt: '' });
+  const alma = el('div', { className: 'hx-alma' }, el('img', { className: 'hx-alma-base', src: 'ui/jogadorbase.png', alt: '' }), centro);
   const hud = el('div', { className: 'hx-hud' },
     el('div', { className: 'hx-vida' }, el('span', { className: 'hx-vida-txt' }), el('div', { className: 'hx-barra' }, el('div', { className: 'hx-barra-cheia' }))),
     el('div', { className: 'hx-tempo' }));
@@ -481,7 +482,7 @@ function hxComecarCena() {
   h.palco.raiz.append(hud, pausaBtn);
   const ar = c.arena;
   h.jogo = {
-    fase: 'jogando', t: 0, hp: c.vida, x: hxValor(ar, 'x', 0), y: hxValor(ar, 'y', 0), invul: 0.6, alma, hud,
+    fase: 'jogando', t: 0, hp: c.vida, x: hxValor(ar, 'x', 0), y: hxValor(ar, 'y', 0), invul: 0.6, alma, centro, dirX: 0, dirY: 0, hud,
     txtVida: hud.querySelector('.hx-vida-txt'), cheia: hud.querySelector('.hx-barra-cheia'), txtTempo: hud.querySelector('.hx-tempo'),
   };
   s.fase = 'hex-jogando';
@@ -515,6 +516,8 @@ function hxPasso(h, dt) {
   }
   j.x += vx;
   j.y += vy;
+  if (norma) { j.dirX += (vx / dt / c.velocidade - j.dirX) * Math.min(1, dt * 18); j.dirY += (vy / dt / c.velocidade - j.dirY) * Math.min(1, dt * 18); }
+  else { j.dirX *= Math.max(0, 1 - dt * 10); j.dirY *= Math.max(0, 1 - dt * 10); }
   const formas = hxFormas(c, j.t);
   for (let volta = 0; volta < 3; volta++) {
     for (const f of formas) {
@@ -553,6 +556,7 @@ function hxDesenhar(h) {
   const j = h.jogo;
   hxAtualizarPalco(h.palco, j.t, j.fase === 'jogando', false, volumeDe('minigames'));
   j.alma.style.transform = `translate(${j.x - HX_RAIO}px, ${j.y - HX_RAIO}px)`;
+  j.centro.style.transform = `translate(${j.dirX * 5.5}px, ${j.dirY * 5.5}px)`;
   j.alma.classList.toggle('piscando', j.invul > 0 && Math.floor(j.invul * 10) % 2 === 0);
   j.txtVida.textContent = `HP ${Math.ceil(j.hp)} / ${h.cena.vida}`;
   j.cheia.style.width = (100 * j.hp) / h.cena.vida + '%';
