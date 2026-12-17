@@ -1,0 +1,6 @@
+# Beatmap do Singing Machine (gerado pelo editor)
+titulo: Touch Fluffy Tail
+artista: Ken Ashcorp
+audio: TouchFluffyTail.mp3
+bpm: 161
+queda: 1.5
