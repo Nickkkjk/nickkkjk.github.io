@@ -1130,3 +1130,6 @@ dialog#editorHex[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) 
 
 /* Desempenho: com um minigame ou editor em tela cheia aberto, a página de trás não é desenhada (tokens animados, grade etc. não gastam processamento). */
 body:has(dialog#minigame[open], dialog#editorHex[open], dialog#editorMapa[open]) > *:not(dialog) { visibility: hidden; }
+
+.pericia-atr { min-width: 3.2ch; text-align: center; font-size: .8rem; color: var(--fraco); text-transform: uppercase; }
+select.pericia-atr { width: auto; padding: 2px 4px; }
