@@ -26,7 +26,7 @@ const PERICIAS_FIXAS = PERICIAS_DEF.map(([nome]) => nome);
 const ABREV_ATRIBUTO = { Força: 'For', Vigor: 'Vig', Agilidade: 'Agi', Carisma: 'Car', Mental: 'Men' };
 /* Atributo somado por uma perícia fixa (null nas perícias criadas pelo jogador). */
 function atributoDaPericia(p) {
-  if (!p.fixa) return null;
+  if (!p.fixa) return ATRIBUTOS.includes(p.atr) ? p.atr : null; // perícia criada pelo jogador: atributo opcional, à escolha
   const def = PERICIAS_DEF.find(([nome]) => nome.toLowerCase() === texto(p.nome).trim().toLowerCase());
   if (!def) return null;
   return def[1] === 'varia' ? (ATRIBUTOS.includes(p.atr) ? p.atr : 'Força') : def[1];
@@ -400,12 +400,12 @@ function normalizar(f = {}) {
     resistencias: textoLivre(f.resistencias),
     fraquezas: textoLivre(f.fraquezas),
     vantagem: limitar(Math.trunc(numero(f.vantagem)), -20, 20),
-    pericias: comFixas(lista(f.pericias)).map((p) => ({
+    pericias: comFixas(lista(f.pericias).filter((p) => !(p.fixa === true && texto(p.nome).trim().toLowerCase() === 'ocultismo'))).map((p) => ({
       ...comId(p),
       treino: limitar(Math.trunc(numero(p.treino)), 0, 3),
       bonus: numero(p.bonus),
       fixa: p.fixa === true,
-      atr: ATRIBUTOS.includes(p.atr) ? p.atr : 'Força',
+      atr: ATRIBUTOS.includes(p.atr) ? p.atr : '',
     })),
     pesoMax: Math.max(0, numero(f.pesoMax, 10)),
     experiencia: Math.max(0, Math.trunc(numero(f.experiencia))),
@@ -1036,10 +1036,11 @@ function renderPericias() {
 
     const atr = atributoDaPericia(p);
     let etiquetaAtr = null;
-    if (atr && p.nome === 'Arma') {
-      etiquetaAtr = el('select', { className: 'pericia-atr', ariaLabel: 'Atributo da perícia Arma', title: 'Atributo somado a esta perícia' },
+    if (!p.fixa || (atr && p.nome === 'Arma')) { // Arma e perícias próprias deixam escolher o atributo
+      etiquetaAtr = el('select', { className: 'pericia-atr', ariaLabel: 'Atributo da perícia', title: 'Atributo somado a esta perícia' },
+        ...(p.fixa ? [] : [el('option', { value: '' }, '—')]),
         ...ATRIBUTOS.map((a) => el('option', { value: a }, ABREV_ATRIBUTO[a])));
-      etiquetaAtr.value = atr;
+      etiquetaAtr.value = atr || '';
       etiquetaAtr.addEventListener('change', () => { p.atr = etiquetaAtr.value; atualizar(); salvar(); });
     } else if (atr) {
       etiquetaAtr = el('span', { className: 'pericia-atr', title: `Soma ${atr}` }, ABREV_ATRIBUTO[atr]);
@@ -2546,6 +2547,7 @@ $('#formPericia').addEventListener('submit', (e) => {
     nome,
     treino: Number(campos.treino.value),
     bonus: numero(campos.bonus.value),
+    atr: ATRIBUTOS.includes(campos.atr.value) ? campos.atr.value : '',
     fixa: false,
   });
   e.target.reset();
