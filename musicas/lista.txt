@@ -1,4 +1,5 @@
 # Uma música por linha:  pasta/beatmap.txt | Nome | Artista | Dificuldade
 # Linhas começadas por # são ignoradas.
-Wildfire/Wildfire.txt | Wildfire | HOYO-MIX | Díficil
+Wildfire/Wildfire.txt | Wildfire | HOYO-MIX | Difícil
 BOX15/BOX15.txt | BOX 15 | Masafumi Takada | Desesperador
+TouchFluffyTail/TouchFluffyTail.txt | Touch Fluffy Tail | Ken Ashcorp | Difícil
