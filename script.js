@@ -2949,9 +2949,9 @@ function blocoCombate(combate) {
     ...(admin ? [
       el('button', {
         type: 'button', disabled: !ordem.length || (combate.rodada <= 1 && faseDe(combate) === 'preparacao' && combate.turno <= 0),
-        onclick: () => turnoAnterior(combate),
+        className: 'seta-esq', onclick: () => turnoAnterior(combate),
       }, 'Turno anterior'),
-      el('button', { type: 'button', className: 'primario', disabled: !ordem.length, onclick: () => proximoTurno(combate) }, 'Próximo turno'),
+      el('button', { type: 'button', className: 'primario seta-dir', disabled: !ordem.length, onclick: () => proximoTurno(combate) }, 'Próximo turno'),
       el('button', {
         type: 'button',
         onclick: async () => { if (await confirmar('Voltar para a rodada 1, Preparação, turno 1?', 'Reiniciar')) mudarCombate(combate, { rodada: 1, turno: 0, fase: 'preparacao' }); },

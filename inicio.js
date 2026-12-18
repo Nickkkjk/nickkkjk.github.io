@@ -1186,10 +1186,10 @@ function desenharGrade(v, W, H) {
   const hy = limitar(horizonte, -2000, 4000);
   const ceu = c.createLinearGradient(0, hy - H * 0.6, 0, hy);
   ceu.addColorStop(0, '#060203');
-  ceu.addColorStop(1, '#2b0b10');
+  ceu.addColorStop(1, '#241a0e');
   c.fillStyle = ceu;
   c.fillRect(0, 0, W, Math.max(0, hy));
-  c.fillStyle = '#0d0507';
+  c.fillStyle = '#0b0a09';
   c.fillRect(0, Math.max(0, hy), W, H);
 
   const perto = 0.3;
@@ -1209,28 +1209,28 @@ function desenharGrade(v, W, H) {
   // grade distante, mais fraca
   c.beginPath();
   for (let i = -EXT; i <= EXT; i += 2) { reta(i, -EXT, i, EXT); reta(-EXT, i, EXT, i); }
-  c.strokeStyle = 'rgba(110, 10, 18, .38)';
+  c.strokeStyle = 'rgba(125, 100, 60, .34)';
   c.lineWidth = 1;
   c.stroke();
   // arena
   c.save();
-  c.shadowColor = '#b00014';
+  c.shadowColor = '#b88a3c';
   c.shadowBlur = 6;
   c.beginPath();
   for (let i = -hw; i <= hw; i += 1) if (i % 4) reta(i, -hd, i, hd);
   for (let i = -hd; i <= hd; i += 1) if (i % 4) reta(-hw, i, hw, i);
-  c.strokeStyle = 'rgba(140, 14, 24, .9)';
+  c.strokeStyle = 'rgba(165, 130, 72, .85)';
   c.lineWidth = 1.3;
   c.stroke();
   c.beginPath();
   for (let i = -hw; i <= hw; i += 4) reta(i, -hd, i, hd);
   for (let i = -hd; i <= hd; i += 5) reta(-hw, i, hw, i);
-  c.strokeStyle = 'rgba(190, 22, 34, .95)';
+  c.strokeStyle = 'rgba(222, 189, 128, .95)';
   c.lineWidth = 2.2;
   c.stroke();
   c.beginPath();
   reta(-hw, -hd, hw, -hd); reta(hw, -hd, hw, hd); reta(hw, hd, -hw, hd); reta(-hw, hd, -hw, -hd);
-  c.strokeStyle = '#e0303c';
+  c.strokeStyle = '#d9b36a';
   c.lineWidth = 3;
   c.shadowBlur = 14;
   c.stroke();
@@ -1238,8 +1238,8 @@ function desenharGrade(v, W, H) {
   // neblina: o que está longe some no horizonte
   const fim = Math.max(80, (H - horizonte) * 0.55);
   const nevoa = c.createLinearGradient(0, horizonte - 6, 0, horizonte + fim);
-  nevoa.addColorStop(0, '#2b0b10');
-  nevoa.addColorStop(1, 'rgba(43, 11, 16, 0)');
+  nevoa.addColorStop(0, '#241a0e');
+  nevoa.addColorStop(1, 'rgba(36, 26, 14, 0)');
   c.fillStyle = nevoa;
   c.fillRect(0, 0, W, H);
 }

@@ -211,7 +211,7 @@ body.na-lista .menu .so-ficha { display: none; }
 }
 
 /* ---------- Cena ---------- */
-.cena-palco { position: relative; width: 100%; aspect-ratio: 2 / 1; margin-top: 8px; overflow: hidden; background: #0d0507; cursor: grab; border: 1px solid #8a653f; touch-action: none; user-select: none; }
+.cena-palco { position: relative; width: 100%; aspect-ratio: 2 / 1; margin-top: 8px; overflow: hidden; background: #0b0a09; cursor: grab; border: 1px solid #8a653f; touch-action: none; user-select: none; }
 .cena-vazia { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; text-align: center; padding: 0 12px; pointer-events: none; }
 .token { position: absolute; left: 0; top: 0; width: 0; height: 0; touch-action: none; }
 .token .corpo { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; cursor: grab; pointer-events: auto; }
@@ -1133,3 +1133,120 @@ body:has(dialog#minigame[open], dialog#editorHex[open], dialog#editorMapa[open])
 
 .pericia-atr { min-width: 3.2ch; text-align: center; font-size: .8rem; color: var(--fraco); text-transform: uppercase; }
 select.pericia-atr { width: auto; padding: 2px 4px; }
+
+
+/* =====================================================================
+   Tema "Limbo & Ruina": biblioteca sombria, moldura dourada e pergaminho
+   ===================================================================== */
+:root {
+  --fundo: #070708;
+  --painel: #12100f;
+  --campo: #1b1815;
+  --borda: #6d5b3f;
+  --texto: #ece5d6;
+  --fraco: #a99d86;
+  --destaque: #dcbb7d;
+  --serifa: "Cinzel", Georgia, "Times New Roman", serif;
+  --pergaminho: #d5cfc7;
+  --tinta: #2c2012;
+}
+html { background: #060607; }
+body { background: transparent; }
+body::before, body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+body::before { background: radial-gradient(ellipse at 50% 35%, #0000 0, #050506d0 100%), linear-gradient(#08080acc, #060607ee), url("ui/Fundo.webp") center / cover no-repeat; }
+body::after { background: url("ui/TextoLateral.webp") center / 100% 100% no-repeat; opacity: .3; }
+
+h1, h2, h3 { font-family: var(--serifa); letter-spacing: .06em; font-weight: 700; }
+h2 { color: #f4e6c4; }
+.abas button, .quadro strong { font-family: var(--titulo); }
+
+/* Botões e campos */
+button:not(.primario) { background: linear-gradient(#27231e, #15120f); border-color: #6d5b3f; }
+button:not(.primario):hover { border-color: var(--destaque); background: linear-gradient(#322c24, #1b1713); }
+button.primario, .cartao button.primario { background: linear-gradient(#ecd093, #b18f52); border-color: #f3e2b9; color: #1b1409; }
+input, select, textarea { background-color: #181512; border-color: #5b4c35; }
+select { appearance: none; padding-right: 28px; background-image: url("ui/SetaBaixo.webp"); background-repeat: no-repeat; background-position: right 9px center; background-size: 11px auto; }
+summary::before { content: ""; width: 10px; height: 11px; background: url("ui/SetaDireita.webp") center / contain no-repeat; vertical-align: -1px; }
+button.mover { font-size: 0; width: 30px; padding: 0; background: linear-gradient(#27231e, #15120f) center / auto 0 no-repeat; }
+button.mover::after { content: ""; display: block; height: 13px; margin: auto; background: center / contain no-repeat; }
+button.mover[title="Mover para cima"]::after { background-image: url("ui/SetaCima.webp"); }
+button.mover[title="Mover para baixo"]::after { background-image: url("ui/SetaBaixo.webp"); }
+button.seta-esq::before, button.seta-dir::after { content: ""; display: inline-block; width: 10px; height: 11px; background: center / contain no-repeat; vertical-align: -1px; }
+button.seta-esq::before { background-image: url("ui/SetaEsquerda.webp"); margin-right: 7px; }
+button.seta-dir::after { background-image: url("ui/SetaDireita.webp"); margin-left: 7px; filter: brightness(.25) sepia(1); }
+
+/* Painéis: vidro escuro, filete dourado e cantos ornamentados */
+.painel { position: relative; border: 1px solid #7b6948; border-image: none; border-radius: 0; padding: 14px; background: linear-gradient(#171412e6, #0c0b0aee); box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #ffffff0b, 0 10px 30px #000b; }
+.painel::before, .painel::after, .cartao::before { content: ""; position: absolute; width: min(48%, 200px); pointer-events: none; background: no-repeat / contain; opacity: .8; }
+.painel::before { left: -2px; top: -2px; aspect-ratio: 603 / 429; background-image: url("ui/CantoSupEsq.webp"); background-position: left top; }
+.painel::after { right: -2px; bottom: -2px; aspect-ratio: 579 / 494; background-image: url("ui/CantoInfDir.webp"); background-position: right bottom; }
+.painel h2 { padding: 4px 30px; margin-bottom: 10px; background: url("ui/Label_UI.webp") center / 100% 100% no-repeat; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
+.painel h2, .painel h3 { position: relative; z-index: 1; }
+
+.cartao { position: relative; border: 1px solid #6d5b3f; border-image: none; padding: 10px; background: linear-gradient(#1a1714e8, #100e0cee); box-shadow: 0 0 0 1px #000, 0 4px 14px #0009; }
+.cartao::before { left: -1px; top: -1px; width: min(42%, 120px); aspect-ratio: 603 / 429; background-image: url("ui/CantoSupEsq.webp"); background-position: left top; opacity: .55; }
+.cartao.corrosao { filter: drop-shadow(0 0 6px var(--perigo)); }
+
+/* Janelas: moldura ornamentada inteira */
+dialog, .rolagem { border: 28px solid transparent; border-image: url("ui/Moldura.webp") 125 / 28px stretch; background: #100e0d; background-clip: border-box; color: var(--texto); }
+dialog.menu { border: 0; border-image: none; border-right: 1px solid #8d7753; background: linear-gradient(#141210, #0a0908); box-shadow: 8px 0 30px #000c; }
+dialog#minigame, dialog#editorHex, dialog#editorMapa { border-image: none; }
+dialog::backdrop { background: rgba(4, 4, 5, .82); }
+.membro, .conta, .overlay-obs { border: 1px solid #6d5b3f; border-image: none; background: #15120fcc; }
+.membro { padding: 6px 8px; }
+.membro.meu { filter: none; border-color: var(--destaque); box-shadow: 0 0 8px #dcbb7d44; }
+.membro.atual { filter: none; border-color: var(--destaque); box-shadow: 0 0 12px #dcbb7d66; }
+
+/* Cabeçalho do site */
+.marca { position: relative; background: linear-gradient(#0f0d0c, #181411); border: 0; border-bottom: 1px solid #8d7753; min-height: 76px; box-shadow: 0 6px 24px #000c; }
+.marca::after { content: ""; position: absolute; left: 0; right: 0; bottom: -13px; height: 23px; background: url("ui/Divisor1.webp") center / auto 23px no-repeat; pointer-events: none; z-index: 1; }
+.marca img { width: 44px; height: 50px; object-fit: contain; filter: drop-shadow(0 0 8px #dcbb7d66); }
+.marca h1 { color: #f4e6c4; font-size: 1.7rem; letter-spacing: .2em; text-transform: uppercase; text-shadow: 0 2px 10px #000; }
+.layout, .fichas { margin-top: 16px; }
+.portao .painel h1 { font-size: 1.7rem; letter-spacing: .2em; text-transform: uppercase; }
+.portao .painel { background: radial-gradient(circle at 50% 30%, #0000 0, #0a0908f2 75%), url("ui/Redemoinho.webp") center / 120% no-repeat, #0e0c0b; padding: 26px 20px; }
+.logo-portao { width: 96px; filter: drop-shadow(0 0 14px #dcbb7d77); }
+
+/* Abas: a ativa vira pergaminho */
+.abas button { border-width: 0 0 2px; border-color: #4d4028; background: transparent; color: var(--fraco); }
+.abas button:hover { color: var(--destaque); background: #ffffff08; }
+.abas button[aria-selected="true"] { background: url("ui/Background_UI_3.webp") center / 100% 100% no-repeat; color: var(--tinta); border-color: var(--destaque); text-shadow: 0 1px 0 #fff6; }
+
+/* Atributos em hexágonos */
+.atributos { gap: 4px 6px; }
+.atributos .quadro { aspect-ratio: 276 / 289; padding: 0 14%; align-content: center; background: url("ui/Hexagono.webp") center / contain no-repeat; border: 0; border-radius: 0; }
+.atributos .quadro strong { font-size: 1.7rem; color: #f4e6c4; }
+.atributos .quadro span { font-size: .7rem; letter-spacing: .04em; }
+#deslocamento .quadro, .quadro { background: linear-gradient(#1f1b17, #100e0c); border-color: #7b6948; }
+.atributos .quadro { background: url("ui/Hexagono.webp") center / contain no-repeat; border: 0; }
+.moldura-item { aspect-ratio: 1; }
+
+/* Divisórias */
+.divisoria { border: 0; padding-bottom: 28px; background: url("ui/Divisor1.webp") center bottom / auto 23px no-repeat; }
+hr { border: 0; height: 23px; margin: 10px 0; background: url("ui/Divisor1.webp") center / auto 23px no-repeat; }
+.pericia { border-top-color: #3d3324; }
+.contador-turno { background: url("ui/Background_UI_3.webp") center / 100% 100% no-repeat; color: var(--tinta); border: 0; text-shadow: 0 1px 0 #fff6; }
+.contador-turno button:not(.primario) { color: var(--texto); }
+.ficha-cab { border-color: #7b6948; }
+.item-ficha .avatar, .retrato { border-color: #b59a62; box-shadow: 0 0 12px #000a; }
+
+/* Menu, status, abas internas */
+#status { background: #070708e6; border-color: #6d5b3f; }
+
+/* Cena da tela inicial e tela de carregamento */
+.cena-palco { background: #0a0a0b; border-color: #7b6948; }
+.carregando-quadro::before { content: ""; position: absolute; left: 7%; top: 50%; width: min(46vw, 62vh); aspect-ratio: 1; margin-top: calc(min(46vw, 62vh) / -2); background: url("ui/Anel.webp") center / contain no-repeat; animation: girar-anel 26s linear infinite; opacity: .95; }
+@keyframes girar-anel { to { transform: rotate(360deg); } }
+.carregando-dica strong, .carregando-barra span { color: var(--destaque); font-family: var(--serifa); letter-spacing: .12em; }
+.carregando-dica p { color: #e9dfc8; }
+.carregando-barra div { border-color: #8d7753; }
+.carregando-barra i { background: #e6c887; box-shadow: 0 0 6px #dcbb7d; }
+@media (prefers-reduced-motion: reduce) { .carregando-quadro::before { animation: none; } }
+
+/* Ajustes finos do tema */
+.painel::before, .painel::after { width: min(26%, 96px); opacity: .55; }
+.cartao::before { width: min(24%, 70px); opacity: .45; }
+select.pericia-atr { padding-right: 4px; background-image: none; }
+.painel h2 { color: var(--tinta); text-shadow: 0 1px 0 #fff8; }
+body::before { background: radial-gradient(ellipse at 50% 35%, #0000 0, #050506b0 100%), linear-gradient(#08080a88, #060607cc), url("ui/Fundo.webp") center / cover no-repeat; }
+.cena-palco { background: #0b0a09; }
