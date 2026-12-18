@@ -27,3 +27,10 @@
 #resumo span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 1rem; text-transform: uppercase; color: var(--fraco); }
 #resumo span:empty { display: none; }
 #tempo.curto strong { color: #ff8a80; }
+
+/* Tema Limbo & Ruina */
+.jogador { border-left-color: #6d5b3f; }
+.jogador.foco { background: linear-gradient(90deg, #6f5420f2, #1f170bf2); box-shadow: 0 0 1rem #dcbb7d88; }
+#resumo .caixa { border-right-color: #8d7753; }
+#resumo strong { font-family: var(--serifa); }
+#palco h1 { font-family: var(--serifa); color: #f4e6c4; letter-spacing: .2em; }

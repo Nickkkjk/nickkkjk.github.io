@@ -75,3 +75,21 @@ body { margin: 0; overflow: hidden; background: transparent; color: var(--texto)
 #amostra .efeito strong { color: #ff9d5c; }
 #amostra .moeda-atual.troca { animation: troca-moeda .35s ease-out; }
 @keyframes troca-moeda { from { opacity: 0; transform: translateX(-.6rem); } }
+
+/* Tema Limbo & Ruina */
+:root { --ouro: #dcbb7d; --serifa: "Cinzel", Georgia, serif; --tinta: #2c2012; }
+#iniciativa h2, #mao h2, #pecados h2, #jogadores h2 { font-family: var(--serifa); font-weight: 700; color: var(--tinta); text-shadow: 0 .06rem 0 #fff8; padding-top: .3rem; padding-bottom: .3rem; }
+.linha, #pecados .recurso, .carta, #amostra, .jogador, #resumo .caixa { background: linear-gradient(90deg, #14110fe6, #0b0a09d9); }
+.linha { border-left-color: #6d5b3f; box-shadow: inset 0 0 0 .06rem #ffffff0d; }
+.linha .ini, .jogador .pos { border-color: #8d7753; background: #060606cc; font-family: var(--serifa); }
+.linha.atual { background: linear-gradient(90deg, #6f5420f2, #1f170bf2); box-shadow: 0 0 1.2rem #dcbb7d88; }
+.carta { border-color: #8d7753; box-shadow: inset 0 0 0 .08rem #000, inset 0 0 0 .16rem #ffffff12; }
+.carta strong { font-family: var(--serifa); }
+#pecados .recurso { border-right-color: #8d7753; }
+#amostra { border-color: #8d7753; box-shadow: inset 0 0 0 .08rem #000, 0 0 1.5rem #000c; }
+#amostra .moeda-atual { border-top-color: #6d5b3f; }
+#rodada { border-color: var(--ouro); background: linear-gradient(90deg, #0000, #0b0a09f2 20%, #0b0a09f2 80%, #0000); }
+#rodada strong { font-family: var(--serifa); }
+#rodada::before, #rodada::after { content: ""; position: absolute; left: 50%; width: 15rem; height: 1.6rem; transform: translateX(-50%); background: url("ui/Divisor1.webp") center / contain no-repeat; }
+#rodada::before { top: -.9rem; } #rodada::after { bottom: -.9rem; transform: translateX(-50%) scaleY(-1); }
+.res { border-color: var(--ouro); }
