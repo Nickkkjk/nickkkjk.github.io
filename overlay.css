@@ -93,3 +93,7 @@ body { margin: 0; overflow: hidden; background: transparent; color: var(--texto)
 #rodada::before, #rodada::after { content: ""; position: absolute; left: 50%; width: 15rem; height: 1.6rem; transform: translateX(-50%); background: url("ui/Divisor1.webp") center / contain no-repeat; }
 #rodada::before { top: -.9rem; } #rodada::after { bottom: -.9rem; transform: translateX(-50%) scaleY(-1); }
 .res { border-color: var(--ouro); }
+
+/* Títulos sem faixa */
+#iniciativa h2, #mao h2, #pecados h2, #jogadores h2 { background: linear-gradient(90deg, #d6b573, #d6b57388 70%, transparent) left bottom / 100% .08rem no-repeat; color: #f0dca8; text-shadow: 0 .1rem .25rem #000; padding: .1rem 1.4rem .35rem 0; text-align: left; }
+#mao h2 { text-align: center; padding-left: 1.4rem; background: linear-gradient(90deg, transparent, #d6b573 30%, #d6b573 70%, transparent) center bottom / 100% .08rem no-repeat; }

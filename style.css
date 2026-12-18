@@ -1250,3 +1250,14 @@ select.pericia-atr { padding-right: 4px; background-image: none; }
 .painel h2 { color: var(--tinta); text-shadow: 0 1px 0 #fff8; }
 body::before { background: radial-gradient(ellipse at 50% 35%, #0000 0, #050506b0 100%), linear-gradient(#08080a88, #060607cc), url("ui/Fundo.webp") center / cover no-repeat; }
 .cena-palco { background: #0b0a09; }
+
+/* ---- Revisão: títulos, cantos e tela de carregamento ---- */
+.painel::before, .painel::after, .cartao::before { background-size: 100% 100%; background-repeat: no-repeat; opacity: .9; }
+.painel::before { left: -1px; top: -1px; width: 110px; aspect-ratio: 330 / 240; }
+.painel::after { right: -1px; bottom: -1px; width: 110px; aspect-ratio: 330 / 250; }
+.cartao::before { left: -1px; top: -1px; width: 56px; aspect-ratio: 330 / 240; opacity: .75; }
+.painel > h2:first-child, .painel h2 { display: inline-block; max-width: 100%; margin: 0 0 12px; padding: 0 36px 7px 0; background: linear-gradient(90deg, #d6b573, #d6b57388 65%, transparent) left bottom / 100% 1px no-repeat; color: #f0dca8; font-size: 1.1rem; letter-spacing: .12em; text-transform: uppercase; text-shadow: 0 1px 3px #000; }
+.painel h2::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 9px 2px 0; background: #d6b573; transform: rotate(45deg); box-shadow: 0 0 6px #d6b57388; }
+.combate > .cabecalho h3 { background: linear-gradient(90deg, #d6b573, #d6b57388 65%, transparent) left bottom / 100% 1px no-repeat; padding: 0 30px 6px 0; color: #f0dca8; letter-spacing: .1em; text-transform: uppercase; }
+.carregando-quadro { background: linear-gradient(90deg, transparent 50%, #050505b3 68%, #050505e6 84%), url("ui/Loading_Screen.webp") center / cover no-repeat; }
+.carregando-quadro::before { content: none; }
