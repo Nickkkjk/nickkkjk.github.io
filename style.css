@@ -1267,5 +1267,8 @@ body::before { background: radial-gradient(ellipse at 50% 35%, #0000 0, #050506b
 .btn-menu { top: 30px; left: 15px; width: 38px; height: 40px; z-index: 6; border: 0; background: transparent !important; color: #f0dca8; font-size: 1.4rem; box-shadow: none; text-shadow: 0 0 8px #dcbb77aa; }
 .btn-menu:hover { color: #fff; }
 .layout, .fichas { padding-top: 72px; }
-.divisoria, hr { background-image: url("ui/LinhasBrilho.webp"); background-size: min(100%, 553px) 67px; background-position: center; height: 40px; padding: 0; margin: 4px 0; }
 .painel h2 { background: url("ui/LinhasBrilho.webp") left bottom / 100% 1.6em no-repeat; padding-bottom: 12px; }
+
+/* Correção: .divisoria é um contêiner (altura automática); só o hr tem altura fixa */
+.divisoria { height: auto; margin: 12px 0 0; padding: 0 0 34px; border: 0; background: url("ui/LinhasBrilho.webp") center bottom / min(100%, 553px) 40px no-repeat; }
+hr { border: 0; height: 40px; margin: 4px 0; padding: 0; background: url("ui/LinhasBrilho.webp") center / min(100%, 553px) 67px no-repeat; }
