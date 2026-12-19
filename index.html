@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Cinzel:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=86">
+  <link rel="stylesheet" href="style.css?v=87">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -163,12 +163,12 @@
 
   <div class="layout">
     <aside class="lateral">
-      <section class="painel">
+      <section class="painel perfil">
         <div id="retrato" class="retrato-clicavel" role="button" tabindex="0" title="Personalizar foto, token e gênero" aria-label="Personalizar personagem"></div>
-        <label class="campo">Nome do personagem
+        <label class="campo perfil-nome">Nome do personagem
           <input type="text" id="nome">
         </label>
-        <div class="duplo">
+        <div class="duplo perfil-nivel">
           <label class="campo">Nível
             <input type="number" id="nivel" min="1" max="999" step="1">
           </label>
@@ -176,39 +176,50 @@
             <input type="number" id="experiencia" min="0" step="1">
           </label>
         </div>
-        <label class="campo so-criatura">Nível de Risco
+        <label class="campo so-criatura perfil-risco">Nível de Risco
           <select id="risco"><option>Nenhum</option><option>Zayin</option><option>Teth</option><option>He</option><option>Waw</option><option>Aleph</option></select>
         </label>
       </section>
 
-      <section class="painel">
-        <div class="cabecalho titulo-painel">
-          <h2>Atributos</h2>
-          <button type="button" class="editar" data-editar="atributos">✎ Editar</button>
+      <section class="painel lateral-abas">
+        <div class="abas-lateral" role="tablist" aria-label="Painel do personagem">
+          <button type="button" role="tab" data-lat="status" aria-selected="true">Status</button>
+          <button type="button" role="tab" data-lat="atributos" aria-selected="false">Atributos</button>
+          <button type="button" role="tab" data-lat="resistencias" aria-selected="false">Resistências</button>
         </div>
-        <div id="atributos" class="atributos"></div>
-      </section>
 
-      <section class="painel">
-        <div class="cabecalho titulo-painel">
-          <h2>Status</h2>
-          <button type="button" class="editar" data-editar="status">✎ Editar</button>
+        <div class="lat-aba" id="lat-status">
+          <div id="palcoStatus" class="palco-status"></div>
+          <div class="cabecalho titulo-painel">
+            <label class="campo altura-campo">Altura (cm)
+              <input type="number" id="altura" min="30" max="300" step="1">
+            </label>
+            <button type="button" class="editar" data-editar="status">✎ Editar</button>
+          </div>
+          <div id="barras"></div>
         </div>
-        <div id="barras"></div>
-      </section>
 
-      <section class="painel">
-        <div class="cabecalho titulo-painel">
-          <h2>Combate</h2>
-          <button type="button" class="editar" data-editar="deslocamento">✎ Editar</button>
+        <div class="lat-aba" id="lat-atributos" hidden>
+          <div class="cabecalho titulo-painel">
+            <h3>Atributos</h3>
+            <button type="button" class="editar" data-editar="atributos">✎ Editar</button>
+          </div>
+          <div id="atributos" class="atributos"></div>
+          <div class="cabecalho titulo-painel">
+            <h3>Combate</h3>
+            <button type="button" class="editar" data-editar="deslocamento">✎ Editar</button>
+          </div>
+          <div id="deslocamento"></div>
         </div>
-        <div id="deslocamento"></div>
 
-        <h3>Resistências</h3>
-        <div id="resistencias" class="texto-lateral"></div>
-
-        <h3>Fraquezas</h3>
-        <div id="fraquezas" class="texto-lateral"></div>
+        <div class="lat-aba" id="lat-resistencias" hidden>
+          <h3>Resistências físicas</h3>
+          <div id="resFisicas" class="res-fisicas"></div>
+          <h3>Outras resistências</h3>
+          <div id="resistencias" class="texto-lateral"></div>
+          <h3>Fraquezas</h3>
+          <div id="fraquezas" class="texto-lateral"></div>
+        </div>
       </section>
 
       <section class="painel">
@@ -435,13 +446,13 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=86"></script>
-  <script src="inicio.js?v=86"></script>
-  <script src="minigames.js?v=86"></script>
-  <script src="editor-mapas.js?v=86"></script>
-  <script src="hexnail.js?v=86"></script>
-  <script src="hexnail-editor.js?v=86"></script>
-  <script src="qte.js?v=86"></script>
-  <script type="module" src="nuvem.js?v=86"></script>
+  <script src="script.js?v=87"></script>
+  <script src="inicio.js?v=87"></script>
+  <script src="minigames.js?v=87"></script>
+  <script src="editor-mapas.js?v=87"></script>
+  <script src="hexnail.js?v=87"></script>
+  <script src="hexnail-editor.js?v=87"></script>
+  <script src="qte.js?v=87"></script>
+  <script type="module" src="nuvem.js?v=87"></script>
 </body>
 </html>

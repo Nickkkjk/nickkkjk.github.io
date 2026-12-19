@@ -2,6 +2,11 @@
 
 const CHAVE = 'fichas-rpg-v1';
 const ATRIBUTOS = ['Força', 'Vigor', 'Agilidade', 'Carisma', 'Mental'];
+const RES_FISICAS = { corte: ['Corte', 'Slash'], contundente: ['Contundente', 'Blunt'], perfuracao: ['Perfuração', 'Pierce'] };
+const ESTADOS_RES = ['normal', 'fatal', 'ineficaz'];
+const ROTULO_RES = { normal: 'Normal', fatal: 'Fatal', ineficaz: 'Ineficaz' };
+const ARQUIVO_RES = { normal: 'Normal', fatal: 'Fatal', ineficaz: 'Ineffective' };
+const ESCALA_ALTURA = 220; // cm que a régua do Status mostra
 const BARRAS = [['vida', 'Vida'], ['sanidade', 'Sanidade']];
 const SANIDADE_MIN = -45; // a Sanidade é um valor fixo entre -45 e 45 (não tem fórmula nem máximo editável)
 const SANIDADE_MAX = 45;
@@ -10,6 +15,7 @@ const CLASSES_PRESENTE = ['Zayin', 'Teth', 'He', 'Waw', 'Aleph', 'Especial'];
 const GENEROS = ['Masculino', 'Feminino', 'Outro'];
 const FUNCOES_ITEM = ['Acessório', 'Traje', 'Vestimenta', 'Modificação Corporal', 'Arma', 'Item Operacional', 'Varia'];
 const FUNCOES_EQUIPAVEIS = ['Acessório', 'Traje', 'Vestimenta', 'Modificação Corporal', 'Arma']; // ganham caixa de equipar
+const COM_GRAU = ['Arma', 'Modificação Corporal']; // itens que têm o campo Grau
 const FUNCOES_COM_MEMBRO = ['Acessório', 'Vestimenta', 'Modificação Corporal'];
 const MEMBROS_EQUIPAMENTO = ['Cabeça', 'Torso', 'Braço Direito', 'Braço Esquerdo', 'Perna Direita', 'Perna Esquerda', 'Cintura', 'Pé Direito', 'Pé Esquerdo', 'Mão Direita', 'Mão Esquerda'];
 const MEMBROS_TODOS = [...MEMBROS_EQUIPAMENTO, 'Cérebro', 'Ouvido Direito', 'Ouvido Esquerdo', 'Olho Direito', 'Olho Esquerdo', 'Boca', 'Coração', 'Pulmões', 'Esqueleto', 'Sistema Nervoso'];
@@ -397,6 +403,8 @@ function normalizar(f = {}) {
     token: idImagem(f.token),
     deslocamento: numero(f.deslocamento),
     pontosAcao: Math.max(0, Math.trunc(numero(f.pontosAcao, 4))),
+    altura: limitar(Math.round(numero(f.altura, 175)), 30, 300),
+    resFisicas: Object.fromEntries(Object.keys(RES_FISICAS).map((k) => [k, ESTADOS_RES.includes(f.resFisicas?.[k]) ? f.resFisicas[k] : 'normal'])),
     resistencias: textoLivre(f.resistencias),
     fraquezas: textoLivre(f.fraquezas),
     vantagem: limitar(Math.trunc(numero(f.vantagem)), -20, 20),
@@ -413,7 +421,7 @@ function normalizar(f = {}) {
     itens: lista(criatura ? null : f.itens).map((i) => ({
       ...descritivo(i),
       peso: Math.max(0, numero(i.peso, 1)),
-      grau: i.funcao === 'Arma' ? Math.trunc(numero(i.grau)) : 0,
+      grau: COM_GRAU.includes(i.funcao) ? Math.trunc(numero(i.grau)) : 0,
       imagem: idImagem(i.imagem),
       funcao: FUNCOES_ITEM.includes(i.funcao) ? i.funcao : 'Item Operacional',
       membro: FUNCOES_COM_MEMBRO.includes(i.funcao) && membrosDa(i.funcao).includes(i.membro) ? i.membro : '',
@@ -541,6 +549,7 @@ function gravar() {
 
 /* Salvamento automático, chamado após qualquer alteração. */
 function salvar() {
+  if (typeof atualizarPalco === 'function') atualizarPalco();
   clearTimeout(temporizador);
   temporizador = setTimeout(gravar, 400);
 }
@@ -705,7 +714,122 @@ function renderTextosLaterais() {
     area.addEventListener('input', () => { ficha[chave] = area.value; salvar(); });
     $('#' + chave).replaceChildren(editor(area));
   }
+  renderResFisicas();
 }
+
+/* Resistências físicas: clicar no ícone alterna Normal → Fatal → Ineficaz. */
+function renderResFisicas() {
+  $('#resFisicas').replaceChildren(...Object.entries(RES_FISICAS).map(([chave, [nome, ingles]]) => {
+    const estado = ficha.resFisicas[chave];
+    return el('button', {
+      type: 'button', className: 'res-fisica ' + estado, title: 'Clique para alternar: Normal → Fatal → Ineficaz',
+      onclick: () => { ficha.resFisicas[chave] = ESTADOS_RES[(ESTADOS_RES.indexOf(estado) + 1) % ESTADOS_RES.length]; renderResFisicas(); salvar(); },
+    }, el('img', { src: `ui/RuinaRes${ingles}Physical${ARQUIVO_RES[estado]}.webp`, alt: '' }), el('strong', {}, nome), el('span', {}, ROTULO_RES[estado]));
+  }));
+}
+
+/* ---------- Status: token na régua de altura, anel de PV e quadro de Sanidade ---------- */
+const palcoSt = { montado: false, tokenId: null };
+const cacheToken = new Map();
+
+/* Corta as bordas transparentes do token para que a altura medida seja a do personagem. */
+async function tokenRecortado(id) {
+  if (cacheToken.has(id)) return cacheToken.get(id);
+  const dados = await obterImagem(id);
+  if (!dados) return null;
+  let resultado = { url: dados };
+  try {
+    const img = new Image();
+    img.src = dados;
+    await img.decode();
+    const [L, A] = [img.naturalWidth, img.naturalHeight];
+    const tela = document.createElement('canvas');
+    tela.width = L; tela.height = A;
+    const c = tela.getContext('2d', { willReadFrequently: true });
+    c.drawImage(img, 0, 0);
+    const px = c.getImageData(0, 0, L, A).data;
+    let [x0, y0, x1, y1] = [L, A, -1, -1];
+    for (let y = 0; y < A; y++) for (let x = 0; x < L; x++) {
+      if (px[(y * L + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    if (x1 >= 0 && (x1 - x0 + 1 < L || y1 - y0 + 1 < A)) {
+      const corte = document.createElement('canvas');
+      corte.width = x1 - x0 + 1; corte.height = y1 - y0 + 1;
+      corte.getContext('2d').drawImage(tela, x0, y0, corte.width, corte.height, 0, 0, corte.width, corte.height);
+      resultado = { url: corte.toDataURL('image/png') };
+    }
+  } catch { /* usa a imagem inteira */ }
+  cacheToken.set(id, resultado);
+  return resultado;
+}
+
+function montarPalco() {
+  const raiz = $('#palcoStatus');
+  const regua = el('div', { className: 'regua' });
+  for (let cm = 0; cm <= ESCALA_ALTURA; cm += 10) {
+    const marca = el('i', { className: 'marca-regua' + (cm % 50 === 0 ? ' maior' : '') });
+    marca.style.bottom = (cm / ESCALA_ALTURA * 100) + '%';
+    if (cm % 50 === 0 && cm) marca.append(el('b', {}, String(cm)));
+    regua.append(marca);
+  }
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 220 70');
+  svg.setAttribute('class', 'anel-pv');
+  svg.innerHTML = `<ellipse cx="110" cy="35" rx="92" ry="26" fill="none" stroke="#efe4c8" stroke-width="19"/>
+    <ellipse cx="110" cy="35" rx="92" ry="26" fill="none" stroke="#1b1612" stroke-width="16"/>
+    <path id="arcoPv" d="M 18 35 A 92 26 0 0 0 202 35 A 92 26 0 0 0 18 35" pathLength="100" fill="none" stroke="#e8402c" stroke-width="11" stroke-dasharray="0 100"/>
+    <text id="numPv" x="6" y="68" font-size="24" font-weight="700" fill="#ff5a3c" stroke="#000" stroke-width="4" paint-order="stroke" text-anchor="start"></text>`;
+  const figura = el('div', { className: 'figura' });
+  const vazio = el('span', { className: 'figura-vazia' }, 'Sem token — clique na foto para escolher');
+  const sanidade = el('div', { className: 'sanidade-box', title: 'Sanidade' },
+    el('div', { className: 'sb-fundo' }), el('img', { className: 'sb-moldura', src: 'ui/Hexagono.webp', alt: '' }), el('span', { className: 'sb-valor' }));
+  regua.append(svg, figura, vazio);
+  raiz.replaceChildren(regua, sanidade);
+  Object.assign(palcoSt, { montado: true, figura, vazio, sanidade, arco: svg.querySelector('#arcoPv'), num: svg.querySelector('#numPv'), regua });
+}
+
+function atualizarPalco() {
+  if (!ficha || !$('#palcoStatus')) return;
+  if (!palcoSt.montado) montarPalco();
+  const v = ficha.barras.vida;
+  const pct = v.max > 0 ? limitar(v.atual / v.max, 0, 1) * 100 : 0;
+  palcoSt.arco.setAttribute('stroke-dasharray', `${pct} ${100 - pct}`);
+  palcoSt.num.textContent = String(Math.round(v.atual));
+  palcoSt.num.parentNode.setAttribute('aria-label', `Vida ${v.atual} de ${v.max}`);
+  const s = ficha.barras.sanidade.atual;
+  const t = limitar((s - SANIDADE_MIN) / (SANIDADE_MAX - SANIDADE_MIN), 0, 1);
+  const luz = 7 + 66 * t;
+  const fundo = palcoSt.sanidade.querySelector('.sb-fundo');
+  fundo.style.background = `radial-gradient(circle at 50% 35%, hsl(40 38% ${Math.min(85, luz + 10)}%), hsl(36 34% ${luz}%))`;
+  const valor = palcoSt.sanidade.querySelector('.sb-valor');
+  valor.textContent = (s > 0 ? '+' : s < 0 ? '−' : '') + Math.abs(s);
+  valor.style.color = luz > 42 ? '#2a1d0c' : '#f4e6c4';
+  valor.style.textShadow = luz > 42 ? '0 1px 0 #fff8' : '0 1px 3px #000';
+  palcoSt.regua.style.setProperty('--f', limitar(ficha.altura / ESCALA_ALTURA, 0.05, 1));
+  const campo = $('#altura');
+  if (document.activeElement !== campo) campo.value = ficha.altura;
+  if (palcoSt.tokenId !== (ficha.token || '')) {
+    const id = palcoSt.tokenId = ficha.token || '';
+    palcoSt.figura.replaceChildren();
+    palcoSt.vazio.hidden = !!id;
+    if (id) tokenRecortado(id).then((r) => {
+      if (palcoSt.tokenId !== id) return;
+      palcoSt.vazio.hidden = !!r;
+      if (r) palcoSt.figura.replaceChildren(el('img', { src: r.url, alt: 'Token do personagem', draggable: false }));
+      else palcoSt.vazio.hidden = false;
+    });
+  }
+}
+$('#altura').addEventListener('input', (e) => {
+  const n = Math.round(numero(e.target.value));
+  if (e.target.value !== '' && n >= 30 && n <= 300) { ficha.altura = n; salvar(); }
+});
+$('#altura').addEventListener('change', (e) => { ficha.altura = limitar(Math.round(numero(e.target.value, 175)), 30, 300); e.target.value = ficha.altura; salvar(); });
+document.querySelectorAll('[data-lat]').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-lat]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
+  document.querySelectorAll('.lat-aba').forEach((a) => { a.hidden = a.id !== 'lat-' + b.dataset.lat; });
+}));
 
 function renderBarras() {
   const emEdicao = editando.has('status');
@@ -714,6 +838,7 @@ function renderBarras() {
     : [];
   $('#barras').replaceChildren(...dica, ...BARRAS.map(([chave, rotulo]) => (chave === 'sanidade' ? barraSanidade(rotulo, emEdicao) : barra(chave, rotulo, emEdicao))));
   renderPanico();
+  atualizarPalco();
 }
 
 /* Moral baixa: Sanidade negativa. Pânico: Sanidade no mínimo (-45). */
@@ -832,6 +957,7 @@ document.querySelectorAll('[data-editar]').forEach((botao) => {
 
 function renderRetrato() {
   $('#retrato').replaceChildren(molduraFoto(ficha.foto));
+  atualizarPalco();
 }
 
 function molduraFoto(id, dados, origem) {
@@ -1525,7 +1651,7 @@ function preencher(id, cartoes, mensagem) {
 }
 
 /* Função, membro do corpo e, nas armas, o Grau. */
-const etiquetaItem = (i) => [i.funcao, i.membro, i.funcao === 'Arma' ? `Grau ${i.grau}` : ''].filter(Boolean).join(' · ');
+const etiquetaItem = (i) => [i.funcao, i.membro, COM_GRAU.includes(i.funcao) ? `Grau ${i.grau}` : ''].filter(Boolean).join(' · ');
 
 function caixaEquipar(item) {
   const caixa = el('input', { type: 'checkbox', checked: !!item.equipado, ariaLabel: 'Equipar ' + item.nome, title: item.equipado ? 'Equipado' : 'Equipar' });
@@ -2077,9 +2203,9 @@ function campoImagem(campo, original, foto, controles, extra = {}) {
     const alcas = [[-1, -1], [1, -1], [-1, 1], [1, 1], ...(quadrado ? [] : [[0, -1], [0, 1], [-1, 0], [1, 0]])];
     const moldura = el('div', { className: 'corte' },
       ...alcas.map((a) => el('i', { 'data-h': a.join(',') })));
-    const palco = el('div', { className: 'palco' }, el('img', { src: fonte, alt: '', draggable: false, width: L, height: A }), moldura);
-    palco.style.width = L + 'px';
-    palco.style.height = A + 'px';
+    const palcoSt = el('div', { className: 'palcoSt' }, el('img', { src: fonte, alt: '', draggable: false, width: L, height: A }), moldura);
+    palcoSt.style.width = L + 'px';
+    palcoSt.style.height = A + 'px';
 
     const desenhar = () => {
       Object.assign(moldura.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
@@ -2126,7 +2252,7 @@ function campoImagem(campo, original, foto, controles, extra = {}) {
       el('p', { className: 'dica' }, quadrado
         ? 'Arraste o quadro para reposicionar e os cantos para ampliar ou reduzir. A moldura é redonda.'
         : 'Arraste o quadro para reposicionar e as bordas ou cantos para recortar livremente.'),
-      palco);
+      palcoSt);
     area.hidden = false;
     ajuste.hidden = animada;
     foto.desenhar();
@@ -2210,7 +2336,7 @@ function abrirModal(tipo, original = null, { destino = null, base = null, alvo =
       controles.membro.value = membrosDa(f).includes(anterior) ? anterior : membrosDa(f)[0];
       rotulos.membro.hidden = !precisa;
     };
-    const ajustarGrau = () => { rotulos.grau.hidden = controles.funcao.value !== 'Arma'; };
+    const ajustarGrau = () => { rotulos.grau.hidden = !COM_GRAU.includes(controles.funcao.value); };
     controles.funcao.addEventListener('change', () => { ajustarMembro(); ajustarGrau(); });
     ajustarMembro();
     ajustarGrau();
@@ -2270,7 +2396,7 @@ $('#modalForm').addEventListener('submit', (evento) => {
   if (tipo === 'itens') {
     if (!FUNCOES_COM_MEMBRO.includes(dados.funcao)) dados.membro = '';
     if (!FUNCOES_EQUIPAVEIS.includes(dados.funcao)) dados.equipado = false;
-    dados.grau = dados.funcao === 'Arma' ? Math.trunc(numero(dados.grau)) : 0;
+    dados.grau = COM_GRAU.includes(dados.funcao) ? Math.trunc(numero(dados.grau)) : 0;
   }
   dados.nome = dados.nome.trim();
   if (!dados.nome) { $('#modalErro').textContent = tipo === 'curiosidades' ? 'Escreva a curiosidade.' : 'Informe um nome.'; return; }
@@ -2623,7 +2749,7 @@ function instantaneo(f, visivel, resumo = false) {
   dados.barras = Object.fromEntries(BARRAS.filter(([c]) => ve(c))
     .map(([c]) => [c, { atual: f.barras[c].atual, max: f.barras[c].max, ...(c === 'sanidade' ? { numerico: true } : {}) }]));
   if (ve('deslocamento')) Object.assign(dados, { deslocamento: f.deslocamento, pontosAcao: f.pontosAcao });
-  if (ve('resistencias')) Object.assign(dados, { resistencias: f.resistencias, fraquezas: f.fraquezas });
+  if (ve('resistencias')) Object.assign(dados, { resistencias: f.resistencias, fraquezas: f.fraquezas, resFisicas: f.resFisicas });
   for (const chave of ['humanitas', 'atributos', 'efeitos', 'pericias', 'habilidades', 'itens', 'panico']) {
     if (ve(chave)) dados[chave] = chave === 'habilidades' ? habilidadesEfetivas(f) : f[chave];
   }
@@ -3204,7 +3330,7 @@ function verMembro(m) {
   if ('deslocamento' in dados) resumo.push(el('h3', {}, 'Deslocamento'), el('div', { className: 'grade-defesa' }, ...quadros([['Deslocamento', f.deslocamento], ['Pontos de Ação', f.pontosAcao]])));
   if (dados.resistencias !== undefined) {
     const livre = (t) => (t ? el('p', {}, ...formatar(t)) : el('span', { className: 'dica' }, 'nada'));
-    resumo.push(el('h3', {}, 'Resistências'), livre(f.resistencias), el('h3', {}, 'Fraquezas'), livre(f.fraquezas));
+    resumo.push(el('h3', {}, 'Resistências'), ...(f.resFisicas ? [el('p', {}, Object.entries(RES_FISICAS).map(([k, [n]]) => `${n}: ${ROTULO_RES[f.resFisicas[k]] || 'Normal'}`).join(' · '))] : []), livre(f.resistencias), el('h3', {}, 'Fraquezas'), livre(f.fraquezas));
   }
   if (dados.panico) {
     resumo.push(el('h3', {}, 'Tipo de Pânico'), el('strong', { className: 'nome-panico' }, f.panico.nome || 'Sem nome'),

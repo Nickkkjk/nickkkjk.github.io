@@ -1283,3 +1283,43 @@ hr { border: 0; height: 40px; margin: 4px 0; padding: 0; background: url("ui/Lin
 .moldura-item .fundo { position: absolute; inset: -6%; width: 112%; height: 112%; object-fit: contain; pointer-events: none; }
 .moldura-item .borda { z-index: 1; }
 .moldura-item .foto { z-index: 2; }
+
+/* ===== Lateral: perfil e abas Status / Atributos / Resistências ===== */
+.perfil { display: grid; grid-template-columns: 96px 1fr; gap: 6px 12px; align-items: center; }
+.perfil .retrato-clicavel { grid-row: 1 / span 2; }
+.perfil .retrato { width: 92px; height: 92px; margin: 0; }
+.perfil .campo { margin: 0; }
+.perfil .duplo { margin: 0; }
+.perfil-risco { grid-column: 1 / -1; }
+.perfil input { min-width: 0; }
+
+.abas-lateral { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 0 0 12px; position: relative; z-index: 2; }
+.abas-lateral button { padding: 7px 4px; font-family: var(--titulo); text-transform: uppercase; letter-spacing: .06em; font-size: .82rem; border-width: 0 0 2px; background: transparent; color: var(--fraco); }
+.abas-lateral button[aria-selected="true"] { background: url("ui/Background_UI_3.webp") center / 100% 100% no-repeat; color: var(--tinta); border-color: var(--destaque); text-shadow: 0 1px 0 #fff6; }
+.lat-aba[hidden] { display: none; }
+.lat-aba h3 { margin: 4px 0 6px; }
+
+.palco-status { position: relative; height: 340px; margin-bottom: 10px; overflow: hidden; border: 1px solid #6d5b3f; background: linear-gradient(#8fa0a6, #667880 70%, #55666e); }
+.regua { position: absolute; left: 0; right: 0; top: 10px; bottom: 62px; }
+.marca-regua { position: absolute; left: 0; width: 14px; height: 0; border-top: 1px solid #0007; pointer-events: none; }
+.marca-regua.maior { width: 100%; border-top: 1px solid #000a; }
+.marca-regua b { position: absolute; left: 6px; top: -17px; font: 700 .72rem var(--titulo); color: #141a1c; letter-spacing: .04em; }
+.figura { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); height: calc(var(--f, .8) * 100%); z-index: 2; pointer-events: none; }
+.figura img { height: 100%; width: auto; max-width: none; display: block; filter: drop-shadow(0 3px 3px #0008); user-select: none; }
+.figura-vazia { position: absolute; left: 50%; bottom: 20%; transform: translateX(-50%); width: 70%; text-align: center; color: #0d1214; font-size: .85rem; z-index: 2; }
+.anel-pv { position: absolute; left: 50%; bottom: -27px; width: 74%; aspect-ratio: 220 / 70; transform: translateX(-50%); z-index: 1; overflow: visible; filter: drop-shadow(0 2px 3px #0007); }
+.anel-pv text { font-family: var(--titulo); }
+.sanidade-box { position: absolute; right: 12px; bottom: 92px; width: 64px; aspect-ratio: 276 / 289; z-index: 3; }
+.sb-fundo { position: absolute; inset: 9% 6%; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); transition: background .4s; }
+.sb-moldura { position: absolute; inset: 0; width: 100%; height: 100%; filter: brightness(.9) contrast(1.2); }
+.sb-valor { position: absolute; inset: 0; display: grid; place-items: center; font: 700 1.1rem var(--titulo); }
+.altura-campo { display: flex; align-items: center; gap: 6px; flex-direction: row; margin: 0; }
+.altura-campo input { width: 72px; }
+
+.res-fisicas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.res-fisica { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; }
+.res-fisica img { width: 64px; height: 64px; object-fit: contain; }
+.res-fisica strong { font-family: var(--titulo); text-transform: uppercase; font-size: .8rem; letter-spacing: .04em; }
+.res-fisica span { font-size: .78rem; color: var(--fraco); }
+.res-fisica.fatal span { color: #ff6a52; }
+.res-fisica.ineficaz span { color: #8fb8c9; }
