@@ -275,7 +275,7 @@ function molduraItem({ imagem }, dados, origem) {
   const foto = dados === undefined ? elementoImagem(imagem, 'foto', origem) : el('img', { className: 'foto', alt: '' });
   if (dados) foto.src = dados;
   else if (dados === '') foto.hidden = true;
-  return el('div', { className: 'moldura-item' }, el('img', { className: 'fundo', src: 'ui/Fundo_Item.webp', alt: '' }), el('img', { className: 'borda', src: 'ui/Item_Frame.webp', alt: '' }), foto);
+  return el('div', { className: 'moldura-item' }, el('img', { className: 'fundo', src: 'ui/Fundo_Item.webp', alt: '' }), foto);
 }
 
 /* Garante as perícias fixas no topo, aproveitando as que já existirem com o mesmo nome. */

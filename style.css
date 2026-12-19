@@ -1338,3 +1338,6 @@ hr { border: 0; height: 40px; margin: 4px 0; padding: 0; background: url("ui/Lin
 .sanidade-box { width: 74px; aspect-ratio: 256 / 238; bottom: 84px; }
 .sb-cerebro { position: absolute; inset: 0; width: 100%; height: 100%; transition: filter .4s; filter: drop-shadow(0 2px 3px #000); }
 .sb-valor { color: #fff; -webkit-text-stroke: 3px #000; paint-order: stroke fill; text-shadow: none; padding-top: 4px; }
+
+/* Itens sem a moldura quadrada clara: só o fundo do anel */
+.moldura-item .borda { display: none; }
