@@ -4,6 +4,16 @@ const CHAVE = 'fichas-rpg-v1';
 const ATRIBUTOS = ['Força', 'Vigor', 'Agilidade', 'Carisma', 'Mental'];
 const RES_FISICAS = { corte: ['Corte', 'Slash'], contundente: ['Contundente', 'Blunt'], perfuracao: ['Perfuração', 'Pierce'] };
 const ESTADOS_RES = ['normal', 'fatal', 'ineficaz'];
+const LEGADO_RES = { normal: 1, fatal: 2, ineficaz: 0.5 }; // fichas antigas guardavam o estado, não o valor
+/* Multiplicador da resistência: número (aceita vírgula). Antigos: normal 1, fatal 2, ineficaz 0,5. */
+function valorRes(v) {
+  if (Object.hasOwn(LEGADO_RES, v)) return LEGADO_RES[v];
+  const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(',', '.'));
+  return Number.isFinite(n) ? limitar(Math.round(n * 100) / 100, 0, 99) : 1;
+}
+/* Normal = 1, Fatal ≥ 2, Ineficaz ≤ 0,5 (o resto usa o ícone Normal). */
+const estadoRes = (v) => (v >= 2 ? 'fatal' : v <= 0.5 ? 'ineficaz' : 'normal');
+const textoRes = (v) => String(v).replace('.', ',');
 const ROTULO_RES = { normal: 'Normal', fatal: 'Fatal', ineficaz: 'Ineficaz' };
 const ARQUIVO_RES = { normal: 'Normal', fatal: 'Fatal', ineficaz: 'Ineffective' };
 const ESCALA_ALTURA = 220; // cm que a régua do Status mostra
@@ -404,7 +414,7 @@ function normalizar(f = {}) {
     deslocamento: numero(f.deslocamento),
     pontosAcao: Math.max(0, Math.trunc(numero(f.pontosAcao, 4))),
     altura: limitar(Math.round(numero(f.altura, 175)), 30, 300),
-    resFisicas: Object.fromEntries(Object.keys(RES_FISICAS).map((k) => [k, ESTADOS_RES.includes(f.resFisicas?.[k]) ? f.resFisicas[k] : 'normal'])),
+    resFisicas: Object.fromEntries(Object.keys(RES_FISICAS).map((k) => [k, valorRes(f.resFisicas?.[k])])),
     resistencias: textoLivre(f.resistencias),
     fraquezas: textoLivre(f.fraquezas),
     vantagem: limitar(Math.trunc(numero(f.vantagem)), -20, 20),
@@ -720,11 +730,26 @@ function renderTextosLaterais() {
 /* Resistências físicas: clicar no ícone alterna Normal → Fatal → Ineficaz. */
 function renderResFisicas() {
   $('#resFisicas').replaceChildren(...Object.entries(RES_FISICAS).map(([chave, [nome, ingles]]) => {
-    const estado = ficha.resFisicas[chave];
-    return el('button', {
-      type: 'button', className: 'res-fisica ' + estado, title: 'Clique para alternar: Normal → Fatal → Ineficaz',
-      onclick: () => { ficha.resFisicas[chave] = ESTADOS_RES[(ESTADOS_RES.indexOf(estado) + 1) % ESTADOS_RES.length]; renderResFisicas(); salvar(); },
-    }, el('img', { src: `ui/RuinaRes${ingles}Physical${ARQUIVO_RES[estado]}.webp`, alt: '' }), el('strong', {}, nome), el('span', {}, ROTULO_RES[estado]));
+    const estado = estadoRes(ficha.resFisicas[chave]);
+    const imagem = el('img', { src: `ui/RuinaRes${ingles}Physical${ARQUIVO_RES[estado]}.webp`, alt: '' });
+    const rotulo = el('span', {}, ROTULO_RES[estado]);
+    const campo = el('input', { type: 'text', inputMode: 'decimal', value: textoRes(ficha.resFisicas[chave]), ariaLabel: `Resistência a ${nome}`, title: 'Multiplicador (aceita vírgula). 1 = normal, 2 ou mais = fatal, 0,5 ou menos = ineficaz' });
+    const aplicar = (final) => {
+      if (campo.value.trim() === '') { if (!final) return; campo.value = '1'; }
+      const n = Number(campo.value.replace(',', '.'));
+      if (!Number.isFinite(n)) { if (final) campo.value = textoRes(ficha.resFisicas[chave]); return; }
+      ficha.resFisicas[chave] = valorRes(n);
+      const e = estadoRes(ficha.resFisicas[chave]);
+      imagem.src = `ui/RuinaRes${ingles}Physical${ARQUIVO_RES[e]}.webp`;
+      rotulo.textContent = ROTULO_RES[e];
+      cartao.className = 'res-fisica ' + e;
+      if (final) campo.value = textoRes(ficha.resFisicas[chave]);
+      salvar();
+    };
+    campo.addEventListener('input', () => aplicar(false));
+    campo.addEventListener('change', () => aplicar(true));
+    const cartao = el('div', { className: 'res-fisica ' + estado }, imagem, el('strong', {}, nome), campo, rotulo);
+    return cartao;
   }));
 }
 
@@ -776,9 +801,11 @@ function montarPalco() {
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 220 70');
   svg.setAttribute('class', 'anel-pv');
-  svg.innerHTML = `<ellipse cx="110" cy="35" rx="92" ry="26" fill="none" stroke="#efe4c8" stroke-width="19"/>
-    <ellipse cx="110" cy="35" rx="92" ry="26" fill="none" stroke="#1b1612" stroke-width="16"/>
-    <path id="arcoPv" d="M 18 35 A 92 26 0 0 0 202 35 A 92 26 0 0 0 18 35" pathLength="100" fill="none" stroke="#e8402c" stroke-width="11" stroke-dasharray="0 100"/>
+  svg.innerHTML = `<ellipse cx="110" cy="35" rx="92" ry="26" fill="#0b0907" fill-opacity=".88" stroke="#d6b573" stroke-width="1.5"/>
+    <image href="ui/Icone_Anel.png" x="-70" y="-70" width="140" height="140" transform="translate(110 35) scale(1 .3)" opacity=".95"/>
+    <path d="M 18 35 A 92 26 0 0 0 202 35" pathLength="100" fill="none" stroke="#efe4c8" stroke-width="19" stroke-linecap="butt"/>
+    <path d="M 18 35 A 92 26 0 0 0 202 35" pathLength="100" fill="none" stroke="#1b1612" stroke-width="16" stroke-linecap="butt"/>
+    <path id="arcoPv" d="M 18 35 A 92 26 0 0 0 202 35" pathLength="100" fill="none" stroke="#e8402c" stroke-width="11" stroke-dasharray="0 100"/>
     <text id="numPv" x="6" y="68" font-size="24" font-weight="700" fill="#ff5a3c" stroke="#000" stroke-width="4" paint-order="stroke" text-anchor="start"></text>`;
   const figura = el('div', { className: 'figura' });
   const vazio = el('span', { className: 'figura-vazia' }, 'Sem token — clique na foto para escolher');
@@ -2203,7 +2230,7 @@ function campoImagem(campo, original, foto, controles, extra = {}) {
     const alcas = [[-1, -1], [1, -1], [-1, 1], [1, 1], ...(quadrado ? [] : [[0, -1], [0, 1], [-1, 0], [1, 0]])];
     const moldura = el('div', { className: 'corte' },
       ...alcas.map((a) => el('i', { 'data-h': a.join(',') })));
-    const palcoSt = el('div', { className: 'palcoSt' }, el('img', { src: fonte, alt: '', draggable: false, width: L, height: A }), moldura);
+    const palcoSt = el('div', { className: 'palco' }, el('img', { src: fonte, alt: '', draggable: false, width: L, height: A }), moldura);
     palcoSt.style.width = L + 'px';
     palcoSt.style.height = A + 'px';
 
@@ -3330,7 +3357,7 @@ function verMembro(m) {
   if ('deslocamento' in dados) resumo.push(el('h3', {}, 'Deslocamento'), el('div', { className: 'grade-defesa' }, ...quadros([['Deslocamento', f.deslocamento], ['Pontos de Ação', f.pontosAcao]])));
   if (dados.resistencias !== undefined) {
     const livre = (t) => (t ? el('p', {}, ...formatar(t)) : el('span', { className: 'dica' }, 'nada'));
-    resumo.push(el('h3', {}, 'Resistências'), ...(f.resFisicas ? [el('p', {}, Object.entries(RES_FISICAS).map(([k, [n]]) => `${n}: ${ROTULO_RES[f.resFisicas[k]] || 'Normal'}`).join(' · '))] : []), livre(f.resistencias), el('h3', {}, 'Fraquezas'), livre(f.fraquezas));
+    resumo.push(el('h3', {}, 'Resistências'), ...(f.resFisicas ? [el('p', {}, Object.entries(RES_FISICAS).map(([k, [n]]) => `${n}: ×${textoRes(valorRes(f.resFisicas[k]))}`).join(' · '))] : []), livre(f.resistencias), el('h3', {}, 'Fraquezas'), livre(f.fraquezas));
   }
   if (dados.panico) {
     resumo.push(el('h3', {}, 'Tipo de Pânico'), el('strong', { className: 'nome-panico' }, f.panico.nome || 'Sem nome'),

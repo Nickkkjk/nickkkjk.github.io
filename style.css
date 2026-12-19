@@ -1323,3 +1323,12 @@ hr { border: 0; height: 40px; margin: 4px 0; padding: 0; background: url("ui/Lin
 .res-fisica span { font-size: .78rem; color: var(--fraco); }
 .res-fisica.fatal span { color: #ff6a52; }
 .res-fisica.ineficaz span { color: #8fb8c9; }
+
+/* Revisão do Status e das resistências */
+.palco-status { background: #000; border-color: #8d7753; }
+.marca-regua { border-top-color: #b8954f99; }
+.marca-regua.maior { border-top-color: #dcbb7dcc; }
+.marca-regua b { color: #e6c887; text-shadow: 0 0 3px #000; }
+.figura img { filter: drop-shadow(0 3px 3px #000); }
+.figura-vazia { color: var(--fraco); }
+.res-fisica input { width: 70px; text-align: center; }
