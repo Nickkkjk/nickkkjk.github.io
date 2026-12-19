@@ -1341,3 +1341,7 @@ hr { border: 0; height: 40px; margin: 4px 0; padding: 0; background: url("ui/Lin
 
 /* Itens sem a moldura quadrada clara: só o fundo do anel */
 .moldura-item .borda { display: none; }
+
+/* Anel de PV/Sanidade estilo disco plano */
+.anel-pv { aspect-ratio: 220 / 72; width: 84%; bottom: 0; transform: translate(-50%, 50%); }
+.sanidade-box { display: none; }

@@ -799,23 +799,30 @@ function montarPalco() {
   }
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 220 50');
+  svg.setAttribute('viewBox', '0 0 220 72');
   svg.setAttribute('class', 'anel-pv');
-  // volta completa: começa e termina no ponto de trás do anel (escondido pelo personagem)
-  const volta = 'M 110 8 A 94 17 0 0 1 110 42 A 94 17 0 0 1 110 8';
-  svg.innerHTML = `<ellipse cx="110" cy="25" rx="94" ry="17" fill="#0b0907" fill-opacity=".88" stroke="#d6b573" stroke-width="1.2"/>
-    <image href="ui/Icone_Anel.png" x="-70" y="-70" width="140" height="140" transform="translate(110 25) scale(1 .2)" opacity=".95"/>
-    <path d="${volta}" pathLength="100" fill="none" stroke="#efe4c8" stroke-width="14"/>
-    <path d="${volta}" pathLength="100" fill="none" stroke="#1b1612" stroke-width="11"/>
-    <path id="arcoPv" d="${volta}" pathLength="100" fill="none" stroke="#e8402c" stroke-width="7" stroke-dasharray="0 100"/>
-    <text id="numPv" x="4" y="48" font-size="19" font-weight="700" fill="#ff5a3c" stroke="#000" stroke-width="4" paint-order="stroke" text-anchor="start"></text>`;
+  // anel plano em perspectiva: metade esquerda = Vida (vermelha), metade direita = Sanidade (preta)
+  const anel = 'M 10 36 A 100 31 0 1 0 210 36 A 100 31 0 1 0 10 36 Z M 36 33 A 74 19 0 1 0 184 33 A 74 19 0 1 0 36 33 Z';
+  svg.innerHTML = `<defs>
+      <clipPath id="clipEsq"><rect x="0" y="0" width="110" height="72"/></clipPath>
+      <clipPath id="clipDir"><rect x="110" y="0" width="110" height="72"/></clipPath>
+      <clipPath id="clipPv"><polygon id="piePv" points="110,36 110,36 110,36"/></clipPath>
+    </defs>
+    <ellipse cx="110" cy="33" rx="74" ry="19" fill="#0b0907" fill-opacity=".9"/>
+    <image href="ui/Icone_Anel.png" x="-70" y="-70" width="140" height="140" transform="translate(110 33) scale(1 .2)" opacity=".95"/>
+    <path d="${anel}" fill="#2a100d" fill-rule="evenodd" clip-path="url(#clipEsq)"/>
+    <g clip-path="url(#clipEsq)"><path d="${anel}" fill="#e8402c" fill-rule="evenodd" clip-path="url(#clipPv)"/></g>
+    <path d="${anel}" fill="#07070a" fill-rule="evenodd" clip-path="url(#clipDir)"/>
+    <path d="${anel}" fill="none" fill-rule="evenodd" stroke="#e9e3d3" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M 110 5 V 14 M 110 52 V 67" stroke="#000" stroke-width="2"/>
+    <text id="numPv" x="58" y="61" font-size="17" font-weight="700" fill="#ff6a3c" stroke="#000" stroke-width="4" paint-order="stroke" text-anchor="middle"></text>
+    <image id="cerebroSan" href="ui/Sanity.webp" x="128" y="48" width="19" height="18"/>
+    <text id="numSan" x="151" y="61" font-size="16" font-weight="700" fill="#fff" stroke="#000" stroke-width="3.5" paint-order="stroke" text-anchor="start"></text>`;
   const figura = el('div', { className: 'figura' });
   const vazio = el('span', { className: 'figura-vazia' }, 'Sem token — clique na foto para escolher');
-  const sanidade = el('div', { className: 'sanidade-box', title: 'Sanidade' },
-    el('img', { className: 'sb-cerebro', src: 'ui/Sanity.webp', alt: '' }), el('span', { className: 'sb-valor' }));
   regua.append(svg, figura, vazio);
-  raiz.replaceChildren(regua, sanidade);
-  Object.assign(palcoSt, { montado: true, figura, vazio, sanidade, arco: svg.querySelector('#arcoPv'), num: svg.querySelector('#numPv'), regua });
+  raiz.replaceChildren(regua);
+  Object.assign(palcoSt, { montado: true, figura, vazio, svg, pie: svg.querySelector('#piePv'), num: svg.querySelector('#numPv'), cerebro: svg.querySelector('#cerebroSan'), numSan: svg.querySelector('#numSan'), regua });
 }
 
 function atualizarPalco() {
@@ -823,15 +830,21 @@ function atualizarPalco() {
   if (!palcoSt.montado) montarPalco();
   const v = ficha.barras.vida;
   const pct = v.max > 0 ? limitar(v.atual / v.max, 0, 1) * 100 : 0;
-  palcoSt.arco.setAttribute('stroke-dasharray', `${pct} ${100 - pct}`);
+  // fatia da metade esquerda: começa na frente (embaixo) e sobe pela esquerda até o fundo
+  const frac = pct / 100;
+  const pontos = ['110,36'];
+  const passos = Math.max(1, Math.ceil(frac * 36));
+  for (let i = 0; i <= passos; i++) {
+    const ang = (Math.PI / 2) + Math.PI * frac * (i / passos);
+    pontos.push(`${(110 + 300 * Math.cos(ang)).toFixed(1)},${(36 + 93 * Math.sin(ang)).toFixed(1)}`);
+  }
+  palcoSt.pie.setAttribute('points', frac > 0 ? pontos.join(' ') : '110,36 110,36 110,36');
   palcoSt.num.textContent = String(Math.round(v.atual));
-  palcoSt.num.parentNode.setAttribute('aria-label', `Vida ${v.atual} de ${v.max}`);
+  palcoSt.svg.setAttribute('aria-label', `Vida ${v.atual} de ${v.max}`);
   const s = ficha.barras.sanidade.atual;
   const t = limitar((s - SANIDADE_MIN) / (SANIDADE_MAX - SANIDADE_MIN), 0, 1);
-  const cerebro = palcoSt.sanidade.querySelector('.sb-cerebro');
-  cerebro.style.filter = `brightness(${(0.18 + 1.12 * t).toFixed(2)}) saturate(${(0.5 + 0.7 * t).toFixed(2)})`;
-  const valor = palcoSt.sanidade.querySelector('.sb-valor');
-  valor.textContent = (s > 0 ? '+' : s < 0 ? '−' : '') + Math.abs(s);
+  palcoSt.cerebro.style.filter = `brightness(${(0.25 + 1.05 * t).toFixed(2)}) saturate(${(0.5 + 0.7 * t).toFixed(2)})`;
+  palcoSt.numSan.textContent = (s > 0 ? '+' : s < 0 ? '−' : '') + Math.abs(s);
   palcoSt.regua.style.setProperty('--f', limitar(ficha.altura / ESCALA_ALTURA, 0.05, 1));
   const campo = $('#altura');
   if (document.activeElement !== campo) campo.value = ficha.altura;
