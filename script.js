@@ -259,7 +259,7 @@ function molduraItem({ imagem }, dados, origem) {
   const foto = dados === undefined ? elementoImagem(imagem, 'foto', origem) : el('img', { className: 'foto', alt: '' });
   if (dados) foto.src = dados;
   else if (dados === '') foto.hidden = true;
-  return el('div', { className: 'moldura-item' }, el('img', { className: 'borda', src: 'ui/Item_Frame.webp', alt: '' }), foto);
+  return el('div', { className: 'moldura-item' }, el('img', { className: 'fundo', src: 'ui/Fundo_Item.webp', alt: '' }), el('img', { className: 'borda', src: 'ui/Item_Frame.webp', alt: '' }), foto);
 }
 
 /* Garante as perícias fixas no topo, aproveitando as que já existirem com o mesmo nome. */
@@ -971,7 +971,7 @@ function anunciar(ev) {
   }
 }
 
-const totalFixo = (p, f = ficha) => p.treino * 3 + p.bonus + (f?.atributos?.[atributoDaPericia(p)] ?? 0);
+const totalFixo = (p) => p.treino * 3 + p.bonus; // o atributo é só indicativo: não entra no teste
 const comSinal = (n) => (n < 0 ? '− ' : '+ ') + Math.abs(n);
 
 /* Vantagem: cada ponto positivo soma 1 d20 (fica o maior); cada ponto negativo também soma 1 d20, mas fica o pior. */
@@ -1037,7 +1037,7 @@ function renderPericias() {
     const atr = atributoDaPericia(p);
     let etiquetaAtr = null;
     if (!p.fixa || (atr && p.nome === 'Arma')) { // Arma e perícias próprias deixam escolher o atributo
-      etiquetaAtr = el('select', { className: 'pericia-atr', ariaLabel: 'Atributo da perícia', title: 'Atributo somado a esta perícia' },
+      etiquetaAtr = el('select', { className: 'pericia-atr', ariaLabel: 'Atributo da perícia', title: 'Atributo da perícia (não é somado ao teste)' },
         ...(p.fixa ? [] : [el('option', { value: '' }, '—')]),
         ...ATRIBUTOS.map((a) => el('option', { value: a }, ABREV_ATRIBUTO[a])));
       etiquetaAtr.value = atr || '';
@@ -2695,7 +2695,7 @@ function iniciativaDe(m) {
   const r = rolarComVantagem(f.vantagem);
   const rolagens = r.dados;
   const maior = r.valor;
-  return { nome, rolagens, maior, bonus: totalFixo(pericia, dados.atributos ? f : null), total: maior + totalFixo(pericia, dados.atributos ? f : null) };
+  return { nome, rolagens, maior, bonus: totalFixo(pericia), total: maior + totalFixo(pericia) };
 }
 
 function rolarIniciativa(combate, m) {
@@ -3228,7 +3228,7 @@ function verMembro(m) {
   if (dados.pericias) {
     secoes.push(['pericias', 'Perícias', f.pericias.map((p) => el('div', { className: 'pericia-leitura' },
       el('strong', {}, p.nome), el('span', {}, [atributoDaPericia(p) ? ABREV_ATRIBUTO[atributoDaPericia(p)] : '', `treino ${p.treino}`].filter(Boolean).join(' · ')),
-      el('b', {}, (totalFixo(p, dados.atributos ? f : null) < 0 ? '' : '+') + totalFixo(p, dados.atributos ? f : null))))]);
+      el('b', {}, (totalFixo(p) < 0 ? '' : '+') + totalFixo(p))))]);
   }
   if (dados.ataques) {
     secoes.push(['ataques', 'Ataques', cartoes(f.ataques, (a) => cartao('ataques', a, {

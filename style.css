@@ -1278,3 +1278,8 @@ hr { border: 0; height: 40px; margin: 4px 0; padding: 0; background: url("ui/Lin
 .btn-menu { top: 12px; left: 12px; width: 42px; height: 40px; border: 1px solid #6d5b3f; background: linear-gradient(#27231e, #15120f) !important; font-size: 1.3rem; text-shadow: none; }
 .btn-menu:hover { border-color: #dcbb7d; }
 .layout, .fichas { padding-top: 64px; }
+
+/* Fundo da moldura dos itens */
+.moldura-item .fundo { position: absolute; inset: -6%; width: 112%; height: 112%; object-fit: contain; pointer-events: none; }
+.moldura-item .borda { z-index: 1; }
+.moldura-item .foto { z-index: 2; }
