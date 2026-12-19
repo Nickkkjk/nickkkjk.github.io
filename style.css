@@ -1300,7 +1300,7 @@ hr { border: 0; height: 40px; margin: 4px 0; padding: 0; background: url("ui/Lin
 .lat-aba h3 { margin: 4px 0 6px; }
 
 .palco-status { position: relative; height: 340px; margin-bottom: 10px; overflow: hidden; border: 1px solid #6d5b3f; background: linear-gradient(#8fa0a6, #667880 70%, #55666e); }
-.regua { position: absolute; left: 0; right: 0; top: 10px; bottom: 62px; }
+.regua { position: absolute; left: 0; right: 0; top: 10px; bottom: 48px; }
 .marca-regua { position: absolute; left: 0; width: 14px; height: 0; border-top: 1px solid #0007; pointer-events: none; }
 .marca-regua.maior { width: 100%; border-top: 1px solid #000a; }
 .marca-regua b { position: absolute; left: 6px; top: -17px; font: 700 .72rem var(--titulo); color: #141a1c; letter-spacing: .04em; }
@@ -1332,3 +1332,9 @@ hr { border: 0; height: 40px; margin: 4px 0; padding: 0; background: url("ui/Lin
 .figura img { filter: drop-shadow(0 3px 3px #000); }
 .figura-vazia { color: var(--fraco); }
 .res-fisica input { width: 70px; text-align: center; }
+
+/* Anel de PV mais plano; Sanidade com o cérebro como fundo */
+.anel-pv { aspect-ratio: 220 / 50; bottom: -19px; width: 80%; }
+.sanidade-box { width: 74px; aspect-ratio: 256 / 238; bottom: 84px; }
+.sb-cerebro { position: absolute; inset: 0; width: 100%; height: 100%; transition: filter .4s; filter: drop-shadow(0 2px 3px #000); }
+.sb-valor { color: #fff; -webkit-text-stroke: 3px #000; paint-order: stroke fill; text-shadow: none; padding-top: 4px; }

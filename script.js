@@ -799,18 +799,20 @@ function montarPalco() {
   }
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 220 70');
+  svg.setAttribute('viewBox', '0 0 220 50');
   svg.setAttribute('class', 'anel-pv');
-  svg.innerHTML = `<ellipse cx="110" cy="35" rx="92" ry="26" fill="#0b0907" fill-opacity=".88" stroke="#d6b573" stroke-width="1.5"/>
-    <image href="ui/Icone_Anel.png" x="-70" y="-70" width="140" height="140" transform="translate(110 35) scale(1 .3)" opacity=".95"/>
-    <path d="M 18 35 A 92 26 0 0 0 202 35" pathLength="100" fill="none" stroke="#efe4c8" stroke-width="19" stroke-linecap="butt"/>
-    <path d="M 18 35 A 92 26 0 0 0 202 35" pathLength="100" fill="none" stroke="#1b1612" stroke-width="16" stroke-linecap="butt"/>
-    <path id="arcoPv" d="M 18 35 A 92 26 0 0 0 202 35" pathLength="100" fill="none" stroke="#e8402c" stroke-width="11" stroke-dasharray="0 100"/>
-    <text id="numPv" x="6" y="68" font-size="24" font-weight="700" fill="#ff5a3c" stroke="#000" stroke-width="4" paint-order="stroke" text-anchor="start"></text>`;
+  // volta completa: começa e termina no ponto de trás do anel (escondido pelo personagem)
+  const volta = 'M 110 8 A 94 17 0 0 1 110 42 A 94 17 0 0 1 110 8';
+  svg.innerHTML = `<ellipse cx="110" cy="25" rx="94" ry="17" fill="#0b0907" fill-opacity=".88" stroke="#d6b573" stroke-width="1.2"/>
+    <image href="ui/Icone_Anel.png" x="-70" y="-70" width="140" height="140" transform="translate(110 25) scale(1 .2)" opacity=".95"/>
+    <path d="${volta}" pathLength="100" fill="none" stroke="#efe4c8" stroke-width="14"/>
+    <path d="${volta}" pathLength="100" fill="none" stroke="#1b1612" stroke-width="11"/>
+    <path id="arcoPv" d="${volta}" pathLength="100" fill="none" stroke="#e8402c" stroke-width="7" stroke-dasharray="0 100"/>
+    <text id="numPv" x="4" y="48" font-size="19" font-weight="700" fill="#ff5a3c" stroke="#000" stroke-width="4" paint-order="stroke" text-anchor="start"></text>`;
   const figura = el('div', { className: 'figura' });
   const vazio = el('span', { className: 'figura-vazia' }, 'Sem token — clique na foto para escolher');
   const sanidade = el('div', { className: 'sanidade-box', title: 'Sanidade' },
-    el('div', { className: 'sb-fundo' }), el('img', { className: 'sb-moldura', src: 'ui/Hexagono.webp', alt: '' }), el('span', { className: 'sb-valor' }));
+    el('img', { className: 'sb-cerebro', src: 'ui/Sanity.webp', alt: '' }), el('span', { className: 'sb-valor' }));
   regua.append(svg, figura, vazio);
   raiz.replaceChildren(regua, sanidade);
   Object.assign(palcoSt, { montado: true, figura, vazio, sanidade, arco: svg.querySelector('#arcoPv'), num: svg.querySelector('#numPv'), regua });
@@ -826,13 +828,10 @@ function atualizarPalco() {
   palcoSt.num.parentNode.setAttribute('aria-label', `Vida ${v.atual} de ${v.max}`);
   const s = ficha.barras.sanidade.atual;
   const t = limitar((s - SANIDADE_MIN) / (SANIDADE_MAX - SANIDADE_MIN), 0, 1);
-  const luz = 7 + 66 * t;
-  const fundo = palcoSt.sanidade.querySelector('.sb-fundo');
-  fundo.style.background = `radial-gradient(circle at 50% 35%, hsl(40 38% ${Math.min(85, luz + 10)}%), hsl(36 34% ${luz}%))`;
+  const cerebro = palcoSt.sanidade.querySelector('.sb-cerebro');
+  cerebro.style.filter = `brightness(${(0.18 + 1.12 * t).toFixed(2)}) saturate(${(0.5 + 0.7 * t).toFixed(2)})`;
   const valor = palcoSt.sanidade.querySelector('.sb-valor');
   valor.textContent = (s > 0 ? '+' : s < 0 ? '−' : '') + Math.abs(s);
-  valor.style.color = luz > 42 ? '#2a1d0c' : '#f4e6c4';
-  valor.style.textShadow = luz > 42 ? '0 1px 0 #fff8' : '0 1px 3px #000';
   palcoSt.regua.style.setProperty('--f', limitar(ficha.altura / ESCALA_ALTURA, 0.05, 1));
   const campo = $('#altura');
   if (document.activeElement !== campo) campo.value = ficha.altura;
