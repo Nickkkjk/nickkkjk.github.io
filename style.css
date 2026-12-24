@@ -1375,3 +1375,24 @@ hr { border: 0; height: 40px; margin: 4px 0; padding: 0; background: url("ui/Lin
 .carta-baralho select { grid-column: 1 / -1; min-width: 0; font-size: .85rem; }
 .carta.h0 { opacity: .85; }
 .emocao-partes i.cheia.ultima { background: linear-gradient(#a8fbff, #29c7d6); border-color: #d2feff; box-shadow: 0 0 8px #3fe0f088; }
+
+/* Mão (esquerda) e Baralho (direita, grade 3x3) */
+.mao-baralho { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 24px; align-items: start; }
+.mao-baralho h3 { margin-top: 0; }
+.mao-controles input { width: 64px; margin-bottom: 8px; }
+.baralho { display: grid; grid-template-columns: repeat(3, 92px); gap: 6px; margin: 0; }
+.carta-baralho-caixa { position: relative; }
+.carta-baralho { width: 92px; height: 92px; display: grid; justify-items: center; align-content: center; gap: 2px; padding: 4px; background: var(--campo); border: 1px solid #5b4c35; }
+.carta-baralho small { font-size: .7rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fraco); }
+.carta-baralho strong { font: 700 1.1rem var(--serifa); color: var(--destaque); line-height: 1; }
+.carta-baralho .icone-ataque { width: 34px; height: 34px; }
+.carta-baralho.cheia { border-color: #b59a62; }
+.menu-carta { position: absolute; z-index: 20; left: 0; top: 100%; min-width: 180px; max-height: 260px; overflow: auto; display: grid; gap: 2px; padding: 4px; background: #100e0d; border: 1px solid #b59a62; box-shadow: 0 8px 20px #000c; }
+.menu-carta button { display: flex; align-items: center; gap: 8px; justify-content: flex-start; text-align: left; padding: 4px 8px; }
+.menu-carta button.atual { border-color: var(--destaque); }
+.menu-carta .icone-ataque { width: 24px; height: 24px; }
+@media (max-width: 760px) { .mao-baralho { grid-template-columns: 1fr; } }
+.quadro.pa { display: grid; justify-items: center; gap: 2px; }
+.pa-valores { display: flex; align-items: center; gap: 4px; font: 700 1.4rem var(--titulo); }
+.pa-valores input { width: 58px; text-align: center; font-size: 1.1rem; padding: 4px; }
+.pa-valores strong { min-width: 1.5ch; }

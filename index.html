@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Cinzel:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=93">
+  <link rel="stylesheet" href="style.css?v=94">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -353,21 +353,20 @@
           <h2>Ataques</h2>
           <button class="primario" data-novo="ataques">+ Adicionar ataque</button>
         </div>
-        <div class="divisoria">
-          <h3>Baralho</h3>
-          <p class="dica">O baralho tem 9 cartas. Escolha qual ataque fica em cada posição.</p>
-          <div id="baralho" class="baralho"></div>
-        </div>
-        <div class="divisoria">
-          <h3>Mão</h3>
-          <div class="mao-controles">
-            <label class="campo curto">Cartas na mão
-              <input type="number" id="maoTamanho" min="0" max="20" step="1">
-            </label>
-            <button type="button" class="primario" id="btnRepor">Completar a mão</button>
-            <button type="button" id="btnNovaMao">Sortear mão toda</button>
+        <div class="divisoria mao-baralho">
+          <div class="col-mao">
+            <h3>Mão</h3>
+            <div class="mao-controles">
+              <input type="number" id="maoTamanho" min="0" max="20" step="1" aria-label="Cartas na mão" title="Cartas na mão">
+              <button type="button" class="primario" id="btnRepor">Completar a mão</button>
+              <button type="button" id="btnNovaMao">Sortear mão toda</button>
+            </div>
+            <div id="mao" class="mao"></div>
           </div>
-          <div id="mao" class="mao"></div>
+          <div class="col-baralho">
+            <h3>Baralho</h3>
+            <div id="baralho" class="baralho"></div>
+          </div>
         </div>
         <div id="ataques" class="cartoes"></div>
       </section>
@@ -443,13 +442,13 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=93"></script>
-  <script src="inicio.js?v=93"></script>
-  <script src="minigames.js?v=93"></script>
-  <script src="editor-mapas.js?v=93"></script>
-  <script src="hexnail.js?v=93"></script>
-  <script src="hexnail-editor.js?v=93"></script>
-  <script src="qte.js?v=93"></script>
-  <script type="module" src="nuvem.js?v=93"></script>
+  <script src="script.js?v=94"></script>
+  <script src="inicio.js?v=94"></script>
+  <script src="minigames.js?v=94"></script>
+  <script src="editor-mapas.js?v=94"></script>
+  <script src="hexnail.js?v=94"></script>
+  <script src="hexnail-editor.js?v=94"></script>
+  <script src="qte.js?v=94"></script>
+  <script type="module" src="nuvem.js?v=94"></script>
 </body>
 </html>

@@ -412,6 +412,7 @@ function normalizar(f = {}) {
     token: idImagem(f.token),
     deslocamento: numero(f.deslocamento),
     pontosAcao: Math.max(0, Math.trunc(numero(f.pontosAcao, 4))),
+    pontosAcaoAtual: Math.max(0, Math.trunc(numero(f.pontosAcaoAtual, Math.max(0, Math.trunc(numero(f.pontosAcao, 4)))))),
     emocao: { pontos: limitar(Math.trunc(numero(f.emocao?.pontos)), 0, EMOCAO_PARTES), nivel: Math.max(0, Math.trunc(numero(f.emocao?.nivel))) },
     resFisicas: Object.fromEntries(Object.keys(RES_FISICAS).map((k) => [k, valorRes(f.resFisicas?.[k])])),
     resistencias: textoLivre(f.resistencias),
@@ -888,7 +889,14 @@ function renderDestaques() {
   renderHumanitas();
   $('#deslocamento').replaceChildren(
     quadro('Deslocamento', ficha.deslocamento, (v) => { ficha.deslocamento = v; }, editando.has('deslocamento')),
-    quadro('Pontos de Ação', ficha.pontosAcao, (v) => { ficha.pontosAcao = Math.max(0, Math.trunc(v)); }, editando.has('deslocamento')));
+    el('div', { className: 'quadro pa' },
+      el('div', { className: 'pa-valores' },
+        campoNumero(ficha.pontosAcaoAtual, (v) => { ficha.pontosAcaoAtual = Math.max(0, Math.trunc(v)); }, { min: 0, step: 1, ariaLabel: 'Pontos de Ação atuais' }),
+        el('span', {}, '/'),
+        editando.has('deslocamento')
+          ? campoNumero(ficha.pontosAcao, (v) => { ficha.pontosAcao = Math.max(0, Math.trunc(v)); }, { min: 0, step: 1, ariaLabel: 'Pontos de Ação máximos' })
+          : el('strong', { title: 'Máximo: só muda em Editar' }, String(ficha.pontosAcao))),
+      el('span', {}, 'Pontos de Ação')));
   document.querySelectorAll('[data-editar]').forEach((botao) => {
     const ativo = editando.has(botao.dataset.editar);
     botao.textContent = ativo ? '✓ Concluir' : '✎ Editar';
@@ -1774,17 +1782,32 @@ function sortearCarta(naMao = []) {
   return lista.length ? lista[rolar(lista.length) - 1] : '';
 }
 
+/* Menu para escolher o ataque de uma posição do baralho. */
+function escolherAtaqueCarta(i, botao) {
+  document.querySelector('.menu-carta')?.remove();
+  const fechar = () => { menu.remove(); document.removeEventListener('pointerdown', fora, true); };
+  const fora = (e) => { if (!menu.contains(e.target) && e.target !== botao) fechar(); };
+  const opcao = (id, rotulo, atq) => el('button', {
+    type: 'button', className: ficha.baralho[i] === id ? 'atual' : '',
+    onclick: () => { ficha.baralho[i] = id; fechar(); renderBaralho(); renderMao(); salvar(); },
+  }, atq ? iconeAtaque(atq) : null, rotulo);
+  const menu = el('div', { className: 'menu-carta', role: 'menu', ariaLabel: `Ataque da carta ${i + 1}` },
+    opcao('', 'Vazia'), ...ficha.ataques.map((a) => opcao(a.id, a.nome || 'Ataque sem nome', a)));
+  botao.parentNode.append(menu);
+  document.addEventListener('pointerdown', fora, true);
+  menu.querySelector('button.atual, button')?.focus();
+}
+
 function renderBaralho() {
-  const nomes = ficha.ataques;
   preencher('baralho', CARTAS_BARALHO.map((n, i) => {
-    const escolha = el('select', { ariaLabel: `Ataque da carta ${n}` },
-      el('option', { value: '' }, 'Vazia'),
-      ...nomes.map((a) => el('option', { value: a.id }, a.nome || 'Ataque sem nome')));
-    escolha.value = ficha.baralho[i];
-    escolha.addEventListener('change', () => { ficha.baralho[i] = escolha.value; renderBaralho(); renderMao(); salvar(); });
     const atq = ataqueDaCarta(ficha, n);
-    return el('div', { className: 'carta-baralho' + (atq ? ' cheia' : '') },
-      el('strong', {}, n), atq ? iconeAtaque(atq) : null, escolha);
+    const botao = el('button', {
+      type: 'button', className: 'carta-baralho' + (atq ? ' cheia' : ''),
+      title: atq ? `Carta ${n}: ${atq.nome}` : `Carta ${n}: vazia. Clique para escolher o ataque.`,
+      ariaLabel: `Carta ${n}: ${atq ? atq.nome : 'vazia'}`,
+      onclick: () => escolherAtaqueCarta(i, botao),
+    }, el('strong', {}, n), atq ? iconeAtaque(atq) : null, el('small', {}, atq ? atq.nome : 'Vazia'));
+    return el('div', { className: 'carta-baralho-caixa' }, botao);
   }), '');
 }
 
@@ -2718,7 +2741,7 @@ function instantaneo(f, visivel, resumo = false) {
   dados.barras = Object.fromEntries(BARRAS.filter(([c]) => ve(c))
     .map(([c]) => [c, { atual: f.barras[c].atual, max: f.barras[c].max, ...(c === 'sanidade' ? { numerico: true } : {}) }]));
   if (ve('sanidade')) dados.emocao = f.emocao;
-  if (ve('deslocamento')) Object.assign(dados, { deslocamento: f.deslocamento, pontosAcao: f.pontosAcao });
+  if (ve('deslocamento')) Object.assign(dados, { deslocamento: f.deslocamento, pontosAcao: f.pontosAcao, pontosAcaoAtual: f.pontosAcaoAtual });
   if (ve('resistencias')) Object.assign(dados, { resistencias: f.resistencias, fraquezas: f.fraquezas, resFisicas: f.resFisicas });
   for (const chave of ['humanitas', 'atributos', 'efeitos', 'pericias', 'habilidades', 'itens', 'panico']) {
     if (ve(chave)) dados[chave] = chave === 'habilidades' ? habilidadesEfetivas(f) : f[chave];
@@ -3294,7 +3317,7 @@ function verMembro(m) {
     const caixas = quadros(ATRIBUTOS.map((a) => [a, f.atributos[a]]));
     resumo.push(el('h3', {}, 'Atributos'), el('div', { className: 'atributos' }, ...caixas));
   }
-  if ('deslocamento' in dados) resumo.push(el('h3', {}, 'Deslocamento'), el('div', { className: 'grade-defesa' }, ...quadros([['Deslocamento', f.deslocamento], ['Pontos de Ação', f.pontosAcao]])));
+  if ('deslocamento' in dados) resumo.push(el('h3', {}, 'Deslocamento'), el('div', { className: 'grade-defesa' }, ...quadros([['Deslocamento', f.deslocamento], ['Pontos de Ação', f.pontosAcaoAtual != null ? `${f.pontosAcaoAtual} / ${f.pontosAcao}` : f.pontosAcao]])));
   if (dados.resistencias !== undefined) {
     const livre = (t) => (t ? el('p', {}, ...formatar(t)) : el('span', { className: 'dica' }, 'nada'));
     resumo.push(el('h3', {}, 'Resistências'), ...(f.resFisicas ? [el('p', {}, Object.entries(RES_FISICAS).map(([k, [n]]) => `${n}: ×${textoRes(valorRes(f.resFisicas[k]))}`).join(' · '))] : []), livre(f.resistencias), el('h3', {}, 'Fraquezas'), livre(f.fraquezas));
