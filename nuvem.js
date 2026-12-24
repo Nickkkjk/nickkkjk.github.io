@@ -405,33 +405,11 @@ async function iniciar() {
       meuUid,
       meuNome: nomeConta,
       ehAdmin,
-      publicarToken(id, dados) {
-        db.setDoc(db.doc(banco, 'tokens', meuUid + '_' + id), { uid: meuUid, dados, atualizadoEm: Date.now() }).catch(falhou);
-      },
-      publicarTokenDe(uid, id, dados) {
-        db.setDoc(db.doc(banco, 'tokens', uid + '_' + id), { uid, dados, atualizadoEm: Date.now() }).catch(falhou);
-      },
-      apagarTokenDe(uid, id) {
-        db.deleteDoc(db.doc(banco, 'tokens', uid + '_' + id)).catch(falhou);
-      },
-      apagarToken(id) {
-        db.deleteDoc(db.doc(banco, 'tokens', meuUid + '_' + id)).catch(falhou);
-      },
       publicarCuriosidades(dados) {
         db.setDoc(db.doc(banco, 'curiosidades', meuUid), { dados, atualizadoEm: Date.now() }).catch(falhou);
       },
-      publicarCena: !ehAdmin ? null : (itens) => {
-        db.setDoc(db.doc(banco, 'cena', 'atual'), { itens, atualizadoEm: Date.now() }).catch(falhou);
-      },
-      async lerImagem(uid, id) {
-        const documento = await db.getDoc(db.doc(banco, 'usuarios', uid, 'imagens', id));
-        return documento.exists() ? documento.data().dados : '';
-      },
     });
     const paradas = [
-      db.onSnapshot(db.doc(banco, 'cena', 'atual'), (d) => App.definirCena(d.exists() ? d.data().itens : ''), falhou),
-      db.onSnapshot(db.collection(banco, 'tokens'), (foto) => App.definirTokens(
-        foto.docs.map((d) => ({ id: d.id, uid: d.data().uid, dados: d.data().dados }))), falhou),
       db.onSnapshot(db.collection(banco, 'curiosidades'), (foto) => App.definirCuriosidades(
         foto.docs.map((d) => ({ uid: d.id, dados: d.data().dados }))), falhou),
     ];

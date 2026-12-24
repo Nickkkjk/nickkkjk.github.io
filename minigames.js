@@ -1821,7 +1821,7 @@ renderAba();
   const barra = $('#abasAdmin');
   const abas = [...barra.querySelectorAll('button')];
   const CHAVE = 'limbus.adminAba';
-  let atual = lerLocal(CHAVE, 'painelCena');
+  let atual = lerLocal(CHAVE, 'painelAlheias');
   const painelDe = (b) => document.getElementById(b.dataset.alvo);
   function atualizar() {
     const disponiveis = abas.filter((b) => !painelDe(b).hidden);

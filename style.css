@@ -1345,3 +1345,32 @@ hr { border: 0; height: 40px; margin: 4px 0; padding: 0; background: url("ui/Lin
 /* Anel de PV/Sanidade estilo disco plano */
 .anel-pv { aspect-ratio: 220 / 72; width: 84%; bottom: 0; transform: translate(-50%, 50%); }
 .sanidade-box { display: none; }
+
+/* Painel "???" no lugar da Cena */
+.misterio { display: grid; place-items: center; min-height: 220px; font: 700 4rem var(--serifa); letter-spacing: .3em; color: #dcbb7d55; text-shadow: 0 0 24px #dcbb7d33; user-select: none; }
+
+/* Status: só o anel de Vida/Sanidade */
+.palco-status { height: auto; padding: 18px 0 12px; background: none; border: 0; overflow: visible; display: grid; place-items: center; }
+.palco-status .anel-pv { position: static; transform: none; width: min(100%, 260px); aspect-ratio: 220 / 72; }
+
+/* Emoção */
+.emocao { margin-top: 14px; }
+.emocao-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.emocao-cab strong { font-family: var(--titulo); text-transform: uppercase; letter-spacing: .06em; color: #ff8dba; }
+.emocao-nivel { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--fraco); }
+.emocao-nivel input { width: 64px; }
+.emocao-partes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 4px; background: #0a0809; border: 1px solid #6d5b3f; }
+.emocao-partes i { height: 16px; background: #2a1520; border: 1px solid #4a2438; }
+.emocao-partes i.cheia { background: linear-gradient(#ff9cc6, #e0508f); border-color: #ffc2dc; box-shadow: 0 0 8px #ff6fa888; }
+.emocao-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+
+/* Ataques: ícone simples por tipo e baralho */
+.icone-ataque.simples { filter: drop-shadow(0 0 6px #ff9cc655); }
+.icone-ataque.simples img { position: static; inset: auto; width: 100%; height: 100%; left: auto; top: auto; object-fit: contain; }
+.baralho { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-bottom: 10px; }
+.carta-baralho { position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 8px; padding: 8px; background: var(--campo); border: 1px solid #5b4c35; }
+.carta-baralho.cheia { border-color: #b59a62; }
+.carta-baralho strong { font: 700 1.5rem var(--serifa); color: var(--destaque); line-height: 1; }
+.carta-baralho .icone-ataque { width: 40px; height: 40px; justify-self: end; }
+.carta-baralho select { grid-column: 1 / -1; min-width: 0; font-size: .85rem; }
+.carta.h0 { opacity: .85; }

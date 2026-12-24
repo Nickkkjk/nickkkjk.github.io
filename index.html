@@ -7,7 +7,7 @@
   <link rel="icon" type="image/png" href="ui/Icon_Website.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Cinzel:wght@500;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=91">
+  <link rel="stylesheet" href="style.css?v=92">
 </head>
 <body class="trancado">
   <div id="carregando" class="carregando" role="status">
@@ -90,8 +90,8 @@
         <div id="listaFichas" class="grade-fichas"></div>
       </div>
       <div class="painel area-cena">
-        <div class="cabecalho"><h2>Cena</h2><span id="avisoCena" class="dica" role="status"></span><button type="button" id="btnDoce" class="doce-botao" title="Jogar um doce na Cena"><img src="ui/Doce.webp" alt="">Jogar doce</button><button type="button" id="btnSomCena" class="cena-som"></button></div>
-        <div id="cena" class="cena-palco"></div>
+        <div class="cabecalho"><h2>???</h2></div>
+        <div class="misterio" aria-label="Em breve">???</div>
       </div>
       <div class="painel area-curiosidade">
         <h2>Fato curioso</h2>
@@ -100,18 +100,12 @@
     </div>
     </div>
     <nav class="abas-admin" id="abasAdmin" role="tablist" aria-label="Administração" hidden>
-      <button type="button" role="tab" data-alvo="painelCena">Cena</button>
       <button type="button" role="tab" data-alvo="painelAlheias">Contas</button>
       <button type="button" role="tab" data-alvo="painelCombates">Combates</button>
       <button type="button" role="tab" data-alvo="painelMinigames">Minigames</button>
       <button type="button" role="tab" data-alvo="painelQte">QTE</button>
       <button type="button" role="tab" data-alvo="painelOverlay">Overlay</button>
     </nav>
-    <div class="painel" id="painelCena" hidden>
-      <h2>Cena (administrador)</h2>
-      <p class="dica">Escolha quais tokens aparecem na Cena. Nos seus personagens, defina também o que os jogadores veem.</p>
-      <div id="listaCena"></div>
-    </div>
     <div class="painel" id="painelAlheias" hidden>
       <h2>Contas registradas</h2>
       <p id="avisoAlheias" class="erro" role="status"></p>
@@ -191,12 +185,11 @@
         <div class="lat-aba" id="lat-status">
           <div id="palcoStatus" class="palco-status"></div>
           <div class="cabecalho titulo-painel">
-            <label class="campo altura-campo">Altura (cm)
-              <input type="number" id="altura" min="30" max="300" step="1">
-            </label>
+            <span></span>
             <button type="button" class="editar" data-editar="status">✎ Editar</button>
           </div>
           <div id="barras"></div>
+          <div id="emocao" class="emocao"></div>
         </div>
 
         <div class="lat-aba" id="lat-atributos" hidden>
@@ -362,12 +355,17 @@
           <button class="primario" data-novo="ataques">+ Adicionar ataque</button>
         </div>
         <div class="divisoria">
+          <h3>Baralho</h3>
+          <p class="dica">O baralho tem 9 cartas. Escolha qual ataque fica em cada posição.</p>
+          <div id="baralho" class="baralho"></div>
+        </div>
+        <div class="divisoria">
           <h3>Mão</h3>
           <div class="mao-controles">
             <label class="campo curto">Cartas na mão
               <input type="number" id="maoTamanho" min="0" max="20" step="1">
             </label>
-            <button type="button" class="primario" id="btnRepor">Repor habilidades</button>
+            <button type="button" class="primario" id="btnRepor">Completar a mão</button>
             <button type="button" id="btnNovaMao">Sortear mão toda</button>
           </div>
           <div id="mao" class="mao"></div>
@@ -446,13 +444,13 @@
 
   <div id="dicaEfeito" class="dica-efeito" role="tooltip" hidden></div>
 
-  <script src="script.js?v=91"></script>
-  <script src="inicio.js?v=91"></script>
-  <script src="minigames.js?v=91"></script>
-  <script src="editor-mapas.js?v=91"></script>
-  <script src="hexnail.js?v=91"></script>
-  <script src="hexnail-editor.js?v=91"></script>
-  <script src="qte.js?v=91"></script>
-  <script type="module" src="nuvem.js?v=91"></script>
+  <script src="script.js?v=92"></script>
+  <script src="inicio.js?v=92"></script>
+  <script src="minigames.js?v=92"></script>
+  <script src="editor-mapas.js?v=92"></script>
+  <script src="hexnail.js?v=92"></script>
+  <script src="hexnail-editor.js?v=92"></script>
+  <script src="qte.js?v=92"></script>
+  <script type="module" src="nuvem.js?v=92"></script>
 </body>
 </html>

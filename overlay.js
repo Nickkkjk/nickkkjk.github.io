@@ -8,8 +8,8 @@ const AFINIDADES = {
   Orgulho: 'Pride', Preguiça: 'Sloth', Raiva: 'Wrath',
 };
 const TIPOS = {
-  Cortante: 'Slash', Contundente: 'Blunt', Perfurante: 'Pierce',
-  'Contra-Ataque': 'Counter', Guarda: 'Guard', Esquiva: 'Evade',
+  'Corpo-A-Corpo': 'AtqCorpo', 'À Distância': 'AtqDistancia',
+  'Em Massa: Soma': 'AtqMassa', 'Em Massa: Individual': 'AtqMassa', 'Instantânea': 'AtqInstantanea',
 };
 const ICONES_PNG = ['Gloom2', 'Gloom3', 'Gluttony1', 'Gluttony2'];
 const icone = (nome) => `icones/${nome}.${ICONES_PNG.includes(nome) ? 'png' : 'webp'}`;
@@ -27,11 +27,9 @@ function el(tag, props = {}, ...filhos) {
 
 const aviso = (mensagem) => { $('#aviso').textContent = mensagem; };
 
-function iconeAtaque({ afinidade, poder, tipo }) {
-  if (!AFINIDADES[afinidade] || !['1', '2', '3'].includes(String(poder)) || !TIPOS[tipo]) return null;
-  return el('div', { className: 'icone-ataque' },
-    el('img', { className: 'moldura-atq', src: icone(AFINIDADES[afinidade] + poder), alt: '' }),
-    el('img', { className: 'simbolo', src: icone(TIPOS[tipo]), alt: '' }));
+function iconeAtaque({ tipo }) {
+  if (!TIPOS[tipo]) return null;
+  return el('div', { className: 'icone-ataque simples' }, el('img', { className: 'simbolo', src: icone(TIPOS[tipo]), alt: '' }));
 }
 
 let temporizadorRodada = 0;
@@ -153,7 +151,7 @@ async function carregarEfeitos() {
 let amostraJson = '', cicloAmostra = 0;
 function atualizarAmostras(entrada) {
   const lista = (Array.isArray(entrada) ? entrada : []).slice(0, 8).filter((a) => a && typeof a === 'object').map((a) => ({
-    nome: texto(a.nome, 40), afinidade: a.afinidade, poder: a.poder, tipo: a.tipo, descricao: texto(a.descricao, 350),
+    nome: texto(a.nome, 40), tipo: a.tipo, descricao: texto(a.descricao, 350),
     moedas: (Array.isArray(a.moedas) ? a.moedas : []).slice(0, 5).map((c) => texto(c, 200)),
   }));
   const json = JSON.stringify(lista);
@@ -220,9 +218,9 @@ function desenhar(d) {
       el('h2', {}, 'Mão de ' + texto(d.jogador, 30)),
       el('div', { className: 'cartas' }, ...cartas.map((c) => {
         const oculta = c.n === '?';
-        const n = ['1', '2', '3'].includes(String(c.n)) ? String(c.n) : '';
-        return el('div', { className: 'carta h' + (oculta ? '0 oculta' : n) },
-          el('small', {}, 'Habilidade'), el('strong', {}, oculta ? '???' : n),
+        const n = ['1', '2', '3', '4', '5', '6', '7', '8', '9'].includes(String(c.n)) ? String(c.n) : '';
+        return el('div', { className: 'carta h' + (oculta ? '0 oculta' : '1') },
+          el('small', {}, 'Carta'), el('strong', {}, oculta ? '???' : n),
           ...(Array.isArray(c.ataques) ? c.ataques.slice(0, 3) : []).map((a) =>
             el('div', { className: 'golpe' }, iconeAtaque(a || {}), el('span', {}, texto(a?.nome, 30)))));
       })));

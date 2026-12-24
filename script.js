@@ -16,7 +16,7 @@ const estadoRes = (v) => (v >= 2 ? 'fatal' : v <= 0.5 ? 'ineficaz' : 'normal');
 const textoRes = (v) => String(v).replace('.', ',');
 const ROTULO_RES = { normal: 'Normal', fatal: 'Fatal', ineficaz: 'Ineficaz' };
 const ARQUIVO_RES = { normal: 'Normal', fatal: 'Fatal', ineficaz: 'Ineffective' };
-const ESCALA_ALTURA = 220; // cm que a régua do Status mostra
+const EMOCAO_PARTES = 5;
 const BARRAS = [['vida', 'Vida'], ['sanidade', 'Sanidade']];
 const SANIDADE_MIN = -45; // a Sanidade é um valor fixo entre -45 e 45 (não tem fórmula nem máximo editável)
 const SANIDADE_MAX = 45;
@@ -70,11 +70,13 @@ const AFINIDADES = {
   Inveja: 'Envy', Lamento: 'Gloom', Gula: 'Gluttony', Luxúria: 'Lust',
   Orgulho: 'Pride', Preguiça: 'Sloth', Raiva: 'Wrath',
 };
+// Tipos de ataque -> arquivo do ícone em icones/ (os dois "Em Massa" usam o mesmo ícone)
 const TIPOS = {
-  Cortante: 'Slash', Contundente: 'Blunt', Perfurante: 'Pierce',
-  'Contra-Ataque': 'Counter', Guarda: 'Guard', Esquiva: 'Evade',
+  'Corpo-A-Corpo': 'AtqCorpo', 'À Distância': 'AtqDistancia',
+  'Em Massa: Soma': 'AtqMassa', 'Em Massa: Individual': 'AtqMassa', 'Instantânea': 'AtqInstantanea',
 };
-const HABILIDADES_MAO = ['1', '2', '3'];
+const BARALHO_TAMANHO = 9; // cartas do baralho; cada posição guarda um ataque
+const CARTAS_BARALHO = Array.from({ length: BARALHO_TAMANHO }, (_, i) => String(i + 1));
 const NOTAS = ['anotacoes', 'miscelanea', 'historia'];
 const MAO_MAXIMA = 20;
 const PODERES = ['1', '2', '3'];
@@ -142,8 +144,8 @@ const sons = new Map();
 
 /* Volumes (0 a 1) por área do site; "geral" multiplica todos os outros. Ficam só neste aparelho. */
 const CHAVE_VOLUMES = 'limbus-volumes';
-const CANAIS_VOLUME = [['geral', 'Geral'], ['efeitos', 'Efeitos do site'], ['cena', 'Cena'], ['minigames', 'Minigames']];
-const volumes = { geral: 1, efeitos: 1, cena: 1, minigames: 1 };
+const CANAIS_VOLUME = [['geral', 'Geral'], ['efeitos', 'Efeitos do site'], ['minigames', 'Minigames']];
+const volumes = { geral: 1, efeitos: 1, minigames: 1 };
 try {
   const salvos = JSON.parse(localStorage.getItem(CHAVE_VOLUMES) || '{}');
   for (const [k] of CANAIS_VOLUME) if (typeof salvos[k] === 'number' && Number.isFinite(salvos[k])) volumes[k] = Math.min(1, Math.max(0, salvos[k]));
@@ -357,18 +359,16 @@ function golpe(a) {
     atributo: ATRIBUTOS.includes(a.atributo) ? a.atributo : '',
     critico: criticoValido(a.critico),
     multiplicador: multiplicadorValido(a.multiplicador),
-    afinidade: Object.hasOwn(AFINIDADES, a.afinidade) ? a.afinidade : '',
-    poder: PODERES.includes(String(a.poder)) ? String(a.poder) : '',
     tipo: Object.hasOwn(TIPOS, a.tipo) ? a.tipo : '',
     moedas: normalizarMoedas(a.moedas),
   };
 }
 
 function normalizarMao(mao) {
-  const tamanho = limitar(Math.trunc(numero(mao?.tamanho, 3)), 0, MAO_MAXIMA);
+  const tamanho = limitar(Math.trunc(numero(mao?.tamanho, 2)), 0, MAO_MAXIMA);
   const cartas = Array.from({ length: tamanho }, (_, i) => {
     const carta = String(mao?.cartas?.[i]);
-    return HABILIDADES_MAO.includes(carta) ? carta : '';
+    return CARTAS_BARALHO.includes(carta) ? carta : '';
   });
   return { tamanho, cartas };
 }
@@ -391,7 +391,6 @@ function normalizar(f = {}) {
   const criatura = f.tipo === 'criatura';
   const ataquesNorm = (l) => lista(l).map((a) => ({
     ...golpe(a),
-    habilidade: HABILIDADES_MAO.includes(String(a.habilidade)) ? String(a.habilidade) : '',
     variantes: lista(a.variantes).map(golpe),
   }));
   const r = {
@@ -413,7 +412,7 @@ function normalizar(f = {}) {
     token: idImagem(f.token),
     deslocamento: numero(f.deslocamento),
     pontosAcao: Math.max(0, Math.trunc(numero(f.pontosAcao, 4))),
-    altura: limitar(Math.round(numero(f.altura, 175)), 30, 300),
+    emocao: { pontos: limitar(Math.trunc(numero(f.emocao?.pontos)), 0, EMOCAO_PARTES - 1), nivel: Math.max(0, Math.trunc(numero(f.emocao?.nivel))) },
     resFisicas: Object.fromEntries(Object.keys(RES_FISICAS).map((k) => [k, valorRes(f.resFisicas?.[k])])),
     resistencias: textoLivre(f.resistencias),
     fraquezas: textoLivre(f.fraquezas),
@@ -494,6 +493,9 @@ function normalizar(f = {}) {
   if (r.baseId) Object.assign(r, { nome: r.baseId.nome, foto: r.baseId.foto, token: r.baseId.token, ataques: r.baseId.ataques });
   r.idAtivo = '';
   r.baseId = null;
+  // Baralho: cada posição guarda o id de um ataque (ou vazio).
+  const idsAtaque = new Set(r.ataques.map((a) => a.id));
+  r.baralho = Array.from({ length: BARALHO_TAMANHO }, (_, i) => (idsAtaque.has(f.baralho?.[i]) ? f.baralho[i] : ''));
   return r;
 }
 
@@ -753,50 +755,11 @@ function renderResFisicas() {
   }));
 }
 
-/* ---------- Status: token na régua de altura, anel de PV e quadro de Sanidade ---------- */
-const palcoSt = { montado: false, tokenId: null };
-const cacheToken = new Map();
-
-/* Corta as bordas transparentes do token para que a altura medida seja a do personagem. */
-async function tokenRecortado(id) {
-  if (cacheToken.has(id)) return cacheToken.get(id);
-  const dados = await obterImagem(id);
-  if (!dados) return null;
-  let resultado = { url: dados };
-  try {
-    const img = new Image();
-    img.src = dados;
-    await img.decode();
-    const [L, A] = [img.naturalWidth, img.naturalHeight];
-    const tela = document.createElement('canvas');
-    tela.width = L; tela.height = A;
-    const c = tela.getContext('2d', { willReadFrequently: true });
-    c.drawImage(img, 0, 0);
-    const px = c.getImageData(0, 0, L, A).data;
-    let [x0, y0, x1, y1] = [L, A, -1, -1];
-    for (let y = 0; y < A; y++) for (let x = 0; x < L; x++) {
-      if (px[(y * L + x) * 4 + 3] > 24) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    }
-    if (x1 >= 0 && (x1 - x0 + 1 < L || y1 - y0 + 1 < A)) {
-      const corte = document.createElement('canvas');
-      corte.width = x1 - x0 + 1; corte.height = y1 - y0 + 1;
-      corte.getContext('2d').drawImage(tela, x0, y0, corte.width, corte.height, 0, 0, corte.width, corte.height);
-      resultado = { url: corte.toDataURL('image/png') };
-    }
-  } catch { /* usa a imagem inteira */ }
-  cacheToken.set(id, resultado);
-  return resultado;
-}
+/* ---------- Status: anel de Vida (esquerda) e Sanidade (direita) ---------- */
+const palcoSt = { montado: false };
 
 function montarPalco() {
   const raiz = $('#palcoStatus');
-  const regua = el('div', { className: 'regua' });
-  for (let cm = 0; cm <= ESCALA_ALTURA; cm += 10) {
-    const marca = el('i', { className: 'marca-regua' + (cm % 50 === 0 ? ' maior' : '') });
-    marca.style.bottom = (cm / ESCALA_ALTURA * 100) + '%';
-    if (cm % 50 === 0 && cm) marca.append(el('b', {}, String(cm)));
-    regua.append(marca);
-  }
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('viewBox', '0 0 220 72');
@@ -818,11 +781,8 @@ function montarPalco() {
     <text id="numPv" x="58" y="61" font-size="17" font-weight="700" fill="#ff6a3c" stroke="#000" stroke-width="4" paint-order="stroke" text-anchor="middle"></text>
     <image id="cerebroSan" href="ui/Sanity.webp" x="128" y="48" width="19" height="18"/>
     <text id="numSan" x="151" y="61" font-size="16" font-weight="700" fill="#fff" stroke="#000" stroke-width="3.5" paint-order="stroke" text-anchor="start"></text>`;
-  const figura = el('div', { className: 'figura' });
-  const vazio = el('span', { className: 'figura-vazia' }, 'Sem token — clique na foto para escolher');
-  regua.append(svg, figura, vazio);
-  raiz.replaceChildren(regua);
-  Object.assign(palcoSt, { montado: true, figura, vazio, svg, pie: svg.querySelector('#piePv'), num: svg.querySelector('#numPv'), cerebro: svg.querySelector('#cerebroSan'), numSan: svg.querySelector('#numSan'), regua });
+  raiz.replaceChildren(svg);
+  Object.assign(palcoSt, { montado: true, svg, pie: svg.querySelector('#piePv'), num: svg.querySelector('#numPv'), cerebro: svg.querySelector('#cerebroSan'), numSan: svg.querySelector('#numSan') });
 }
 
 function atualizarPalco() {
@@ -845,30 +805,38 @@ function atualizarPalco() {
   const t = limitar((s - SANIDADE_MIN) / (SANIDADE_MAX - SANIDADE_MIN), 0, 1);
   palcoSt.cerebro.style.filter = `brightness(${(0.25 + 1.05 * t).toFixed(2)}) saturate(${(0.5 + 0.7 * t).toFixed(2)})`;
   palcoSt.numSan.textContent = (s > 0 ? '+' : s < 0 ? '−' : '') + Math.abs(s);
-  palcoSt.regua.style.setProperty('--f', limitar(ficha.altura / ESCALA_ALTURA, 0.05, 1));
-  const campo = $('#altura');
-  if (document.activeElement !== campo) campo.value = ficha.altura;
-  if (palcoSt.tokenId !== (ficha.token || '')) {
-    const id = palcoSt.tokenId = ficha.token || '';
-    palcoSt.figura.replaceChildren();
-    palcoSt.vazio.hidden = !!id;
-    if (id) tokenRecortado(id).then((r) => {
-      if (palcoSt.tokenId !== id) return;
-      palcoSt.vazio.hidden = !!r;
-      if (r) palcoSt.figura.replaceChildren(el('img', { src: r.url, alt: 'Token do personagem', draggable: false }));
-      else palcoSt.vazio.hidden = false;
-    });
-  }
 }
-$('#altura').addEventListener('input', (e) => {
-  const n = Math.round(numero(e.target.value));
-  if (e.target.value !== '' && n >= 30 && n <= 300) { ficha.altura = n; salvar(); }
-});
-$('#altura').addEventListener('change', (e) => { ficha.altura = limitar(Math.round(numero(e.target.value, 175)), 30, 300); e.target.value = ficha.altura; salvar(); });
 document.querySelectorAll('[data-lat]').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('[data-lat]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
   document.querySelectorAll('.lat-aba').forEach((a) => { a.hidden = a.id !== 'lat-' + b.dataset.lat; });
 }));
+
+/* ---------- Emoção: 5 partes; ao encher, zera e sobe o Nível de Emoção ---------- */
+function mudarEmocao(delta) {
+  const e = ficha.emocao;
+  e.pontos += delta;
+  if (e.pontos >= EMOCAO_PARTES) { e.nivel += Math.floor(e.pontos / EMOCAO_PARTES); e.pontos %= EMOCAO_PARTES; }
+  else if (e.pontos < 0) {
+    if (e.nivel > 0) { e.nivel -= 1; e.pontos += EMOCAO_PARTES; } else e.pontos = 0;
+  }
+  renderEmocao();
+  salvar();
+}
+
+function renderEmocao() {
+  const e = ficha.emocao;
+  const nivel = el('input', { type: 'number', min: 0, step: 1, value: e.nivel, ariaLabel: 'Nível de Emoção' });
+  nivel.addEventListener('change', () => { ficha.emocao.nivel = Math.max(0, Math.trunc(numero(nivel.value))); nivel.value = ficha.emocao.nivel; salvar(); });
+  $('#emocao').replaceChildren(
+    el('div', { className: 'emocao-cab' },
+      el('strong', {}, 'Emoção'),
+      el('label', { className: 'emocao-nivel' }, 'Nível de Emoção', nivel)),
+    el('div', { className: 'emocao-partes', role: 'img', ariaLabel: `Emoção ${e.pontos} de ${EMOCAO_PARTES}` },
+      ...Array.from({ length: EMOCAO_PARTES }, (_, i) => el('i', { className: i < e.pontos ? 'cheia' : '' }))),
+    el('div', { className: 'emocao-botoes' },
+      el('button', { type: 'button', onclick: () => mudarEmocao(-1) }, '−1'),
+      el('button', { type: 'button', onclick: () => mudarEmocao(1) }, '+1')));
+}
 
 function renderBarras() {
   const emEdicao = editando.has('status');
@@ -878,6 +846,7 @@ function renderBarras() {
   $('#barras').replaceChildren(...dica, ...BARRAS.map(([chave, rotulo]) => (chave === 'sanidade' ? barraSanidade(rotulo, emEdicao) : barra(chave, rotulo, emEdicao))));
   renderPanico();
   atualizarPalco();
+  renderEmocao();
 }
 
 /* Moral baixa: Sanidade negativa. Pânico: Sanidade no mínimo (-45). */
@@ -1613,12 +1582,10 @@ function seloRisco(classe) {
   return el('img', { className: 'selo', src: `ui/Risk_${classe}.webp`, alt: classe, title: classe });
 }
 
-/* Moldura da afinidade e poder, com o símbolo do tipo no centro. */
-function iconeAtaque({ afinidade, poder, tipo }) {
-  if (!afinidade || !poder || !tipo) return null;
-  const descricao = `${afinidade}, poder ${poder}, ${tipo}`;
-  return el('div', { className: 'icone-ataque', role: 'img', ariaLabel: descricao, title: descricao },
-    el('img', { className: 'moldura', src: arquivoIcone(AFINIDADES[afinidade] + poder), alt: '' }),
+/* Ícone do tipo de ataque. */
+function iconeAtaque({ tipo }) {
+  if (!tipo || !TIPOS[tipo]) return null;
+  return el('div', { className: 'icone-ataque simples', role: 'img', ariaLabel: tipo, title: tipo },
     el('img', { className: 'simbolo', src: arquivoIcone(TIPOS[tipo]), alt: '' }));
 }
 
@@ -1780,7 +1747,7 @@ function listaCustos(custos, sanidade) {
 }
 
 const resumoGolpe = (g) =>
-  [g.afinidade, g.poder && 'Poder ' + g.poder, g.tipo, g.dano].filter(Boolean).join(' · ');
+  [g.tipo, g.dano].filter(Boolean).join(' · ');
 
 const subtituloGolpe = (g) => [
   g.dano && 'Dano ' + g.dano + (g.atributo ? ' + ' + g.atributo : '') + (g.tipoDano ? ' (' + g.tipoDano + ')' : ''),
@@ -1796,7 +1763,7 @@ function rolarGolpe(g, critico) {
   const titulo = g.nome + (critico ? ` (crítico ×${mult})` : ' (dano)');
   const resumo = 'Total: ' + (r.total + bonus) + (g.tipoDano ? ' ' + g.tipoDano : '') + (g.atributo ? ` (inclui ${g.atributo}: ${bonus})` : '');
   mostrarRolagem(titulo, r.dados, -1, resumo);
-  anunciar({ titulo, dados: r.dados, resumo, golpe: { afinidade: g.afinidade, poder: g.poder, tipo: g.tipo },
+  anunciar({ titulo, dados: r.dados, resumo, golpe: { tipo: g.tipo },
     res: { rot: critico ? 'Crítico' : 'Dano', val: r.total + bonus } });
 }
 
@@ -1837,16 +1804,39 @@ function renderAtaques() {
         onclick: () => abrirModal('variantes', null, { destino: a.variantes, base: { ...a, nome: '', descricao: '', moedas: [] } }),
       }, '+ Variante'),
     ],
-    rodape: el('div', {}, a.habilidade ? el('span', { className: 'etiqueta' }, 'Habilidade ' + a.habilidade) : null,
-      listaMoedas(a.moedas, a.nome), a.variantes.length
+    rodape: el('div', {}, listaMoedas(a.moedas, a.nome), a.variantes.length
       ? el('div', { className: 'variantes' }, ...a.variantes.map((v) => blocoVariante(a, v)))
       : null),
   })), 'Nenhum ataque adicionado.');
-  renderMao(); // a mão mostra os ataques ligados a cada habilidade
+  renderBaralho(); // o baralho e a mão usam a lista de ataques
+  renderMao();
 }
 
-/* Habilidade 1: 3/6, Habilidade 2: 2/6, Habilidade 3: 1/6. Cada carta é sorteada à parte. */
-const sortearHabilidade = () => ['1', '1', '1', '2', '2', '3'][rolar(6) - 1];
+/* ---------- Baralho (9 cartas) e mão ---------- */
+
+const ataqueDaCarta = (f, n) => f.ataques.find((a) => a.id === f.baralho[Number(n) - 1]) || null;
+
+/* Sorteia uma posição do baralho que tenha ataque, evitando as que já estão na mão quando der. */
+function sortearCarta(naMao = []) {
+  const comAtaque = CARTAS_BARALHO.filter((n) => ataqueDaCarta(ficha, n));
+  const livres = comAtaque.filter((n) => !naMao.includes(n));
+  const lista = livres.length ? livres : comAtaque;
+  return lista.length ? lista[rolar(lista.length) - 1] : '';
+}
+
+function renderBaralho() {
+  const nomes = ficha.ataques;
+  preencher('baralho', CARTAS_BARALHO.map((n, i) => {
+    const escolha = el('select', { ariaLabel: `Ataque da carta ${n}` },
+      el('option', { value: '' }, 'Vazia'),
+      ...nomes.map((a) => el('option', { value: a.id }, a.nome || 'Ataque sem nome')));
+    escolha.value = ficha.baralho[i];
+    escolha.addEventListener('change', () => { ficha.baralho[i] = escolha.value; renderBaralho(); renderMao(); salvar(); });
+    const atq = ataqueDaCarta(ficha, n);
+    return el('div', { className: 'carta-baralho' + (atq ? ' cheia' : '') },
+      el('strong', {}, n), atq ? iconeAtaque(atq) : null, escolha);
+  }), '');
+}
 
 function renderMao() {
   const { mao } = ficha;
@@ -1854,15 +1844,18 @@ function renderMao() {
   $('#btnRepor').disabled = !mao.cartas.includes('');
   $('#btnNovaMao').disabled = !mao.tamanho;
   preencher('mao', mao.cartas.map((carta, i) => {
-    const escolha = el('select', { ariaLabel: `Carta ${i + 1}` },
+    const escolha = el('select', { ariaLabel: `Carta ${i + 1} da mão` },
       el('option', { value: '' }, 'Vazio'),
-      ...HABILIDADES_MAO.map((n) => el('option', { value: n }, 'Habilidade ' + n)));
+      ...CARTAS_BARALHO.map((n) => {
+        const atq = ataqueDaCarta(ficha, n);
+        return el('option', { value: n }, `Carta ${n}${atq ? ' — ' + (atq.nome || 'sem nome') : ' (vazia)'}`);
+      }));
     escolha.value = carta;
     escolha.addEventListener('change', () => { mao.cartas[i] = escolha.value; renderMao(); salvar(); });
-    const ligados = carta ? ficha.ataques.filter((a) => a.habilidade === carta) : [];
-    return el('div', { className: 'carta h' + (carta || '0') },
+    const atq = carta ? ataqueDaCarta(ficha, carta) : null;
+    return el('div', { className: 'carta' + (carta ? ' h1' : ' h0') },
       el('strong', { className: 'numero-carta' }, carta || '–'),
-      ...ligados.map((a) => el('div', { className: 'ligado' }, iconeAtaque(a), el('span', {}, a.nome))),
+      atq ? el('div', { className: 'ligado' }, iconeAtaque(atq), el('span', {}, atq.nome)) : null,
       escolha,
       el('button', {
         type: 'button', disabled: !carta,
@@ -1878,12 +1871,15 @@ $('#maoTamanho').addEventListener('change', (e) => {
   salvar();
 });
 $('#btnRepor').addEventListener('click', () => {
-  ficha.mao.cartas = ficha.mao.cartas.map((c) => c || sortearHabilidade());
+  const cartas = [...ficha.mao.cartas];
+  ficha.mao.cartas = cartas.map((c) => { if (c) return c; const n = sortearCarta(cartas); cartas[cartas.indexOf(c)] = n; return n; });
   renderMao();
   salvar();
 });
 $('#btnNovaMao').addEventListener('click', () => {
-  ficha.mao.cartas = ficha.mao.cartas.map(sortearHabilidade);
+  const nova = [];
+  ficha.mao.cartas.forEach(() => nova.push(sortearCarta(nova)));
+  ficha.mao.cartas = nova;
   renderMao();
   salvar();
 });
@@ -1995,8 +1991,6 @@ const FORMULARIOS = {
     titulo: 'ataque',
     campos: [
       CAMPO_NOME,
-      { chave: 'afinidade', rotulo: 'Afinidade', opcoes: Object.keys(AFINIDADES) },
-      { chave: 'poder', rotulo: 'Poder', opcoes: PODERES },
       { chave: 'tipo', rotulo: 'Tipo', opcoes: Object.keys(TIPOS) },
       { chave: 'dano', rotulo: 'Dano (ex.: 2d6+3)' },
       { chave: 'tipoDano', rotulo: 'Tipo de dano (texto livre)' },
@@ -2019,18 +2013,6 @@ const FORMULARIOS = {
   },
 };
 FORMULARIOS.variantes = { ...FORMULARIOS.ataques, titulo: 'variante' };
-FORMULARIOS.ataques = {
-  ...FORMULARIOS.ataques,
-  campos: [
-    ...FORMULARIOS.ataques.campos.slice(0, -2),
-    {
-      chave: 'habilidade',
-      rotulo: 'Habilidade na mão (opcional)',
-      opcoes: [['', 'Nenhuma'], ...HABILIDADES_MAO.map((n) => [n, 'Habilidade ' + n])],
-    },
-    ...FORMULARIOS.ataques.campos.slice(-2),
-  ],
-};
 FORMULARIOS.aparencia = {
   titulo: 'Foto',
   campos: [{ chave: 'foto', rotulo: 'Foto do personagem', tipo: 'imagem' }],
@@ -2391,10 +2373,8 @@ function abrirModal(tipo, original = null, { destino = null, base = null, alvo =
 
   if (tipo === 'ataques' || tipo === 'variantes') {
     const previa = el('div', { className: 'previa' });
-    const desenhar = () => previa.replaceChildren(iconeAtaque({
-      afinidade: controles.afinidade.value, poder: controles.poder.value, tipo: controles.tipo.value,
-    }));
-    ['afinidade', 'poder', 'tipo'].forEach((c) => controles[c].addEventListener('change', desenhar));
+    const desenhar = () => previa.replaceChildren(iconeAtaque({ tipo: controles.tipo.value }));
+    controles.tipo.addEventListener('change', desenhar);
     desenhar();
     $('#modalCampos').prepend(previa);
   }
@@ -2782,11 +2762,12 @@ function instantaneo(f, visivel, resumo = false) {
   if (f.tipo === 'criatura' && ve('risco')) dados.risco = f.risco;
   if (ve('nome')) dados.nome = f.nome;
   if (ve('foto')) dados.foto = f.foto;
-  if (!visivel) Object.assign(dados, { mao: f.mao, recursos: f.recursos }); // só cópias completas (overlay)
+  if (!visivel) Object.assign(dados, { mao: f.mao, baralho: f.baralho, recursos: f.recursos }); // só cópias completas (overlay)
   if (ve('nivel')) Object.assign(dados, { nivel: f.nivel, experiencia: f.experiencia });
   if (ve('itens')) dados.ahn = f.ahn;
   dados.barras = Object.fromEntries(BARRAS.filter(([c]) => ve(c))
     .map(([c]) => [c, { atual: f.barras[c].atual, max: f.barras[c].max, ...(c === 'sanidade' ? { numerico: true } : {}) }]));
+  if (ve('sanidade')) dados.emocao = f.emocao;
   if (ve('deslocamento')) Object.assign(dados, { deslocamento: f.deslocamento, pontosAcao: f.pontosAcao });
   if (ve('resistencias')) Object.assign(dados, { resistencias: f.resistencias, fraquezas: f.fraquezas, resFisicas: f.resFisicas });
   for (const chave of ['humanitas', 'atributos', 'efeitos', 'pericias', 'habilidades', 'itens', 'panico']) {
@@ -3226,23 +3207,20 @@ function montarOverlay(combate) {
     const permitido = (a) => !vis || vis.ataques === true || vis['ataque_' + a.id] === true;
     saida.jogador = nomeOverlay(atual);
     const cartas = f.mao.cartas.filter(Boolean);
+    const ataquesDa = (n) => [ataqueDaCarta(f, n)].filter((a) => a && permitido(a));
     saida.mao = cartas.map((n) => (maoVisivel
-      ? {
-        n,
-        ataques: f.ataques.filter((a) => a.habilidade === n && permitido(a))
-          .map((a) => ({ nome: a.nome, afinidade: a.afinidade, poder: a.poder, tipo: a.tipo })),
-      }
+      ? { n, ataques: ataquesDa(n).map((a) => ({ nome: a.nome, tipo: a.tipo })) }
       : { n: '?', ataques: [] }));
     if (!vis) saida.recursos = f.recursos;
     if (maoVisivel) {
       const vistos = new Set();
       saida.amostras = [];
       for (const n of cartas) {
-        for (const a of f.ataques) {
-          if (a.habilidade !== n || !permitido(a) || vistos.has(a.id)) continue;
+        for (const a of ataquesDa(n)) {
+          if (vistos.has(a.id)) continue;
           vistos.add(a.id);
           saida.amostras.push({
-            nome: limparTexto(a.nome, 40), afinidade: a.afinidade, poder: a.poder, tipo: a.tipo,
+            nome: limparTexto(a.nome, 40), tipo: a.tipo,
             descricao: String(a.descricao || '').trim().slice(0, 350),
             moedas: a.moedas.slice(0, 5).map((c) => String(c.descricao || '').trim().slice(0, 200)),
           });
