@@ -1396,3 +1396,17 @@ hr { border: 0; height: 40px; margin: 4px 0; padding: 0; background: url("ui/Lin
 .pa-valores { display: flex; align-items: center; gap: 4px; font: 700 1.4rem var(--titulo); }
 .pa-valores input { width: 58px; text-align: center; font-size: 1.1rem; padding: 4px; }
 .pa-valores strong { min-width: 1.5ch; }
+
+/* Aba Ataques: alinhamentos */
+#aba-ataques .mao-baralho { align-items: start; padding-bottom: 36px; margin-bottom: 8px; }
+#aba-ataques .lista-ataques { display: flex; justify-content: space-between; align-items: center; margin: 4px 0 10px; }
+#aba-ataques .lista-ataques h3 { margin: 0; }
+.mao-controles { align-items: center; margin-bottom: 8px; }
+.mao-controles input, .mao-controles button { margin: 0; height: 38px; }
+.mao { align-items: stretch; }
+.baralho { justify-content: end; }
+.carta-baralho { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.carta-baralho strong { font-size: 1.15rem; }
+.carta-baralho small { text-align: center; }
+.carta-baralho:not(.cheia) strong { font-size: 1.6rem; opacity: .8; }
+.col-baralho h3 { text-align: right; }
