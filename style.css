@@ -1359,7 +1359,7 @@ hr { border: 0; height: 40px; margin: 4px 0; padding: 0; background: url("ui/Lin
 .emocao-cab strong { font-family: var(--titulo); text-transform: uppercase; letter-spacing: .06em; color: #ff8dba; }
 .emocao-nivel { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--fraco); }
 .emocao-nivel input { width: 64px; }
-.emocao-partes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 4px; background: #0a0809; border: 1px solid #6d5b3f; }
+.emocao-partes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; background: #0a0809; border: 1px solid #6d5b3f; }
 .emocao-partes i { height: 16px; background: #2a1520; border: 1px solid #4a2438; }
 .emocao-partes i.cheia { background: linear-gradient(#ff9cc6, #e0508f); border-color: #ffc2dc; box-shadow: 0 0 8px #ff6fa888; }
 .emocao-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
@@ -1374,3 +1374,4 @@ hr { border: 0; height: 40px; margin: 4px 0; padding: 0; background: url("ui/Lin
 .carta-baralho .icone-ataque { width: 40px; height: 40px; justify-self: end; }
 .carta-baralho select { grid-column: 1 / -1; min-width: 0; font-size: .85rem; }
 .carta.h0 { opacity: .85; }
+.emocao-partes i.cheia.ultima { background: linear-gradient(#a8fbff, #29c7d6); border-color: #d2feff; box-shadow: 0 0 8px #3fe0f088; }

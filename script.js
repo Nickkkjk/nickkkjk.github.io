@@ -16,7 +16,7 @@ const estadoRes = (v) => (v >= 2 ? 'fatal' : v <= 0.5 ? 'ineficaz' : 'normal');
 const textoRes = (v) => String(v).replace('.', ',');
 const ROTULO_RES = { normal: 'Normal', fatal: 'Fatal', ineficaz: 'Ineficaz' };
 const ARQUIVO_RES = { normal: 'Normal', fatal: 'Fatal', ineficaz: 'Ineffective' };
-const EMOCAO_PARTES = 5;
+const EMOCAO_PARTES = 4; // a 4ª parte (ciano) é a última; mais um ponto sobe o nível e zera
 const BARRAS = [['vida', 'Vida'], ['sanidade', 'Sanidade']];
 const SANIDADE_MIN = -45; // a Sanidade é um valor fixo entre -45 e 45 (não tem fórmula nem máximo editável)
 const SANIDADE_MAX = 45;
@@ -412,7 +412,7 @@ function normalizar(f = {}) {
     token: idImagem(f.token),
     deslocamento: numero(f.deslocamento),
     pontosAcao: Math.max(0, Math.trunc(numero(f.pontosAcao, 4))),
-    emocao: { pontos: limitar(Math.trunc(numero(f.emocao?.pontos)), 0, EMOCAO_PARTES - 1), nivel: Math.max(0, Math.trunc(numero(f.emocao?.nivel))) },
+    emocao: { pontos: limitar(Math.trunc(numero(f.emocao?.pontos)), 0, EMOCAO_PARTES), nivel: Math.max(0, Math.trunc(numero(f.emocao?.nivel))) },
     resFisicas: Object.fromEntries(Object.keys(RES_FISICAS).map((k) => [k, valorRes(f.resFisicas?.[k])])),
     resistencias: textoLivre(f.resistencias),
     fraquezas: textoLivre(f.fraquezas),
@@ -755,57 +755,7 @@ function renderResFisicas() {
   }));
 }
 
-/* ---------- Status: anel de Vida (esquerda) e Sanidade (direita) ---------- */
-const palcoSt = { montado: false };
-
-function montarPalco() {
-  const raiz = $('#palcoStatus');
-  const NS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 220 72');
-  svg.setAttribute('class', 'anel-pv');
-  // anel plano em perspectiva: metade esquerda = Vida (vermelha), metade direita = Sanidade (preta)
-  const anel = 'M 10 36 A 100 31 0 1 0 210 36 A 100 31 0 1 0 10 36 Z M 36 33 A 74 19 0 1 0 184 33 A 74 19 0 1 0 36 33 Z';
-  svg.innerHTML = `<defs>
-      <clipPath id="clipEsq"><rect x="0" y="0" width="110" height="72"/></clipPath>
-      <clipPath id="clipDir"><rect x="110" y="0" width="110" height="72"/></clipPath>
-      <clipPath id="clipPv"><polygon id="piePv" points="110,36 110,36 110,36"/></clipPath>
-    </defs>
-    <ellipse cx="110" cy="33" rx="74" ry="19" fill="#0b0907" fill-opacity=".9"/>
-    <image href="ui/Icone_Anel.png" x="-70" y="-70" width="140" height="140" transform="translate(110 33) scale(1 .2)" opacity=".95"/>
-    <path d="${anel}" fill="#2a100d" fill-rule="evenodd" clip-path="url(#clipEsq)"/>
-    <g clip-path="url(#clipEsq)"><path d="${anel}" fill="#e8402c" fill-rule="evenodd" clip-path="url(#clipPv)"/></g>
-    <path d="${anel}" fill="#07070a" fill-rule="evenodd" clip-path="url(#clipDir)"/>
-    <path d="${anel}" fill="none" fill-rule="evenodd" stroke="#e9e3d3" stroke-width="2.6" stroke-linejoin="round"/>
-    <path d="M 110 5 V 14 M 110 52 V 67" stroke="#000" stroke-width="2"/>
-    <text id="numPv" x="58" y="61" font-size="17" font-weight="700" fill="#ff6a3c" stroke="#000" stroke-width="4" paint-order="stroke" text-anchor="middle"></text>
-    <image id="cerebroSan" href="ui/Sanity.webp" x="128" y="48" width="19" height="18"/>
-    <text id="numSan" x="151" y="61" font-size="16" font-weight="700" fill="#fff" stroke="#000" stroke-width="3.5" paint-order="stroke" text-anchor="start"></text>`;
-  raiz.replaceChildren(svg);
-  Object.assign(palcoSt, { montado: true, svg, pie: svg.querySelector('#piePv'), num: svg.querySelector('#numPv'), cerebro: svg.querySelector('#cerebroSan'), numSan: svg.querySelector('#numSan') });
-}
-
-function atualizarPalco() {
-  if (!ficha || !$('#palcoStatus')) return;
-  if (!palcoSt.montado) montarPalco();
-  const v = ficha.barras.vida;
-  const pct = v.max > 0 ? limitar(v.atual / v.max, 0, 1) * 100 : 0;
-  // fatia da metade esquerda: começa na frente (embaixo) e sobe pela esquerda até o fundo
-  const frac = pct / 100;
-  const pontos = ['110,36'];
-  const passos = Math.max(1, Math.ceil(frac * 36));
-  for (let i = 0; i <= passos; i++) {
-    const ang = (Math.PI / 2) + Math.PI * frac * (i / passos);
-    pontos.push(`${(110 + 300 * Math.cos(ang)).toFixed(1)},${(36 + 93 * Math.sin(ang)).toFixed(1)}`);
-  }
-  palcoSt.pie.setAttribute('points', frac > 0 ? pontos.join(' ') : '110,36 110,36 110,36');
-  palcoSt.num.textContent = String(Math.round(v.atual));
-  palcoSt.svg.setAttribute('aria-label', `Vida ${v.atual} de ${v.max}`);
-  const s = ficha.barras.sanidade.atual;
-  const t = limitar((s - SANIDADE_MIN) / (SANIDADE_MAX - SANIDADE_MIN), 0, 1);
-  palcoSt.cerebro.style.filter = `brightness(${(0.25 + 1.05 * t).toFixed(2)}) saturate(${(0.5 + 0.7 * t).toFixed(2)})`;
-  palcoSt.numSan.textContent = (s > 0 ? '+' : s < 0 ? '−' : '') + Math.abs(s);
-}
+function atualizarPalco() {} // o anel de Vida/Sanidade foi removido do Status
 document.querySelectorAll('[data-lat]').forEach((b) => b.addEventListener('click', () => {
   document.querySelectorAll('[data-lat]').forEach((x) => x.setAttribute('aria-selected', String(x === b)));
   document.querySelectorAll('.lat-aba').forEach((a) => { a.hidden = a.id !== 'lat-' + b.dataset.lat; });
@@ -815,9 +765,9 @@ document.querySelectorAll('[data-lat]').forEach((b) => b.addEventListener('click
 function mudarEmocao(delta) {
   const e = ficha.emocao;
   e.pontos += delta;
-  if (e.pontos >= EMOCAO_PARTES) { e.nivel += Math.floor(e.pontos / EMOCAO_PARTES); e.pontos %= EMOCAO_PARTES; }
+  if (e.pontos > EMOCAO_PARTES) { e.nivel += 1; e.pontos = 0; }
   else if (e.pontos < 0) {
-    if (e.nivel > 0) { e.nivel -= 1; e.pontos += EMOCAO_PARTES; } else e.pontos = 0;
+    if (e.nivel > 0) { e.nivel -= 1; e.pontos = EMOCAO_PARTES; } else e.pontos = 0;
   }
   renderEmocao();
   salvar();
@@ -832,7 +782,7 @@ function renderEmocao() {
       el('strong', {}, 'Emoção'),
       el('label', { className: 'emocao-nivel' }, 'Nível de Emoção', nivel)),
     el('div', { className: 'emocao-partes', role: 'img', ariaLabel: `Emoção ${e.pontos} de ${EMOCAO_PARTES}` },
-      ...Array.from({ length: EMOCAO_PARTES }, (_, i) => el('i', { className: i < e.pontos ? 'cheia' : '' }))),
+      ...Array.from({ length: EMOCAO_PARTES }, (_, i) => el('i', { className: (i < e.pontos ? 'cheia' : '') + (i === EMOCAO_PARTES - 1 ? ' ultima' : '') }))),
     el('div', { className: 'emocao-botoes' },
       el('button', { type: 'button', onclick: () => mudarEmocao(-1) }, '−1'),
       el('button', { type: 'button', onclick: () => mudarEmocao(1) }, '+1')));
