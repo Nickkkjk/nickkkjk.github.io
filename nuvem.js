@@ -408,10 +408,18 @@ async function iniciar() {
       publicarCuriosidades(dados) {
         db.setDoc(db.doc(banco, 'curiosidades', meuUid), { dados, atualizadoEm: Date.now() }).catch(falhou);
       },
+      salvarNotaMapa({ id, ...nota }) {
+        db.setDoc(db.doc(banco, 'indiceNotas', id), nota).catch(falhou);
+      },
+      apagarNotaMapa(id) {
+        db.deleteDoc(db.doc(banco, 'indiceNotas', id)).catch(falhou);
+      },
     });
     const paradas = [
       db.onSnapshot(db.collection(banco, 'curiosidades'), (foto) => App.definirCuriosidades(
         foto.docs.map((d) => ({ uid: d.id, dados: d.data().dados }))), falhou),
+      db.onSnapshot(db.query(db.collection(banco, 'indiceNotas'), db.where('paginaId', '>=', 'mapa-'), db.where('paginaId', '<', 'mapa.')),
+        (foto) => App.definirNotasMapa(foto.docs.map((d) => ({ id: d.id, ...d.data() }))), falhou),
     ];
     return () => paradas.forEach((parar) => parar());
   }

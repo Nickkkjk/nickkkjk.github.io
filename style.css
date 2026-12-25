@@ -1413,3 +1413,35 @@ hr { border: 0; height: 40px; margin: 4px 0; padding: 0; background: url("ui/Lin
 
 /* Mapa */
 .mapa-cidade { display: block; width: 100%; height: auto; border: 1px solid #dcbb7d55; border-radius: 2px; box-shadow: 0 0 18px #00000099; }
+
+/* Minigames à direita */
+.inicio-externo { grid-template-columns: minmax(0, 1fr) 250px; }
+.inicio-externo > .area-minigames { order: 2; }
+@media (max-width: 1060px) { .inicio-externo { grid-template-columns: 1fr; } }
+
+/* Mapa clicável e post-its */
+.mapa-dica { margin: 0 0 8px; }
+.mapa-caixa { position: relative; line-height: 0; }
+.mapa-caixa .mapa-cidade { width: 100%; height: auto; }
+#mapaSvg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#mapaSvg .distrito { cursor: pointer; outline: none; }
+#mapaSvg .distrito path { fill: transparent; stroke: transparent; stroke-width: 4; stroke-linejoin: round; transition: fill .15s, stroke .15s; }
+#mapaSvg .distrito:hover path, #mapaSvg .distrito:focus-visible path { fill: #dcbb7d33; stroke: #dcbb7d; }
+#mapaSvg .pin { fill: #ffe97a; stroke: #000; stroke-width: 2; }
+#mapaSvg .pin-n { fill: #1a1405; font: 700 30px var(--titulo, sans-serif); }
+dialog.dlg-distrito { width: min(560px, 94vw); max-height: 90dvh; padding: 18px; border: 1px solid var(--destaque); background: var(--painel); color: inherit; box-shadow: 0 10px 40px #000c; }
+dialog.dlg-distrito::backdrop { background: #000a; }
+.dlg-distrito .cabecalho { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.notas-mapa { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; margin: 14px 0; max-height: 46dvh; overflow-y: auto; padding: 8px 4px; }
+.notas-mapa .dica { grid-column: 1 / -1; }
+.post-it { background: var(--cor); color: #20180a; padding: 10px 12px 6px; min-height: 110px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; box-shadow: 2px 4px 10px #0009; transform: rotate(var(--giro)); }
+.post-it p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 1rem/1.3 'Segoe Print', 'Comic Sans MS', cursive, sans-serif; }
+.post-it footer { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: .75rem; }
+.post-it footer span { flex: 1 1 100%; opacity: .75; }
+.post-it footer button { padding: 0 6px; font-size: .75rem; background: #0002; color: #20180a; border: 1px solid #0004; }
+.nota-form { display: grid; gap: 10px; }
+.nota-form textarea { width: 100%; resize: vertical; }
+.cores-nota { display: flex; gap: 8px; }
+.cor-nota { width: 26px; height: 26px; padding: 0; border: 2px solid #000a; border-radius: 3px; }
+.cor-nota.ativa { outline: 2px solid var(--destaque); outline-offset: 2px; }
+.nota-form .botoes { display: flex; gap: 8px; justify-content: flex-end; }
