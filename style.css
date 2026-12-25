@@ -1410,3 +1410,6 @@ hr { border: 0; height: 40px; margin: 4px 0; padding: 0; background: url("ui/Lin
 .carta-baralho small { text-align: center; }
 .carta-baralho:not(.cheia) strong { font-size: 1.6rem; opacity: .8; }
 .col-baralho h3 { text-align: right; }
+
+/* Mapa */
+.mapa-cidade { display: block; width: 100%; height: auto; border: 1px solid #dcbb7d55; border-radius: 2px; box-shadow: 0 0 18px #00000099; }
