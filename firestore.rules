@@ -25,7 +25,7 @@ service cloud.firestore {
     function imagemValida() {
       return request.resource.data.keys().hasOnly(['dados'])
         && request.resource.data.dados is string
-        && request.resource.data.dados.size() < 400000;
+        && request.resource.data.dados.size() < 900000;
     }
 
     // Lista de acesso: cada pessoa só consulta o próprio e-mail. Edição apenas pelo Console.

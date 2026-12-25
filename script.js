@@ -180,8 +180,41 @@ function tocar(nome, volume = 0.45) {
 /* ---------- Dados ---------- */
 
 const idImagem = (v) => (/^[a-z0-9-]{1,40}$/.test(texto(v)) ? v : '');
+const IMAGEM_MAX = 900000; // caracteres do data URL (documento do Firestore tem 1 MiB)
 const imagemValida = (v) =>
-  /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(texto(v)) && v.length < 400000;
+  /^data:(image\/(webp|jpeg|png|gif)|video\/webm);base64,[A-Za-z0-9+/=]+$/.test(texto(v)) && v.length < IMAGEM_MAX;
+const ehVideo = (d) => /^data:video\//.test(texto(d));
+/* Imagem que se mexe (GIF, WebM ou WebP animado): não pode ser recortada no canvas sem perder a animação. */
+function ehAnimado(d) {
+  d = texto(d);
+  if (ehVideo(d) || d.startsWith('data:image/gif')) return true;
+  if (!d.startsWith('data:image/webp')) return false;
+  try {
+    const b = Uint8Array.from(atob(d.slice(d.indexOf(',') + 1, d.indexOf(',') + 65)), (c) => c.charCodeAt(0));
+    return b.length > 20 && String.fromCharCode(...b.slice(12, 16)) === 'VP8X' && (b[20] & 2) === 2;
+  } catch { return false; }
+}
+/* Primeiro quadro de um vídeo, para as miniaturas (listas, combate). */
+async function quadroDoVideo(dados) {
+  const v = el('video', { muted: true, preload: 'auto' });
+  v.src = dados;
+  await new Promise((ok) => { v.onloadeddata = ok; v.onerror = ok; setTimeout(ok, 4000); });
+  if (!v.videoWidth) return '';
+  const tela = el('canvas', { width: v.videoWidth, height: v.videoHeight });
+  tela.getContext('2d').drawImage(v, 0, 0);
+  return tela.toDataURL('image/webp', 0.8);
+}
+/* Imagem ou vídeo em loop, conforme o conteúdo. */
+function elementoMidia(dados, classe = 'foto') {
+  if (ehVideo(dados)) {
+    const v = el('video', { className: classe, loop: true, muted: true, autoplay: true, playsInline: true });
+    v.muted = true;
+    v.src = dados;
+    v.play?.().catch(() => {});
+    return v;
+  }
+  return el('img', { className: classe, alt: '', src: dados });
+}
 
 /* Cada imagem fica em um documento próprio na nuvem; a ficha guarda só o identificador. */
 const imagens = new Map(); // id -> data URL
@@ -207,7 +240,7 @@ function guardarImagem(dados) {
 }
 
 /* Apaga as imagens que nenhuma ficha usa mais. */
-const idsImagens = (f) => [f.foto, f.token, f.baseId?.foto, f.baseId?.token, ...f.ids.flatMap((i) => [i.foto, i.token]), ...[...f.itens, ...f.egos].map((x) => x.imagem)].filter(Boolean);
+const idsImagens = (f) => [f.foto, f.fotoMachucado, f.fotoSanidade, f.fotoAmbos, f.token, f.baseId?.foto, f.baseId?.token, ...f.ids.flatMap((i) => [i.foto, i.token]), ...[...f.itens, ...f.egos].map((x) => x.imagem)].filter(Boolean);
 
 function liberarImagens(ids) {
   const doDono = visitada
@@ -223,7 +256,10 @@ function liberarImagens(ids) {
 function elementoImagem(id, classe, origem) {
   const img = el('img', { className: classe, alt: '' });
   img.hidden = true;
-  obterImagem(id, origem).then((dados) => { if (dados) { img.src = dados; img.hidden = false; } });
+  obterImagem(id, origem).then(async (dados) => {
+    if (dados && ehVideo(dados)) dados = await quadroDoVideo(dados);
+    if (dados) { img.src = dados; img.hidden = false; }
+  });
   return img;
 }
 
@@ -409,6 +445,9 @@ function normalizar(f = {}) {
     genero: GENEROS.includes(f.genero) ? f.genero : 'Outro',
     humanitas: { max: humanitasMax, atual: Math.max(0, numero(f.humanitas?.atual)) },
     foto: idImagem(f.foto),
+    fotoMachucado: idImagem(f.fotoMachucado),
+    fotoSanidade: idImagem(f.fotoSanidade),
+    fotoAmbos: idImagem(f.fotoAmbos),
     token: idImagem(f.token),
     deslocamento: numero(f.deslocamento),
     pontosAcao: Math.max(0, Math.trunc(numero(f.pontosAcao, 4))),
@@ -798,6 +837,7 @@ function renderBarras() {
   renderPanico();
   atualizarPalco();
   renderEmocao();
+  renderRetrato();
 }
 
 /* Moral baixa: Sanidade negativa. Pânico: Sanidade no mínimo (-45). */
@@ -921,26 +961,65 @@ document.querySelectorAll('[data-editar]').forEach((botao) => {
   });
 });
 
+/* Qual foto mostrar: Machucado (Vida abaixo de 50%), Pouca Sanidade (abaixo de -25) ou os dois.
+   Se a foto do estado não foi enviada, usa a que melhor combina. */
+const LIMITE_POUCA_SANIDADE = -25;
+function estadoDaFoto() {
+  const { vida, sanidade } = ficha.barras;
+  const machucado = vida.max > 0 && vida.atual < vida.max * 0.5;
+  const pouca = sanidade.atual < LIMITE_POUCA_SANIDADE;
+  return machucado && pouca ? 'ambos' : machucado ? 'machucado' : pouca ? 'sanidade' : 'normal';
+}
+const ROTULO_ESTADO_FOTO = { normal: 'Normal', machucado: 'Machucado', sanidade: 'Pouca Sanidade', ambos: 'Machucado e com pouca sanidade' };
+const ORDEM_FOTOS = {
+  normal: ['foto', 'fotoSanidade', 'fotoMachucado', 'fotoAmbos'],
+  machucado: ['fotoMachucado', 'foto', 'fotoAmbos', 'fotoSanidade'],
+  sanidade: ['fotoSanidade', 'foto', 'fotoAmbos', 'fotoMachucado'],
+  ambos: ['fotoAmbos', 'fotoMachucado', 'fotoSanidade', 'foto'],
+};
 function renderRetrato() {
-  $('#retrato').replaceChildren(molduraFoto(ficha.foto));
+  const caixa = $('#retrato');
+  const estado = estadoDaFoto();
+  const id = ORDEM_FOTOS[estado].map((c) => ficha[c]).find(Boolean) || '';
+  const chave = ficha.id + '|' + id;
+  caixa.title = `Personalizar fotos, token e gênero (exibindo: ${ROTULO_ESTADO_FOTO[estado]})`;
+  if (caixa.dataset.chave === chave && caixa.firstChild) return;
+  caixa.dataset.chave = chave;
+  const quadro = el('div', { className: 'retrato-grande' + (id ? '' : ' vazio') });
+  caixa.replaceChildren(quadro);
+  if (id) {
+    obterImagem(id).then((dados) => {
+      if (caixa.dataset.chave !== chave) return;
+      if (dados) quadro.replaceChildren(elementoMidia(dados)); else quadro.classList.add('vazio');
+    });
+  }
   atualizarPalco();
 }
 
 function molduraFoto(id, dados, origem) {
-  const img = dados === undefined ? elementoImagem(id, 'foto', origem) : el('img', { className: 'foto', alt: '' });
-  if (dados) img.src = dados;
-  else if (dados === '') img.hidden = true;
+  const img = dados === undefined ? elementoImagem(id, 'foto', origem) : (dados ? elementoMidia(dados) : el('img', { className: 'foto', alt: '' }));
+  if (dados === '') img.hidden = true;
   return el('div', { className: 'retrato' }, img);
 }
 
 /* Clicar na foto abre a personalização: foto, token e gênero. */
+const CAMPOS_FOTO = [
+  ['foto', 'Foto: Normal'],
+  ['fotoMachucado', 'Foto: Machucado (Vida abaixo de 50%)'],
+  ['fotoSanidade', 'Foto: Pouca Sanidade (abaixo de −25)'],
+  ['fotoAmbos', 'Foto: Machucado e com pouca sanidade'],
+];
 function abrirPersonalizacao() {
   if (document.body.classList.contains('visitando')) return;
   const criatura = ficha.tipo === 'criatura';
-  const fotoF = { nova: undefined, atual: '', ocupada: false, desenhar: () => {} };
-  const tokenF = { nova: undefined, atual: '', ocupada: false, desenhar: () => {} };
-  const noFoto = campoImagem({ chave: 'foto', rotulo: 'Foto do personagem', tipo: 'imagem' }, ficha, fotoF, {});
-  const noToken = campoImagem({ chave: 'token', rotulo: 'Imagem do token (PNG com fundo transparente fica melhor)', tipo: 'imagem' }, ficha, tokenF, {});
+  const estados = {};
+  const nos = [];
+  for (const [chave, titulo] of CAMPOS_FOTO) {
+    estados[chave] = { nova: undefined, atual: '', ocupada: false, desenhar: () => {} };
+    nos.push(el('h3', {}, titulo), campoImagem({ chave, rotulo: 'Arquivo (PNG, JPG, WEBP, GIF ou WEBM)', tipo: 'imagem' }, ficha, estados[chave], {}, { midia: true, quadrado: false }));
+  }
+  estados.token = { nova: undefined, atual: '', ocupada: false, desenhar: () => {} };
+  const noToken = campoImagem({ chave: 'token', rotulo: 'Imagem do token (PNG com fundo transparente fica melhor)', tipo: 'imagem' }, ficha, estados.token, {});
   const genero = el('select', {}, ...GENEROS.map((g) => el('option', { value: g }, g)));
   genero.value = ficha.genero;
   $('#modalTitulo').textContent = 'Personalizar personagem';
@@ -948,15 +1027,16 @@ function abrirPersonalizacao() {
   $('#modalConfirmar').disabled = false;
   $('#modalExcluir').hidden = true;
   $('#modalCampos').replaceChildren(
-    el('h3', {}, 'Foto'), noFoto,
+    el('p', { className: 'dica' }, 'A foto muda sozinha conforme a Vida e a Sanidade. Se uma foto não for enviada, o site usa a que melhor combinar. Aceita PNG, JPG, WEBP, GIF e WEBM; com transparência quando o formato permitir. GIF e WEBM são mantidos como enviados (até cerca de 650 KB).'),
+    ...nos,
     el('h3', {}, 'Token'), noToken,
     ...(criatura ? [] : [rotulado('Gênero', genero)]));
-  edicao = { tipo: 'personagem', original: null, controles: {}, foto: fotoF, destino: null, alvo: null };
+  edicao = { tipo: 'personagem', original: null, controles: {}, foto: estados.foto, destino: null, alvo: null };
   window.edicaoIndice = (evento) => {
     evento.preventDefault();
-    if (fotoF.ocupada || tokenF.ocupada) return;
+    if (Object.values(estados).some((f) => f.ocupada)) return;
     const antigas = [];
-    for (const [chave, f] of [['foto', fotoF], ['token', tokenF]]) {
+    for (const [chave, f] of Object.entries(estados)) {
       if (f.nova === undefined) continue;
       antigas.push(ficha[chave]);
       ficha[chave] = f.nova ? guardarImagem(f.nova) : '';
@@ -964,7 +1044,8 @@ function abrirPersonalizacao() {
     if (!criatura) {
       ficha.genero = GENEROS.includes(genero.value) ? genero.value : 'Outro';
     }
-    liberarImagens(antigas.filter((a) => a && a !== ficha.foto && a !== ficha.token));
+    const emUso = idsImagens(ficha);
+    liberarImagens(antigas.filter((a) => a && !emUso.includes(a)));
     $('#modal').close();
     renderRetrato();
     renderLista();
@@ -2093,13 +2174,14 @@ const lerComoDataURL = (arquivo) => new Promise((ok, falha) => {
   r.onerror = falha;
   r.readAsDataURL(arquivo);
 });
-const LIMITE_ANIMACAO = 880000; // caracteres do data URL (documento do Firestore tem 1 MiB)
+const LIMITE_ANIMACAO = 880000;
 
 /* Campo de envio de imagem, com prévia. A imagem só é guardada ao confirmar.
    "extra" (Index): { obter, previa(dados, corte), quadrado, animacao, crop }. */
 function campoImagem(campo, original, foto, controles, extra = {}) {
+  extra = { ...extra };
   const previa = el('div', { className: 'previa' });
-  const arquivo = el('input', { type: 'file', accept: 'image/*' });
+  const arquivo = el('input', { type: 'file', accept: extra.midia ? 'image/png,image/jpeg,image/webp,image/gif,video/webm' : 'image/*' });
   const retirar = el('button', { type: 'button' }, 'Remover imagem');
   foto.desenhar = () => {
     const dados = foto.nova ?? foto.atual;
@@ -2108,7 +2190,8 @@ function campoImagem(campo, original, foto, controles, extra = {}) {
       retirar.hidden = !dados;
       return;
     }
-    if (campo.chave === 'foto') previa.replaceChildren(molduraFoto('', dados));
+    if (extra.midia) previa.replaceChildren(el('div', { className: 'retrato-grande previa-retrato' + (dados ? '' : ' vazio') }, dados ? elementoMidia(dados) : null));
+    else if (campo.chave === 'foto') previa.replaceChildren(molduraFoto('', dados));
     else if (campo.chave === 'token') previa.replaceChildren(el('div', { className: 'previa-token' }, dados ? el('img', { src: dados, alt: '' }) : null));
     else previa.replaceChildren(controles.afinidade
       ? molduraEgo({ afinidade: controles.afinidade.value }, dados)
@@ -2117,7 +2200,7 @@ function campoImagem(campo, original, foto, controles, extra = {}) {
   };
   (extra.obter ? extra.obter() : obterImagem(original?.[campo.chave])).then((dados) => { foto.atual = dados; foto.desenhar(); });
   const quadrado = extra.quadrado ?? (campo.chave === 'foto' || !!controles.afinidade); // foto e E.G.O.: moldura redonda
-  const tamanho = el('input', { type: 'range', min: 96, max: 480, step: 16, value: 480, ariaLabel: 'Tamanho final máximo' });
+  const tamanho = el('input', { type: 'range', min: 96, max: extra.midia ? 720 : 480, step: 16, value: extra.midia ? 720 : 480, ariaLabel: 'Tamanho final máximo' });
   const medida = el('span', {});
   const ajuste = rotulado('Tamanho final (máximo)', tamanho);
   ajuste.append(medida);
@@ -2256,9 +2339,41 @@ function campoImagem(campo, original, foto, controles, extra = {}) {
   const base = foto.desenhar;
   foto.desenhar = () => {
     base();
-    reajustar.hidden = !area.hidden || !(foto.nova ?? foto.atual);
+    const atualDados = foto.nova ?? foto.atual;
+    reajustar.hidden = !area.hidden || !atualDados || ehAnimado(atualDados);
   };
-  arquivo.addEventListener('change', () => { if (arquivo.files[0]) abrirCortador(arquivo.files[0]); });
+  /* GIF, WebM e WebP animado: guarda o arquivo como veio, sem recorte. */
+  const usarOriginal = async (a) => {
+    versao++;
+    fonte = '';
+    ajuste.hidden = area.hidden = true;
+    $('#modalErro').textContent = '';
+    if (a.size * 1.34 > IMAGEM_MAX - 100) {
+      $('#modalErro').textContent = 'Arquivo grande demais (máximo de cerca de 650 KB). Use um menor.';
+      arquivo.value = '';
+      return;
+    }
+    foto.ocupada = true;
+    $('#modalConfirmar').disabled = true;
+    try {
+      const dados = await lerComoDataURL(a);
+      if (!imagemValida(dados)) throw new Error('formato');
+      foto.nova = dados;
+      foto.corteAnim = null;
+      medida.textContent = `Mantido como enviado · cerca de ${Math.max(1, Math.round(dados.length * 0.75 / 1024))} KB`;
+    } catch {
+      $('#modalErro').textContent = 'Não foi possível ler esse arquivo. Tente PNG, JPG, WEBP, GIF ou WEBM.';
+    }
+    foto.ocupada = false;
+    $('#modalConfirmar').disabled = false;
+    foto.desenhar();
+  };
+  arquivo.addEventListener('change', async () => {
+    const a = arquivo.files[0];
+    if (!a) return;
+    if (extra.midia && (a.type === 'video/webm' || a.type === 'image/gif' || ehWebpAnimado(await primeirosBytes(a)))) usarOriginal(a);
+    else abrirCortador(a);
+  });
   reajustar.addEventListener('click', () => abrirCortador(foto.nova || foto.atual));
   tamanho.addEventListener('input', () => { medida.textContent = `até ${tamanho.value} px…`; });
   tamanho.addEventListener('change', gerar);
@@ -2622,7 +2737,9 @@ $('#arquivoImportar').addEventListener('change', async (e) => {
       const conteudo = dados.imagens?.[item.imagem];
       if (imagemValida(conteudo)) item.imagem = guardarImagem(conteudo);
     }
-    if (imagemValida(dados.imagens?.[nova.foto])) nova.foto = guardarImagem(dados.imagens[nova.foto]);
+    for (const chave of ['foto', 'fotoMachucado', 'fotoSanidade', 'fotoAmbos']) {
+      nova[chave] = imagemValida(dados.imagens?.[nova[chave]]) ? guardarImagem(dados.imagens[nova[chave]]) : '';
+    }
     adicionarFicha(nova);
   } catch {
     avisar('Arquivo inválido: escolha um personagem exportado por este site.');
