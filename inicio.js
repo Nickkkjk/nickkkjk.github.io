@@ -5,15 +5,21 @@
 /* ---------- Fato curioso ---------- */
 
 const DICAS_INICIO = [
-  'Perícias rolam d20: com mais de um dado de treinamento, vale o maior resultado.',
-  'Clique em um item, E.G.O. ou ataque para expandir o cartão. "Editar" abre as opções, inclusive Excluir.',
+  'Perícias somam o treinamento (+3 por ponto) e o bônus. O atributo ao lado do nome é só indicativo.',
+  'Clique em um item, ataque ou habilidade para expandir o cartão. "Editar" abre as opções, inclusive Excluir.',
+  'Itens com função Arma ou Modificação Corporal têm o campo Grau.',
+  'Marque "equipar" em um item do inventário para ele aparecer na aba Equipamentos.',
   'Escreva [Nome do Efeito] em qualquer descrição para mostrar o ícone e a explicação do efeito.',
   'Formatação de texto: **negrito**, *itálico*, __sublinhado__ e {20:texto maior}.',
   'O botão "Rolar crítico" multiplica os dados e os bônus do ataque pelo Multiplicador dele.',
-  'A Sanidade vai de −45 a 45: quanto maior, mais chances de a moeda girar cara.',
+  'Ataques podem ser Corpo-A-Corpo, À Distância, Em Massa (Soma ou Individual) ou Instantânea.',
   'A Humanitas pode passar do limite, mas o perigo sobe a cada múltiplo dele.',
+  'Cada rodada de combate tem duas partes: Preparação e depois Ação.',
   'Na aba Combate dá para acompanhar iniciativa, vida e sanidade de todos os participantes.',
+  'No Mapa, clique em um distrito para ler e deixar anotações em post-its.',
+  'Em Treinar Minigames há o Singing Machine (ritmo) e o Hex Nail (desvie dos ataques). No Singing Machine dá para trocar as teclas.',
   'Em Anotações > Curiosidades você escreve fatos do personagem, e um deles pode aparecer aqui.',
+  'Fotos podem ser PNG, JPG, WEBP, GIF ou WEBM, com transparência quando o formato permitir.',
 ];
 
 let acessoCena = null; // preenchido por nuvem.js

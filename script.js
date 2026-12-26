@@ -3508,11 +3508,14 @@ const gravarPendente = () => { if (temporizador) gravar(); };
 
 /* Tela de carregamento: fica visível por pelo menos um instante. */
 const DICAS = [
-  'Quanto maior a Sanidade, maiores as chances de a moeda girar cara.',
-  'Quanto mais perto a Humanitas estiver da máxima, maior o perigo.',
+  'A foto do personagem muda sozinha: Machucado (Vida abaixo de 50%), Pouca Sanidade (abaixo de −25) ou os dois. Clique nela para enviar cada uma.',
+  'A Sanidade vai de −45 a 45. Quanto maior, mais chances de a moeda girar cara.',
+  'A barra de Emoção tem 4 partes. Com a 4ª cheia, mais um ponto sobe o Nível de Emoção e zera a barra.',
+  'Na aba Ataques, o baralho tem 9 cartas: escolha o ataque de cada posição e sorteie a mão.',
+  'Pontos de Ação mostram "atuais / máximos". Os atuais mudam livremente; o máximo só em Editar.',
+  'Resistências físicas aceitam vírgula: 1 é normal, 2 ou mais é fatal, 0,5 ou menos é ineficaz.',
+  'Perícias: Vantagem positiva rola mais d20 e fica o maior; negativa fica o pior.',
   'Use Exportar no menu para guardar uma cópia do seu personagem.',
-  'Ligue um ataque a uma Habilidade para vê-lo aparecer na sua mão.',
-  'Vantagem soma d20 nas perícias; desvantagem soma d20 mas fica o pior.',
 ];
 let inicioCarregamento = 0;
 let esperaCarregamento;
