@@ -2552,7 +2552,7 @@ function cartaoFicha(f, aoAbrir, origem) {
     el('span', { className: 'info' },
       el('strong', {}, f.nome || 'Personagem sem nome'),
       el('span', { className: 'nivel' }, 'Nível ' + f.nivel),
-      f.tipo === 'criatura' ? el('span', { className: 'nivel criatura-tag' }, 'Criatura · Risco ', seloRisco(f.risco) || 'Nenhum') : null));
+      f.tipo === 'criatura' ? el('span', { className: 'criatura-tag' }, seloRisco(f.risco)) : null));
 }
 
 function nomeDoDono(uid) {
