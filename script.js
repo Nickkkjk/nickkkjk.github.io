@@ -57,7 +57,9 @@ const CAMPOS_COMBATE = [
   ['itens', 'Inventário'], ['panico', 'Tipo de Pânico'], ['risco', 'Nível de Risco'],
 ];
 // Criaturas: níveis de risco; não têm inventário, E.G.O.s, presentes, anotações nem raridade.
-const RISCOS = ['Nenhum', 'Zayin', 'Teth', 'He', 'Waw', 'Aleph'];
+const RISCOS = ['Nenhum', 'Boato', 'Mito Urbano', 'Lenda Urbana', 'Praga Urbana', 'Pesadelo Urbano', 'Estrela da Cidade', 'Impuritas Civitatis'];
+const RISCO_ANTIGO = { Zayin: 'Boato', Teth: 'Mito Urbano', He: 'Lenda Urbana', Waw: 'Praga Urbana', Aleph: 'Pesadelo Urbano' };
+const iconeRisco = (r) => 'ui/Risk_' + r.normalize('NFD').replace(/\p{M}/gu, '').replace(/\b\p{L}/gu, (c) => c.toUpperCase()).replace(/\s+/g, '') + '.webp';
 const ORDENS = ['custom', 'az', 'za'];
 const SO_ID_COMBATE = ['itens'];
 const camposCombate = (criatura) => CAMPOS_COMBATE.filter(([c]) => (criatura ? !SO_ID_COMBATE.includes(c) : c !== 'risco'));
@@ -437,7 +439,7 @@ function normalizar(f = {}) {
       habilidades: ['custom', 'az', 'za'].includes(f.ordem?.habilidades) ? f.ordem.habilidades : 'custom',
       itens: ORDENS.includes(f.ordem?.itens) ? f.ordem.itens : 'custom',
     },
-    risco: RISCOS.includes(f.risco) ? f.risco : 'Zayin',
+    risco: RISCOS.includes(RISCO_ANTIGO[f.risco] || f.risco) ? (RISCO_ANTIGO[f.risco] || f.risco) : 'Boato',
     nome: texto(f.nome),
     atributos,
     barras,
@@ -1065,7 +1067,7 @@ const SELETORES_ORDEM = {};
 });
 
 $('#risco').addEventListener('change', (e) => {
-  ficha.risco = RISCOS.includes(e.target.value) ? e.target.value : 'Zayin';
+  ficha.risco = RISCOS.includes(e.target.value) ? e.target.value : 'Boato';
   renderLista();
   salvar();
 });
@@ -1618,7 +1620,7 @@ function seloRisco(classe) {
   if (classe === 'Especial') {
     return el('span', { className: 'selo especial' }, el('img', { src: 'ui/Star_UI.webp', alt: '' }), 'Especial');
   }
-  return el('img', { className: 'selo', src: `ui/Risk_${classe}.webp`, alt: classe, title: classe });
+  return el('img', { className: 'selo', src: RISCOS.includes(classe) ? iconeRisco(classe) : `ui/Risk_${classe}.webp`, alt: classe, title: classe });
 }
 
 /* Ícone do tipo de ataque. */
