@@ -275,10 +275,11 @@ service cloud.firestore {
       allow get: if codigo.size() >= 24;
       allow list: if admin();
       allow create, update: if admin()
-        && request.resource.data.keys().hasOnly(['dono', 'combate', 'dados', 'atualizadoEm'])
+        && request.resource.data.keys().hasOnly(['dono', 'combate', 'dados', 'fotos', 'atualizadoEm'])
         && request.resource.data.dono == request.auth.uid
         && request.resource.data.dados is string
-        && request.resource.data.dados.size() < 20000;
+        && request.resource.data.dados.size() < 20000
+        && (!('fotos' in request.resource.data) || (request.resource.data.fotos is string && request.resource.data.fotos.size() < 600000));
       allow delete: if admin();
     }
 

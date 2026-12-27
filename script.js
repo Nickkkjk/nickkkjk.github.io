@@ -560,6 +560,8 @@ const overlayResultados = new Map(); // id do membro -> { rot, val, rodada } (re
 const rolagensVistas = new Map(); // "combate/membro" -> última rolagem de jogador já tratada
 let overlayInfo = null; // { token, combate } do link do OBS (administrador)
 let overlayUltimo = '';
+let overlayUltimoFotos = '';
+const fasesVistas = new Map(); // combate -> "rodada|parte" da última leitura
 let overlayTimer = null;
 let bloqueado = false; // true se há dados salvos ilegíveis que não podem ser sobrescritos
 
@@ -2848,6 +2850,8 @@ function instantaneo(f, visivel, resumo = false) {
   if (resumo) {
     return {
       nome: f.nome, foto: f.foto, nivel: f.nivel,
+      fotoMachucado: f.fotoMachucado, fotoSanidade: f.fotoSanidade, fotoAmbos: f.fotoAmbos,
+      emocao: f.emocao,
       barras: Object.fromEntries(BARRAS.map(([c]) => [c, { atual: f.barras[c].atual, max: f.barras[c].max }])),
     };
   }
@@ -2855,7 +2859,7 @@ function instantaneo(f, visivel, resumo = false) {
   const dados = { tipo: f.tipo };
   if (f.tipo === 'criatura' && ve('risco')) dados.risco = f.risco;
   if (ve('nome')) dados.nome = f.nome;
-  if (ve('foto')) dados.foto = f.foto;
+  if (ve('foto')) Object.assign(dados, { foto: f.foto, fotoMachucado: f.fotoMachucado, fotoSanidade: f.fotoSanidade, fotoAmbos: f.fotoAmbos });
   if (!visivel) Object.assign(dados, { mao: f.mao, baralho: f.baralho, recursos: f.recursos }); // só cópias completas (overlay)
   if (ve('nivel')) Object.assign(dados, { nivel: f.nivel, experiencia: f.experiencia });
   if (ve('itens')) dados.ahn = f.ahn;
@@ -2967,42 +2971,55 @@ function rolarTodos(combate) {
   if (resumo.length) mostrarRolagem('Nova iniciativa', [], -1, resumo.join(' · '));
 }
 
-/* Cada rodada tem duas partes: Preparação e Ação. */
-const NOMES_FASE = { preparacao: 'Preparação', acao: 'Ação' };
-const faseDe = (c) => (c.fase === 'acao' ? 'acao' : 'preparacao');
+/* Cada rodada tem três partes: Preparação da equipe 1, Preparação da equipe 2 e Ação (as duas equipes). */
+const NOMES_FASE = { prep1: 'Preparação · Equipe 1', prep2: 'Preparação · Equipe 2', acao: 'Ação' };
+const faseDe = (c) => (c.fase in NOMES_FASE ? c.fase : c.fase === 'acao' ? 'acao' : 'prep1'); // "preparacao" é o formato antigo
+const equipeDe = (m) => (m.equipe === 2 ? 2 : 1);
+const SEGUINTE = { prep1: 'prep2', prep2: 'acao' };
+const ANTERIOR = { acao: 'prep2', prep2: 'prep1' };
+
+/* Quem age em cada parte, por iniciativa: a equipe da preparação ou todos na ação. */
+function membrosDaFase(combate, fase = faseDe(combate)) {
+  const ordem = ordemCombate(combate);
+  return fase === 'acao' ? ordem : ordem.filter((m) => equipeDe(m) === (fase === 'prep1' ? 1 : 2));
+}
+function membroDaVez(combate) {
+  const lista = membrosDaFase(combate);
+  return { lista, atual: lista[Math.min(combate.turno, lista.length - 1)] };
+}
 
 function proximoTurno(combate) {
-  const total = combate.membros.length;
-  if (!total) return;
-  let turno = Math.min(combate.turno, total - 1) + 1;
-  let rodada = combate.rodada;
+  if (!combate.membros.length) return;
   let fase = faseDe(combate);
-  if (turno >= total) {
+  let rodada = combate.rodada;
+  let turno = Math.min(combate.turno, membrosDaFase(combate, fase).length - 1) + 1;
+  if (turno >= membrosDaFase(combate, fase).length) {
     turno = 0;
-    if (fase === 'preparacao') fase = 'acao'; // a rodada tem duas partes: Preparação e depois Ação
-    else {
-      fase = 'preparacao';
-      rodada += 1;
-      if (combate.autoRolar) rolarTodos(combate);
-    }
+    do { // pula a preparação de uma equipe vazia
+      if (fase === 'acao') {
+        fase = 'prep1';
+        rodada += 1;
+        if (combate.autoRolar) rolarTodos(combate);
+      } else fase = SEGUINTE[fase];
+    } while (!membrosDaFase(combate, fase).length);
   }
   mudarCombate(combate, { turno, rodada, fase });
 }
 
 function turnoAnterior(combate) {
-  const total = combate.membros.length;
-  if (!total) return;
-  let turno = Math.min(combate.turno, total - 1) - 1;
-  let rodada = combate.rodada;
+  if (!combate.membros.length) return;
   let fase = faseDe(combate);
+  let rodada = combate.rodada;
+  let turno = Math.min(combate.turno, membrosDaFase(combate, fase).length - 1) - 1;
   if (turno < 0) {
-    if (fase === 'acao') fase = 'preparacao';
-    else {
-      if (rodada <= 1) return;
-      fase = 'acao';
-      rodada -= 1;
-    }
-    turno = total - 1;
+    do {
+      if (fase === 'prep1') {
+        if (rodada <= 1) return;
+        fase = 'acao';
+        rodada -= 1;
+      } else fase = ANTERIOR[fase];
+    } while (!membrosDaFase(combate, fase).length);
+    turno = membrosDaFase(combate, fase).length - 1;
   }
   mudarCombate(combate, { turno, rodada, fase });
 }
@@ -3020,6 +3037,16 @@ function mudarVisivel(combate, m, visivel) {
 }
 
 const revelando = new Set(); // membros com o quadro "O que os jogadores veem" aberto
+
+/* Equipe do membro (1 ou 2): o administrador troca; os jogadores só veem. */
+function seletorEquipe(combate, m, admin) {
+  if (!admin) return el('span', { className: 'etiqueta equipe-membro e' + equipeDe(m) }, 'Equipe ' + equipeDe(m));
+  const seletor = el('select', { ariaLabel: 'Equipe de ' + dadosMembro(m).nome, className: 'equipe-membro e' + equipeDe(m) },
+    el('option', { value: '1' }, 'Equipe 1'), el('option', { value: '2' }, 'Equipe 2'));
+  seletor.value = String(equipeDe(m));
+  seletor.addEventListener('change', () => mudarMembro(combate, m, { equipe: Number(seletor.value) === 2 ? 2 : 1 }));
+  return seletor;
+}
 
 function linhaMembro(combate, m, atual) {
   const admin = acessoCombate.ehAdmin;
@@ -3084,6 +3111,7 @@ function linhaMembro(combate, m, atual) {
 
   return el('li', { className: 'membro' + (meuMembro(m) && !admin ? ' meu' : '') + (m === atual ? ' atual' : '') },
     el('label', { className: 'iniciativa' }, el('span', {}, 'Iniciativa'), iniciativa),
+    seletorEquipe(combate, m, admin),
     foto,
     el('div', { className: 'membro-info' },
       podeVerMembro(m)
@@ -3146,9 +3174,14 @@ function formParticipante(combate) {
   lista_.value = livres.some((f) => f.id === escolha.fichaId) ? escolha.fichaId : '';
   lista_.addEventListener('change', () => { escolha.fichaId = lista_.value; });
 
+  const equipe = el('select', { ariaLabel: 'Equipe' }, el('option', { value: '1' }, 'Equipe 1'), el('option', { value: '2' }, 'Equipe 2'));
+  equipe.value = escolha.equipe === 2 ? '2' : '1';
+  equipe.addEventListener('change', () => { escolha.equipe = Number(equipe.value) === 2 ? 2 : 1; });
+
   return el('div', { className: 'linha-form' },
     rotulado('Conta', conta, 'cresce'),
     rotulado('Personagem', lista_, 'cresce'),
+    rotulado('Equipe', equipe),
     el('button', {
       type: 'button', className: 'primario',
       onclick: () => {
@@ -3161,6 +3194,7 @@ function formParticipante(combate) {
           uid: escolha.uid,
           fichaId: nova.id,
           iniciativa: null,
+          equipe: escolha.equipe === 2 ? 2 : 1,
           visivel,
           publico: JSON.stringify(instantaneo(nova, visivel, !minha)),
         };
@@ -3180,21 +3214,21 @@ function formParticipante(combate) {
 function blocoCombate(combate) {
   const admin = acessoCombate.ehAdmin;
   const ordem = ordemCombate(combate);
-  const atual = ordem[Math.min(combate.turno, ordem.length - 1)];
+  const { lista: daFase, atual } = membroDaVez(combate);
   const nomeAtual = atual ? dadosMembro(atual).nome : '';
   const marcador = el('div', { className: 'contador-turno', role: 'status' },
     el('span', {}, 'Rodada ', el('strong', {}, String(combate.rodada))),
     el('span', {}, 'Parte ', el('strong', {}, NOMES_FASE[faseDe(combate)])),
-    el('span', {}, 'Turno ', el('strong', {}, atual ? `${ordem.indexOf(atual) + 1}/${ordem.length} · ${nomeAtual}` : '–')),
+    el('span', {}, 'Turno ', el('strong', {}, atual ? `${daFase.indexOf(atual) + 1}/${daFase.length} · ${nomeAtual}` : '–')),
     ...(admin ? [
       el('button', {
-        type: 'button', disabled: !ordem.length || (combate.rodada <= 1 && faseDe(combate) === 'preparacao' && combate.turno <= 0),
+        type: 'button', disabled: !ordem.length || (combate.rodada <= 1 && faseDe(combate) === 'prep1' && combate.turno <= 0),
         className: 'seta-esq', onclick: () => turnoAnterior(combate),
       }, 'Turno anterior'),
       el('button', { type: 'button', className: 'primario seta-dir', disabled: !ordem.length, onclick: () => proximoTurno(combate) }, 'Próximo turno'),
       el('button', {
         type: 'button',
-        onclick: async () => { if (await confirmar('Voltar para a rodada 1, Preparação, turno 1?', 'Reiniciar')) mudarCombate(combate, { rodada: 1, turno: 0, fase: 'preparacao' }); },
+        onclick: async () => { if (await confirmar('Voltar para a rodada 1, Preparação da equipe 1, turno 1?', 'Reiniciar')) mudarCombate(combate, { rodada: 1, turno: 0, fase: 'prep1' }); },
       }, 'Reiniciar'),
       el('label', { className: 'auto-rolar' },
         el('input', { type: 'checkbox', checked: combate.autoRolar, onchange: (e) => mudarCombate(combate, { autoRolar: e.target.checked }) }),
@@ -3208,7 +3242,7 @@ function blocoCombate(combate) {
         onclick: () => {
           const novo = overlayInfo.combate === combate.id ? '' : combate.id;
           overlayInfo.combate = novo;
-          overlayUltimo = '\0';
+          overlayUltimo = overlayUltimoFotos = '\0';
           acessoCombate.overlay.atualizar(overlayInfo.token, { combate: novo });
           renderCombates(true);
           publicarOverlay();
@@ -3271,32 +3305,78 @@ const limparTexto = (t, max) => String(t || '')
 /* Nome que o público pode ver: ficha do administrador com o nome oculto vira "???". */
 const nomeOverlay = (m) => (m.visivel && typeof m.visivel === 'object' && m.visivel.nome !== true ? '???' : dadosMembro(m).nome);
 
+/* Fotos do overlay: miniaturas pequenas (publicadas à parte, em "fotos") para caber no documento. */
+const miniaturas = new Map(); // id da imagem -> data URL reduzido ('' enquanto carrega ou se falhar)
+let fotosDoOverlay = {}; // chave do membro -> id da imagem
+const chaveMembro = (id) => { let h = 0; for (const c of id) h = (Math.imul(h, 31) + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); };
+
+function pedirMiniatura(m, id) {
+  if (miniaturas.has(id)) return;
+  miniaturas.set(id, '');
+  (async () => {
+    let dados = await obterImagem(id, origemDe(m.uid));
+    if (dados && ehVideo(dados)) dados = await quadroDoVideo(dados);
+    if (!dados) return;
+    miniaturas.set(id, await prepararImagem(dados, { recortar: true, limite: 72 }));
+    agendarOverlay();
+  })().catch(() => {});
+}
+
+/* Foto que combina com a situação (a mesma ordem da ficha). */
+function fotoDoMembro(dados, f) {
+  const { vida, sanidade } = dados.barras || {};
+  const machucado = !!vida && vida.max > 0 && vida.atual < vida.max * 0.5;
+  const pouca = !!sanidade && sanidade.atual < LIMITE_POUCA_SANIDADE;
+  const estado = machucado && pouca ? 'ambos' : machucado ? 'machucado' : pouca ? 'sanidade' : 'normal';
+  return ORDEM_FOTOS[estado].map((c) => f[c]).find(Boolean) || '';
+}
+
 /* Resumo do combate escolhido, só com o que o overlay mostra. */
 function montarOverlay(combate) {
   const ordem = ordemCombate(combate);
   if (!ordem.length) return null;
-  const i = Math.min(combate.turno, ordem.length - 1);
-  const atual = ordem[i];
-  const anterior = combate.rodada > 1 || faseDe(combate) === 'acao' || i > 0 ? ordem[(i - 1 + ordem.length) % ordem.length] : null;
-  const proximo = ordem.length > 1 ? ordem[(i + 1) % ordem.length] : null;
+  const fase = faseDe(combate);
+  const { lista, atual } = membroDaVez(combate);
+  const i = atual ? lista.indexOf(atual) : 0;
+  const anterior = atual && (combate.rodada > 1 || fase !== 'prep1' || i > 0) ? lista[(i - 1 + lista.length) % lista.length] : null;
+  const proximo = atual && lista.length > 1 ? lista[(i + 1) % lista.length] : null;
+  fotosDoOverlay = {};
+  const emocoes = { 1: [], 2: [] };
+  const equipes = { 1: [], 2: [] };
+  for (const m of ordem) {
+    const { dados, f } = dadosMembro(m);
+    const eq = equipeDe(m);
+    // Ficha do administrador: só aparece no overlay o que ele liberou para os jogadores.
+    const vis = m.visivel && typeof m.visivel === 'object' ? m.visivel : null;
+    const pode = (c) => !vis || vis[c] === true;
+    const barra = (c) => (pode(c) && dados.barras?.[c] ? { a: numero(dados.barras[c].atual), m: numero(dados.barras[c].max) } : null);
+    const r = overlayResultados.get(m.id);
+    const emo = pode('sanidade') && dados.emocao ? limitar(Math.trunc(numero(f.emocao.nivel)), 0, 5) : null;
+    if (emo !== null) emocoes[eq].push(emo);
+    const k = chaveMembro(m.id);
+    const idFoto = pode('foto') ? fotoDoMembro(dados, f) : '';
+    if (idFoto) { fotosDoOverlay[k] = idFoto; pedirMiniatura(m, idFoto); }
+    equipes[eq].push({
+      k,
+      nome: nomeOverlay(m),
+      ini: m.iniciativa,
+      tag: m === atual ? 'atual' : m === proximo ? 'proximo' : m === anterior ? 'ultimo' : '',
+      vida: barra('vida'), san: barra('sanidade'), emo,
+      ...(r && r.rodada === combate.rodada ? { res: { rot: r.rot, val: r.val } } : {}),
+    });
+  }
+  const media = (v) => (v.length ? Math.round((v.reduce((x, y) => x + y, 0) / v.length) * 10) / 10 : null);
   const saida = {
     combate: combate.nome,
     rodada: combate.rodada,
-    fase: faseDe(combate),
-    membros: ordem.map((m) => {
-      const r = overlayResultados.get(m.id);
-      return {
-        nome: nomeOverlay(m),
-        ini: m.iniciativa,
-        tag: m === atual ? 'atual' : m === proximo ? 'proximo' : m === anterior ? 'ultimo' : '',
-        ...(r && r.rodada === combate.rodada ? { res: { rot: r.rot, val: r.val } } : {}),
-      };
-    }),
+    fase,
+    e1: equipes[1], e2: equipes[2],
+    emo1: media(emocoes[1]), emo2: media(emocoes[2]),
   };
   // Mão no turno de qualquer ficha em que ela exista. Ficha do administrador: só o que ele liberou.
-  const { dados, f } = dadosMembro(atual);
-  const vis = atual.visivel && typeof atual.visivel === 'object' ? atual.visivel : null;
-  if (dados.mao && (atual.visivel === null || vis)) {
+  const { dados, f } = atual ? dadosMembro(atual) : { dados: {}, f: null };
+  const vis = atual?.visivel && typeof atual.visivel === 'object' ? atual.visivel : null;
+  if (atual && dados.mao && (atual.visivel === null || vis)) {
     const maoVisivel = !vis || vis.mao === true;
     const permitido = (a) => !vis || vis.ataques === true || vis['ataque_' + a.id] === true;
     saida.jogador = nomeOverlay(atual);
@@ -3328,14 +3408,25 @@ function montarOverlay(combate) {
   return saida;
 }
 
+function fotosOverlay() {
+  const f = {};
+  for (const [k, id] of Object.entries(fotosDoOverlay)) if (miniaturas.get(id)) f[k] = miniaturas.get(id);
+  return JSON.stringify(f);
+}
+
 function publicarOverlay() {
   if (!acessoCombate?.overlay || !overlayInfo) return;
   const combate = combates.find((c) => c.id === overlayInfo.combate);
   const texto_ = combate ? JSON.stringify(montarOverlay(combate)) : '';
   const dados = texto_ === 'null' ? '' : texto_;
-  if (dados === overlayUltimo) return;
+  const fotos = combate ? fotosOverlay() : '{}';
+  if (dados === overlayUltimo && fotos === overlayUltimoFotos) return;
+  const campos = {};
+  if (dados !== overlayUltimo) campos.dados = dados;
+  if (fotos !== overlayUltimoFotos) campos.fotos = fotos;
   overlayUltimo = dados;
-  acessoCombate.overlay.atualizar(overlayInfo.token, { dados });
+  overlayUltimoFotos = fotos;
+  acessoCombate.overlay.atualizar(overlayInfo.token, campos);
 }
 
 function agendarOverlay() {
@@ -3651,7 +3742,7 @@ window.App = {
     // Só republica se o link ou o combate escolhido mudaram; o eco da própria gravação não conta.
     const mudou = !info || !overlayInfo || info.token !== overlayInfo.token || info.combate !== overlayInfo.combate;
     overlayInfo = info;
-    if (mudou) { overlayUltimo = '\0'; App.definirOverlayMusica?.(); }
+    if (mudou) { overlayUltimo = overlayUltimoFotos = '\0'; App.definirOverlayMusica?.(); }
     renderCombates(true);
     publicarOverlay();
   },
@@ -3664,6 +3755,14 @@ window.App = {
 
   definirCombates(novos) {
     combates = novos;
+    // Estalo ao mudar de parte (ou de rodada) em qualquer combate; a primeira leitura só registra.
+    let mudouFase = false;
+    for (const c of novos) {
+      const marca = c.rodada + '|' + faseDe(c);
+      if (fasesVistas.has(c.id) && fasesVistas.get(c.id) !== marca) mudouFase = true;
+      fasesVistas.set(c.id, marca);
+    }
+    if (mudouFase) tocar('Snap', 0.7);
     if (acessoCombate?.ehAdmin) {
       for (const c of novos) {
         for (const m of c.membros) {

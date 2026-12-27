@@ -38,13 +38,13 @@ function iconeAtaque({ tipo }) {
 let temporizadorRodada = 0;
 let inicio = true, rodadaVista = null, faseVista = null, combateVisto = null;
 
-const NOMES_FASE = { preparacao: 'Preparação', acao: 'Ação' };
-const faseDoOverlay = (d) => (d?.fase === 'acao' ? 'acao' : 'preparacao');
+const NOMES_FASE = { prep1: 'Preparação · Equipe 1', prep2: 'Preparação · Equipe 2', acao: 'Ação' };
+const faseDoOverlay = (d) => (d?.fase in NOMES_FASE ? d.fase : d?.fase === 'acao' ? 'acao' : 'prep1');
 
 function mostrarRodada(n, fase) {
   const caixa = $('#rodada');
-  caixa.replaceChildren(...[el('small', {}, fase === 'acao' ? 'Rodada ' + n : 'Nova rodada'), el('strong', {}, fase === 'acao' ? NOMES_FASE.acao : 'Rodada ' + n),
-    fase === 'acao' ? null : el('small', {}, NOMES_FASE.preparacao)].filter(Boolean));
+  caixa.replaceChildren(el('small', {}, 'Rodada ' + n), el('strong', {}, fase === 'acao' ? 'Ação' : 'Preparação'),
+    fase === 'acao' ? el('small', {}, 'As duas equipes') : el('small', {}, 'Equipe ' + (fase === 'prep1' ? 1 : 2)));
   caixa.hidden = false;
   caixa.classList.remove('entrando');
   void caixa.offsetWidth;
@@ -53,11 +53,11 @@ function mostrarRodada(n, fase) {
   temporizadorRodada = setTimeout(() => { caixa.hidden = true; }, 3500);
 }
 
-/* A primeira leitura só registra o estado: abrir ou recarregar o overlay não repete o aviso de rodada. */
+/* A primeira leitura só registra o estado: abrir ou recarregar o overlay não repete o aviso. */
 function reagir(d) {
   const rodada = d ? Number(d.rodada) || 1 : null;
   const fase = d ? faseDoOverlay(d) : null;
-  if (!inicio && d && d.combate === combateVisto && rodadaVista !== null && (rodada > rodadaVista || (rodada === rodadaVista && fase === 'acao' && faseVista === 'preparacao'))) mostrarRodada(rodada, fase);
+  if (!inicio && d && d.combate === combateVisto && rodadaVista !== null && (rodada !== rodadaVista || fase !== faseVista)) mostrarRodada(rodada, fase);
   rodadaVista = rodada;
   faseVista = fase;
   combateVisto = d ? d.combate : null;
@@ -191,28 +191,74 @@ function atualizarAmostras(entrada) {
   passo();
 }
 
+let fotos = {};
+const num = (v, pad = 0) => (Number.isFinite(Number(v)) ? Number(v) : pad);
+const pct = (v) => Math.max(0, Math.min(100, v));
+
+function barra(classe, valor, cheio, texto_) {
+  const preenchimento = el('div', { className: 'preenchimento' });
+  preenchimento.style.width = pct(valor) + '%';
+  return el('div', { className: 'barra ' + classe, title: texto_ }, preenchimento);
+}
+
+function painel(m) {
+  const marca = ['atual', 'proximo', 'ultimo'].includes(m.tag) ? m.tag : '';
+  const vida = m.vida && typeof m.vida === 'object' ? m.vida : null;
+  const san = m.san && typeof m.san === 'object' ? m.san : null;
+  const imagem = typeof fotos[m.k] === 'string' && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(fotos[m.k]) ? fotos[m.k] : '';
+  const vidaPct = vida && num(vida.m) > 0 ? (num(vida.a) / num(vida.m)) * 100 : 0;
+  const sanPct = san ? ((num(san.a) + 45) / 90) * 100 : 0;
+  return el('div', { className: 'painel ' + marca },
+    el('div', { className: 'hex' }, el('div', { className: 'hex-foto' }, imagem ? el('img', { src: imagem, alt: '' }) : null),
+      el('span', { className: 'ini' }, Number.isFinite(m.ini) ? String(m.ini) : '–')),
+    el('div', { className: 'dados' },
+      el('div', { className: 'linha-nome' },
+        el('span', { className: 'nome' }, texto(m.nome, 30)),
+        el('span', { className: 'vida-num' }, vida ? String(num(vida.a)) : '?')),
+      m.res && typeof m.res === 'object'
+        ? el('div', { className: 'res' }, el('small', {}, texto(m.res.rot, 30)), el('b', {}, texto(m.res.val, 12))) : null,
+      barra('vida', vidaPct, 100, vida ? `Vida ${num(vida.a)}/${num(vida.m)}` : 'Vida'),
+      barra('sanidade', sanPct, 100, san ? `Sanidade ${num(san.a)}` : 'Sanidade'),
+      el('div', { className: 'mini' },
+        el('span', {}, 'Sanidade ', el('b', {}, san ? (num(san.a) > 0 ? '+' : '') + num(san.a) : '?')),
+        el('span', {}, 'Emoção ', el('b', {}, Number.isFinite(m.emo) ? String(Math.min(5, m.emo)) : '?')))));
+}
+
+/* Média de emoção da equipe (0 a 5), no topo do lado dela. */
+function emocaoTopo(lugar, nome, media) {
+  const v = Number.isFinite(media) ? Math.max(0, Math.min(5, media)) : null;
+  $(lugar).replaceChildren(
+    el('span', { className: 'gema' }),
+    el('div', { className: 'emo-texto' }, el('small', {}, nome + ' · Emoção'), el('strong', {}, v === null ? '–' : String(v), el('i', {}, ' / 5'))),
+    el('div', { className: 'pips' }, ...[0, 1, 2, 3, 4].map((i) => {
+      const p = el('span', { className: 'pip' }, el('span', {}));
+      p.firstChild.style.width = pct(((v ?? 0) - i) * 100) + '%';
+      return p;
+    })));
+  $(lugar).hidden = false;
+}
+
 function desenhar(d) {
   reagir(d);
-  const lista = Array.isArray(d?.membros) ? d.membros.slice(0, 20) : [];
-  if (!d || !lista.length) {
-    for (const id of ['iniciativa', 'mao', 'pecados']) $('#' + id).hidden = true;
+  const e1 = Array.isArray(d?.e1) ? d.e1.slice(0, 12) : [];
+  const e2 = Array.isArray(d?.e2) ? d.e2.slice(0, 12) : [];
+  if (!d || !(e1.length + e2.length)) {
+    for (const id of ['iniciativa', 'mao', 'pecados', 'equipe1', 'equipe2', 'emo1', 'emo2']) $('#' + id).hidden = true;
     atualizarAmostras([]);
     return;
   }
-  const etiquetas = { atual: 'Atual', proximo: 'Próximo', ultimo: 'Último' };
   $('#iniciativa').replaceChildren(
-    el('h2', {}, el('span', {}, texto(d.combate, 40) || 'Combate'), el('span', {}, 'Rodada ' + (Number(d.rodada) || 1) + ' · ' + NOMES_FASE[faseDoOverlay(d)])),
-    el('div', { className: 'linhas' }, ...lista.map((m) => {
-      const marca = ['atual', 'proximo', 'ultimo'].includes(m.tag) ? m.tag : '';
-      return el('div', { className: 'linha ' + marca },
-        el('span', { className: 'ini' }, Number.isFinite(m.ini) ? String(m.ini) : '–'),
-        el('span', { className: 'nome-caixa' },
-          el('span', { className: 'nome' }, texto(m.nome, 30)),
-          m.res && typeof m.res === 'object'
-            ? el('span', { className: 'res' }, el('small', {}, texto(m.res.rot, 30)), el('b', {}, texto(m.res.val, 12))) : null),
-        marca ? el('span', { className: 'tag' }, etiquetas[marca]) : null);
-    })));
+    el('strong', {}, texto(d.combate, 40) || 'Combate'),
+    el('span', {}, 'Rodada ' + (Number(d.rodada) || 1) + ' · ' + NOMES_FASE[faseDoOverlay(d)]));
   $('#iniciativa').hidden = false;
+  for (const [id, lista] of [['#equipe1', e1], ['#equipe2', e2]]) {
+    const caixa = $(id);
+    caixa.style.fontSize = lista.length > 8 ? '.68em' : lista.length > 6 ? '.84em' : '1em';
+    caixa.replaceChildren(...lista.map(painel));
+    caixa.hidden = !lista.length;
+  }
+  emocaoTopo('#emo2', 'Equipe 2', d.emo2);
+  emocaoTopo('#emo1', 'Equipe 1', d.emo1);
 
   const cartas = Array.isArray(d.mao) ? d.mao.slice(0, 20) : [];
   $('#mao').hidden = !cartas.length;
@@ -249,7 +295,7 @@ let jogoAtivo = false;
 function atualizarModo() {
   document.body.classList.toggle('modo-jogo', jogoAtivo);
   if (jogoAtivo) {
-    for (const id of ['iniciativa', 'mao', 'pecados', 'amostra', 'rodada']) $('#' + id).hidden = true;
+    for (const id of ['iniciativa', 'mao', 'pecados', 'amostra', 'rodada', 'equipe1', 'equipe2', 'emo1', 'emo2']) $('#' + id).hidden = true;
   } else desenhar(combateAtual);
 }
 
@@ -277,6 +323,10 @@ async function iniciar() {
       combateAtual = null;
       aviso('Dados do overlay ilegíveis.');
     }
+    try {
+      const f = doc.data().fotos ? JSON.parse(doc.data().fotos) : {};
+      fotos = f && typeof f === 'object' ? f : {};
+    } catch { fotos = {}; }
     if (!jogoAtivo) desenhar(combateAtual);
   }, falhou);
   // Minigames: documento de mesmo código (o site publica os dois com o mesmo link).
