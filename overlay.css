@@ -220,3 +220,6 @@ body { margin: 0; overflow: hidden; background: transparent; color: var(--texto)
 .linha-nome .nome { font-size: 1.15em; }
 .linha-nome .vida-num { font-size: 2.3em; }
 #iniciativa { box-sizing: border-box; }
+.painel .barra.vida { height: .6em; }
+.vida-num { color: #cfeeff; text-shadow: 0 0 .5em #1fa8d8, 0 .08em .3em #000; }
+.linha-nome .vida-num { color: #cfeeff; text-shadow: 0 0 .5em #1fa8d8, 0 .08em .3em #000; }

@@ -213,10 +213,11 @@ function painel(m) {
     el('div', { className: 'dados' },
       el('div', { className: 'linha-nome' },
         el('span', { className: 'nome' }, texto(m.nome, 30)),
-        el('span', { className: 'vida-num', title: vida ? `Vida ${num(vida.a)}/${num(vida.m)}` : 'Vida' }, vida ? String(num(vida.a)) : '?')),
+        el('span', { className: 'vida-num', title: 'Sanidade' }, san ? (num(san.a) > 0 ? '+' : '') + num(san.a) : '?')),
+      barra('vida', vida && num(vida.m) > 0 ? (num(vida.a) / num(vida.m)) * 100 : 0, 100, vida ? `Vida ${num(vida.a)}/${num(vida.m)}` : 'Vida'),
       medidor(emo, `Emoção ${emo ?? '?'}`),
       el('div', { className: 'mini' },
-        el('span', {}, 'Sanidade ', el('b', {}, san ? (num(san.a) > 0 ? '+' : '') + num(san.a) : '?')),
+        el('span', {}, 'Vida ', el('b', {}, vida ? `${num(vida.a)}/${num(vida.m)}` : '?')),
         m.res && typeof m.res === 'object' ? el('span', {}, texto(m.res.rot, 30) + ' ', el('b', {}, texto(m.res.val, 12))) : null)));
 }
 
