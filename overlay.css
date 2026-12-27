@@ -193,3 +193,30 @@ body { margin: 0; overflow: hidden; background: transparent; color: var(--texto)
 .painel .res b { font-size: 1.3em; }
 
 #pecados { top: auto; bottom: 1.2rem; transform: none; }
+
+/* ---------- Ajustes: só barras de emoção no topo, painéis sem fundo ---------- */
+#pecados { display: none !important; }
+#iniciativa { width: 26rem; max-width: none; background: linear-gradient(#14110ff2, #0b0a09f2); border: .12rem solid #8d7753; border-top-width: .12rem; padding: .4rem 1rem; box-shadow: inset 0 0 0 .06rem #000; }
+.emo-topo { top: 1.2rem; width: auto; height: 1.7rem; padding: 0; gap: 0; display: block; background: none; border: 0; box-shadow: none; }
+#emo2 { left: 1.2rem; right: calc(50% + 13rem + .8rem); }
+#emo1 { right: 1.2rem; left: calc(50% + 13rem + .8rem); }
+.emo-topo .medidor { height: 100%; gap: .35rem; }
+.medidor { display: grid; grid-template-columns: repeat(5, 1fr); gap: .2em; }
+.medidor .parte { position: relative; height: .9em; background: #000a; border: .08em solid color-mix(in srgb, var(--cor) 45%, #000); overflow: hidden; transform: skewX(-18deg); }
+.medidor .parte span { display: block; height: 100%; background: linear-gradient(color-mix(in srgb, var(--cor) 75%, #fff), var(--cor)); box-shadow: 0 0 .6em var(--cor); }
+.emo-topo .medidor .parte { height: 100%; border-width: .1rem; }
+#emo1 .medidor { direction: rtl; }
+#emo1 .parte span { margin-left: auto; }
+#equipe1 .medidor { direction: rtl; }
+#equipe1 .medidor .parte span { margin-left: auto; }
+#equipe1 .parte { transform: skewX(18deg); }
+#emo1 .parte { transform: skewX(18deg); }
+
+.painel, #equipe1 .painel, .painel.atual, #equipe1 .painel.atual { background: none; box-shadow: none; border: 0; padding: .2em 0; text-shadow: 0 .08em .3em #000, 0 0 .5em #000; }
+.painel.atual .hex-foto { background: var(--ouro); filter: drop-shadow(0 0 .5em #dcbb7d); }
+.painel.atual .nome { color: #ffe3a6; }
+.painel .medidor { margin-top: .1em; }
+.dados { gap: .3em; }
+.linha-nome .nome { font-size: 1.15em; }
+.linha-nome .vida-num { font-size: 2.3em; }
+#iniciativa { box-sizing: border-box; }

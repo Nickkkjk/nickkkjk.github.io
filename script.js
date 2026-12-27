@@ -3385,7 +3385,6 @@ function montarOverlay(combate) {
     saida.mao = cartas.map((n) => (maoVisivel
       ? { n, ataques: ataquesDa(n).map((a) => ({ nome: a.nome, tipo: a.tipo })) }
       : { n: '?', ataques: [] }));
-    if (!vis) saida.recursos = f.recursos;
     if (maoVisivel) {
       const vistos = new Set();
       saida.amostras = [];

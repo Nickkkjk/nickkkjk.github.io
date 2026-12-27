@@ -206,36 +206,37 @@ function painel(m) {
   const vida = m.vida && typeof m.vida === 'object' ? m.vida : null;
   const san = m.san && typeof m.san === 'object' ? m.san : null;
   const imagem = typeof fotos[m.k] === 'string' && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(fotos[m.k]) ? fotos[m.k] : '';
-  const vidaPct = vida && num(vida.m) > 0 ? (num(vida.a) / num(vida.m)) * 100 : 0;
-  const sanPct = san ? ((num(san.a) + 45) / 90) * 100 : 0;
+  const emo = Number.isFinite(m.emo) ? Math.max(0, Math.min(5, m.emo)) : null;
   return el('div', { className: 'painel ' + marca },
     el('div', { className: 'hex' }, el('div', { className: 'hex-foto' }, imagem ? el('img', { src: imagem, alt: '' }) : null),
       el('span', { className: 'ini' }, Number.isFinite(m.ini) ? String(m.ini) : '–')),
     el('div', { className: 'dados' },
       el('div', { className: 'linha-nome' },
         el('span', { className: 'nome' }, texto(m.nome, 30)),
-        el('span', { className: 'vida-num' }, vida ? String(num(vida.a)) : '?')),
-      m.res && typeof m.res === 'object'
-        ? el('div', { className: 'res' }, el('small', {}, texto(m.res.rot, 30)), el('b', {}, texto(m.res.val, 12))) : null,
-      barra('vida', vidaPct, 100, vida ? `Vida ${num(vida.a)}/${num(vida.m)}` : 'Vida'),
-      barra('sanidade', sanPct, 100, san ? `Sanidade ${num(san.a)}` : 'Sanidade'),
+        el('span', { className: 'vida-num', title: vida ? `Vida ${num(vida.a)}/${num(vida.m)}` : 'Vida' }, vida ? String(num(vida.a)) : '?')),
+      medidor(emo, `Emoção ${emo ?? '?'}`),
       el('div', { className: 'mini' },
         el('span', {}, 'Sanidade ', el('b', {}, san ? (num(san.a) > 0 ? '+' : '') + num(san.a) : '?')),
-        el('span', {}, 'Emoção ', el('b', {}, Number.isFinite(m.emo) ? String(Math.min(5, m.emo)) : '?')))));
+        m.res && typeof m.res === 'object' ? el('span', {}, texto(m.res.rot, 30) + ' ', el('b', {}, texto(m.res.val, 12))) : null)));
 }
 
-/* Média de emoção da equipe (0 a 5), no topo do lado dela. */
+/* Medidor de 5 partes, do verde (nível 1) ao vermelho (nível 5); "valor" pode ser fracionário. */
+const CORES_EMOCAO = ['#3fbf4a', '#93c83a', '#e3c93a', '#e68a2e', '#d6312b'];
+function medidor(valor, titulo) {
+  return el('div', { className: 'medidor', title: titulo }, ...CORES_EMOCAO.map((cor, i) => {
+    const parte = el('span', { className: 'parte' }, el('span', {}));
+    parte.style.setProperty('--cor', cor);
+    parte.firstChild.style.width = pct(((valor ?? 0) - i) * 100) + '%';
+    return parte;
+  }));
+}
+
+/* Média de emoção da equipe (0 a 5): só as barras, do canto da tela até o centro. */
 function emocaoTopo(lugar, nome, media) {
   const v = Number.isFinite(media) ? Math.max(0, Math.min(5, media)) : null;
-  $(lugar).replaceChildren(
-    el('span', { className: 'gema' }),
-    el('div', { className: 'emo-texto' }, el('small', {}, nome + ' · Emoção'), el('strong', {}, v === null ? '–' : String(v), el('i', {}, ' / 5'))),
-    el('div', { className: 'pips' }, ...[0, 1, 2, 3, 4].map((i) => {
-      const p = el('span', { className: 'pip' }, el('span', {}));
-      p.firstChild.style.width = pct(((v ?? 0) - i) * 100) + '%';
-      return p;
-    })));
-  $(lugar).hidden = false;
+  const caixa = $(lugar);
+  caixa.replaceChildren(medidor(v, `${nome} · Emoção média ${v ?? '–'} / 5`));
+  caixa.hidden = false;
 }
 
 function desenhar(d) {
@@ -277,16 +278,7 @@ function desenhar(d) {
 
   atualizarAmostras(d.amostras);
 
-  const rec = d.recursos && typeof d.recursos === 'object' ? d.recursos : null;
-  $('#pecados').hidden = !rec;
-  if (rec) {
-    $('#pecados').replaceChildren(el('h2', {}, 'Recursos de Pecado'),
-      ...Object.entries(AFINIDADES).map(([nome, arquivo]) => {
-        const n = Math.max(0, Math.trunc(Number(rec[nome]) || 0));
-        return el('div', { className: 'recurso' + (n ? '' : ' zero') },
-          el('img', { src: icone('Sin' + arquivo), alt: '' }), el('span', {}, nome), el('b', {}, String(n)));
-      }));
-  }
+  $('#pecados').hidden = true; // o recurso de pecado não aparece mais no overlay de combate
 }
 
 let combateAtual = null;
