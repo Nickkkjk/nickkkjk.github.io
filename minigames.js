@@ -1600,10 +1600,18 @@ const nomeDaConta = (uid) => App.contas().find((c) => c.uid === uid)?.nome || 'J
 
 /* Junta a convocação mais recente com o placar ao vivo de cada convocado. */
 function montarOverlayMusica() {
-  const todos = [...mg.forcados.values()].filter((f) => f.jogo === 'singing' && typeof f.nonce === 'string');
+  const todos = [...mg.forcados.values()].filter((f) => ['singing', 'hexnail'].includes(f.jogo) && typeof f.nonce === 'string');
   if (!todos.length) return null;
   const nonce = todos.reduce((a, f) => (f.nonce > a ? f.nonce : a), '');
   const grupo = todos.filter((f) => f.nonce === nonce);
+  if (grupo[0].jogo === 'hexnail') { // Hex Nail não tem placar ao vivo: só quem foi convocado e como terminou
+    return {
+      v: 1, jogo: 'hexnail', musica: '', dur: 0,
+      jogadores: grupo.map((f) => ({
+        n: nomeDaConta(f.uid), s: f.status === 'concluido' ? 'fim' : 'espera', p: Math.round(Number(f.pontos) || 0), c: 0, m: 0, t: 0, x: f.resultado || '',
+      })).sort((a, b) => a.n.localeCompare(b.n)),
+    };
+  }
   let dur = 0;
   const jogadores = grupo.map((f) => {
     const v = mg.aoVivo.get(f.uid);
@@ -1616,6 +1624,8 @@ function montarOverlayMusica() {
   return { v: 1, musica: grupo[0].musica, dur, jogadores };
 }
 
+/* O overlay é um só: o código do combate (script.js) vale também para os minigames. */
+const codigoOverlay = () => (typeof overlayInfo !== 'undefined' && overlayInfo ? overlayInfo.token : '');
 let ovTemporizador = 0;
 let ovUltimo = null;
 function agendarOverlayMusica() {
@@ -1623,13 +1633,14 @@ function agendarOverlayMusica() {
   renderOverlayMusica();
   clearTimeout(ovTemporizador);
   ovTemporizador = setTimeout(() => {
-    if (!mg.overlay || !mg.acesso?.overlayMusica) return;
+    const codigo = codigoOverlay();
+    if (!codigo || !mg.acesso?.overlayMusica) return;
     const dados = montarOverlayMusica();
     const texto = dados ? JSON.stringify(dados) : '';
-    const chave = mg.overlay + '|' + texto;
+    const chave = codigo + '|' + texto;
     if (chave === ovUltimo) return;
     ovUltimo = chave;
-    mg.acesso.overlayMusica.publicar(mg.overlay, texto);
+    mg.acesso.overlayMusica.publicar(codigo, texto);
   }, 350);
 }
 
@@ -1637,37 +1648,12 @@ function renderOverlayMusica() {
   const admin = !!mg.acesso?.ehAdmin;
   $('#painelOverlay').hidden = !admin;
   if (!admin) return;
-  const caixa = $('#ovMusica');
-  if (!mg.overlay) {
-    caixa.replaceChildren(
-      el('h3', {}, 'Overlay da música'),
-      el('p', { className: 'dica' }, 'Cria um link secreto para usar como Fonte de Navegador no OBS. Ele mostra, ao vivo, os jogadores forçados a jogar uma música.'),
-      botao('Criar link do overlay', () => mg.acesso.overlayMusica.criar(), 'primario'));
-  } else if (!caixa.querySelector('input')) {
-    const endereco = new URL('overlay-musica.html', location.href);
-    endereco.search = '?k=' + mg.overlay;
-    endereco.hash = '';
-    const campo = el('input', { type: 'text', readOnly: true, value: endereco.href, ariaLabel: 'Link do overlay da música' });
-    campo.addEventListener('focus', () => campo.select());
-    caixa.replaceChildren(
-      el('h3', {}, 'Overlay da música'),
-      el('div', { className: 'mg-barra' }, campo,
-        botao('Copiar', async () => { try { await navigator.clipboard.writeText(endereco.href); App.status('Link copiado.'); } catch { campo.select(); } }),
-        botao('Gerar novo link', async () => {
-          if (!(await confirmar('Gerar um novo link? O link atual deixa de funcionar.', 'Gerar novo link'))) return;
-          const antigo = mg.overlay;
-          ovUltimo = null;
-          await mg.acesso.overlayMusica.apagar(antigo);
-          mg.acesso.overlayMusica.criar();
-        }, 'perigo')),
-      el('p', { className: 'dica' }, 'Fonte de Navegador, 1920x1080. O overlay atualiza enquanto esta página estiver aberta.'));
-  }
   const grupo = montarOverlayMusica();
   const lista = $('#ovAoVivo');
   lista.replaceChildren(...(grupo ? grupo.jogadores.map((j) => el('div', { className: 'mg-jogador' },
     el('span', { className: 'quem' }, el('strong', {}, j.n)),
     el('span', { className: `mg-estado ${j.s === 'fim' ? (j.x === 'vitoria' ? 'vitoria' : 'derrota') : j.s === 'espera' ? 'pendente' : ''}` },
-      `${ROTULO_FASE[j.s] || j.s} · ${j.p} pts${j.s === 'jogando' ? ` · x${j.c}` : ''}`))) : [el('p', { className: 'dica' }, 'Nenhum jogador convocado agora.')]));
+      grupo.jogo === 'hexnail' ? (ROTULO_FASE[j.s] || j.s) : `${ROTULO_FASE[j.s] || j.s} · ${j.p} pts${j.s === 'jogando' ? ` · x${j.c}` : ''}`))) : [el('p', { className: 'dica' }, 'Nenhum jogador convocado agora.')]));
 }
 
 /* ---------- Convocação do jogador ---------- */
@@ -1759,7 +1745,6 @@ Object.assign(window.App, {
     mg.feito = '';
     mg.forcados.clear();
     mg.aoVivo.clear();
-    mg.overlay = '';
     ovUltimo = null;
     clearTimeout(ovTemporizador);
     $('#painelOverlay').hidden = true;
@@ -1804,9 +1789,9 @@ Object.assign(window.App, {
     agendarOverlayMusica();
   },
 
-  definirOverlayMusica(info) {
-    const novo = info?.token || '';
-    if (novo !== mg.overlay) { mg.overlay = novo; ovUltimo = null; $('#ovMusica').replaceChildren(); }
+  /* Chamado por script.js quando o link do overlay (único) muda. */
+  definirOverlayMusica() {
+    ovUltimo = null;
     agendarOverlayMusica();
   },
 

@@ -1,7 +1,8 @@
 'use strict';
 
 const CHAVE = 'fichas-rpg-v1';
-const ATRIBUTOS = ['Força', 'Vigor', 'Agilidade', 'Carisma', 'Mental'];
+const ATRIBUTOS = ['Força', 'Vigor', 'Agilidade', 'Carisma', 'Raciocínio', 'Sabedoria'];
+const ATRIBUTO_ANTIGO = { Mental: 'Raciocínio' }; // fichas e perícias criadas antes da divisão do Mental
 const RES_FISICAS = { corte: ['Corte', 'Slash'], contundente: ['Contundente', 'Blunt'], perfuracao: ['Perfuração', 'Pierce'] };
 const ESTADOS_RES = ['normal', 'fatal', 'ineficaz'];
 const LEGADO_RES = { normal: 1, fatal: 2, ineficaz: 0.5 }; // fichas antigas guardavam o estado, não o valor
@@ -32,14 +33,14 @@ const MEMBROS_TODOS = [...MEMBROS_EQUIPAMENTO, 'Cérebro', 'Ouvido Direito', 'Ou
 const membrosDa = (funcao) => (funcao === 'Modificação Corporal' ? MEMBROS_TODOS : MEMBROS_EQUIPAMENTO);
 // Perícia fixa e o atributo que ela soma ('varia' = o jogador escolhe, na ficha).
 const PERICIAS_DEF = [
-  ['Acrobacia', 'Agilidade'], ['Artes', 'Carisma'], ['Atletismo', 'Vigor'], ['Atualidades', 'Mental'], ['Arma', 'varia'],
+  ['Acrobacia', 'Agilidade'], ['Artes', 'Carisma'], ['Atletismo', 'Vigor'], ['Atualidades', 'Sabedoria'], ['Arma', 'varia'],
   ['Crime', 'Agilidade'], ['Combate', 'Força'], ['Fortitude', 'Vigor'], ['Furtividade', 'Agilidade'], ['Iniciativa', 'Agilidade'],
-  ['Intimidação', 'Carisma'], ['Intuição', 'Mental'], ['Investigação', 'Mental'], ['Medicina', 'Mental'], ['Percepção', 'Mental'],
-  ['Pontaria', 'Agilidade'], ['Química', 'Mental'], ['Reflexos', 'Agilidade'], ['Social', 'Carisma'], ['Sobrevivência', 'Mental'],
-  ['Tática', 'Mental'], ['Tecnologia', 'Mental'], ['Vontade', 'Mental'],
+  ['Intimidação', 'Carisma'], ['Intuição', 'Raciocínio'], ['Investigação', 'Raciocínio'], ['Medicina', 'Sabedoria'], ['Percepção', 'Raciocínio'],
+  ['Pontaria', 'Agilidade'], ['Química', 'Sabedoria'], ['Reflexos', 'Agilidade'], ['Social', 'Carisma'], ['Sobrevivência', 'Sabedoria'],
+  ['Tática', 'Raciocínio'], ['Tecnologia', 'Raciocínio'], ['Vontade', 'Raciocínio'],
 ];
 const PERICIAS_FIXAS = PERICIAS_DEF.map(([nome]) => nome);
-const ABREV_ATRIBUTO = { Força: 'For', Vigor: 'Vig', Agilidade: 'Agi', Carisma: 'Car', Mental: 'Men' };
+const ABREV_ATRIBUTO = { Força: 'For', Vigor: 'Vig', Agilidade: 'Agi', Carisma: 'Car', Raciocínio: 'Rac', Sabedoria: 'Sab' };
 /* Atributo somado por uma perícia fixa (null nas perícias criadas pelo jogador). */
 function atributoDaPericia(p) {
   if (!p.fixa) return ATRIBUTOS.includes(p.atr) ? p.atr : null; // perícia criada pelo jogador: atributo opcional, à escolha
@@ -110,6 +111,7 @@ const chaveEfeito = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLo
 function calcular(formula, atributos) {
   if (typeof formula !== 'string' || formula.length > 80) return null;
   const valores = new Map(ATRIBUTOS.map((a) => [chaveEfeito(a), atributos[a]]));
+  valores.set('mental', atributos['Raciocínio']); // fórmulas antigas
   const partes = chaveEfeito(formula).match(/\d+(?:[.,]\d+)?|[a-z]+|\S/g) || [];
   let i = 0;
   const fator = () => {
@@ -394,7 +396,7 @@ function golpe(a) {
     descricao: texto(a.descricao),
     dano: texto(a.dano),
     tipoDano: texto(a.tipoDano).slice(0, 40),
-    atributo: ATRIBUTOS.includes(a.atributo) ? a.atributo : '',
+    atributo: ATRIBUTOS.includes(ATRIBUTO_ANTIGO[a.atributo] || a.atributo) ? (ATRIBUTO_ANTIGO[a.atributo] || a.atributo) : '',
     critico: criticoValido(a.critico),
     multiplicador: multiplicadorValido(a.multiplicador),
     tipo: Object.hasOwn(TIPOS, a.tipo) ? a.tipo : '',
@@ -416,7 +418,7 @@ function normalizar(f = {}) {
   const comId = (item) => ({ id: texto(item.id) || novoId(), nome: texto(item.nome) });
   const descritivo = (item) => ({ ...comId(item), descricao: texto(item.descricao) });
   const atributos = {};
-  ATRIBUTOS.forEach((a) => { atributos[a] = numero(f.atributos?.[a], 1); });
+  ATRIBUTOS.forEach((a) => { atributos[a] = numero(f.atributos?.[a] ?? (a === 'Raciocínio' || a === 'Sabedoria' ? f.atributos?.Mental : undefined), 1); });
   const nivel = limitar(Math.trunc(numero(f.nivel, 1)), 1, 999);
   const barras = {};
   BARRAS.forEach(([chave]) => { barras[chave] = chave === 'sanidade' ? normalizarSanidade(f.barras?.sanidade) : normalizarBarra(f.barras?.[chave], chave, atributos, nivel); });
@@ -464,7 +466,7 @@ function normalizar(f = {}) {
       treino: limitar(Math.trunc(numero(p.treino)), 0, 3),
       bonus: numero(p.bonus),
       fixa: p.fixa === true,
-      atr: ATRIBUTOS.includes(p.atr) ? p.atr : '',
+      atr: ATRIBUTOS.includes(ATRIBUTO_ANTIGO[p.atr] || p.atr) ? (ATRIBUTO_ANTIGO[p.atr] || p.atr) : '',
     })),
     pesoMax: Math.max(0, numero(f.pesoMax, 10)),
     experiencia: Math.max(0, Math.trunc(numero(f.experiencia))),
@@ -3349,8 +3351,8 @@ function renderOverlayAdmin() {
   }
   if (!overlayInfo) {
     caixa.replaceChildren(
-      el('h3', {}, 'Overlay de combate'),
-      el('p', { className: 'dica' }, 'Cria um link secreto para usar como Fonte de Navegador no OBS.'),
+      el('h3', {}, 'Overlay'),
+      el('p', { className: 'dica' }, 'Cria um link secreto, único, para usar como Fonte de Navegador no OBS. Ele mostra o combate e, quando você convoca jogadores para um minigame, o placar do minigame.'),
       el('button', { type: 'button', className: 'primario', onclick: () => acessoCombate.overlay.criar() }, 'Criar link do overlay'));
     return;
   }
@@ -3361,7 +3363,7 @@ function renderOverlayAdmin() {
   campo.addEventListener('focus', () => campo.select());
   const ativo = combates.find((c) => c.id === overlayInfo.combate);
   caixa.replaceChildren(
-    el('h3', {}, 'Overlay de combate'),
+    el('h3', {}, 'Overlay'),
     el('div', { className: 'linha-form' },
       rotulado('Link (Fonte de Navegador, 1920x1080)', campo, 'cresce'),
       el('button', {
@@ -3380,8 +3382,8 @@ function renderOverlayAdmin() {
         },
       }, 'Gerar novo link')),
     el('p', { className: 'dica' }, ativo
-      ? `Mostrando agora: ${ativo.nome}. O overlay atualiza enquanto esta página estiver aberta.`
-      : 'Nenhum combate no overlay. Use "Mostrar no overlay" no combate desejado.'));
+      ? `Combate no overlay: ${ativo.nome}. Durante um minigame convocado, o placar dele toma o lugar do combate. O overlay atualiza enquanto esta página estiver aberta.`
+      : 'Nenhum combate no overlay. Use "Mostrar no overlay" no combate desejado. Minigames convocados aparecem aqui automaticamente.'));
 }
 
 /* Janela só de leitura, no mesmo estilo da ficha, com o que está visível de um membro. */
@@ -3649,7 +3651,7 @@ window.App = {
     // Só republica se o link ou o combate escolhido mudaram; o eco da própria gravação não conta.
     const mudou = !info || !overlayInfo || info.token !== overlayInfo.token || info.combate !== overlayInfo.combate;
     overlayInfo = info;
-    if (mudou) overlayUltimo = '\0';
+    if (mudou) { overlayUltimo = '\0'; App.definirOverlayMusica?.(); }
     renderCombates(true);
     publicarOverlay();
   },

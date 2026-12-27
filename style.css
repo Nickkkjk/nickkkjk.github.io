@@ -1457,3 +1457,7 @@ dialog.dlg-distrito::backdrop { background: #000a; }
 .retrato-grande.vazio::after { content: 'Clique para enviar fotos'; color: var(--fraco); font-size: .85rem; text-align: center; padding: 0 12px; }
 .retrato-clicavel:hover .retrato-grande, .retrato-clicavel:focus-visible .retrato-grande { box-shadow: inset 0 0 18px #000c, 0 0 0 3px rgba(232,194,122,.55); }
 .previa-retrato { width: min(240px, 100%); }
+
+/* Seis atributos: duas fileiras de três */
+.atributos .quadro, .atributos .quadro:nth-child(4) { grid-column: span 2; }
+.atributos .quadro span { font-size: .62rem; letter-spacing: 0; }

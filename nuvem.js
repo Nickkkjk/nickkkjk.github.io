@@ -319,7 +319,11 @@ async function iniciar() {
         db.updateDoc(membro(id, idMembro), campos).catch(falhou);
       },
       overlay: !ehAdmin ? null : {
-        apagar: (codigo) => db.deleteDoc(db.doc(banco, 'overlays', codigo)).catch(falhou),
+        // O mesmo código vale para o combate (overlays) e para os minigames (overlaysMusica): um só link no OBS.
+        apagar: (codigo) => Promise.all([
+          db.deleteDoc(db.doc(banco, 'overlays', codigo)),
+          db.deleteDoc(db.doc(banco, 'overlaysMusica', codigo)),
+        ]).catch(falhou),
         criar() {
           const bytes = crypto.getRandomValues(new Uint8Array(24));
           const codigo = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -462,12 +466,6 @@ async function iniciar() {
         db.deleteDoc(db.doc(banco, 'minigamesAoVivo', uid)).catch(() => {});
       },
       overlayMusica: !ehAdmin ? null : {
-        apagar: (codigo) => db.deleteDoc(db.doc(banco, 'overlaysMusica', codigo)).catch(falhou),
-        criar() {
-          const bytes = crypto.getRandomValues(new Uint8Array(24));
-          const codigo = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-          return db.setDoc(db.doc(banco, 'overlaysMusica', codigo), { dono: meuUid, dados: '', atualizadoEm: Date.now() }).catch(falhou);
-        },
         publicar(codigo, dados) {
           return db.setDoc(db.doc(banco, 'overlaysMusica', codigo), { dono: meuUid, dados, atualizadoEm: Date.now() }).catch(falhou);
         },
@@ -486,9 +484,7 @@ async function iniciar() {
     if (ehAdmin) {
       paradas.push(
         db.onSnapshot(db.collection(banco, 'minigamesAoVivo'),
-          (foto) => App.definirAoVivo?.(foto.docs.map((d) => ({ uid: d.id, ...d.data() }))), falhou),
-        db.onSnapshot(db.query(db.collection(banco, 'overlaysMusica'), db.where('dono', '==', meuUid)),
-          (foto) => App.definirOverlayMusica?.(foto.docs[0] ? { token: foto.docs[0].id } : null), falhou));
+          (foto) => App.definirAoVivo?.(foto.docs.map((d) => ({ uid: d.id, ...d.data() }))), falhou));
     }
     return () => paradas.forEach((parar) => parar());
   }

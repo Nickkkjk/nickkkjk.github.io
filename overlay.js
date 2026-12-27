@@ -1,5 +1,8 @@
-// Overlay para o navegador do OBS: lê, sem login, o painel que o administrador publica no Firestore.
+// Overlay único para o navegador do OBS (combates, músicas e minigames): lê, sem login, o que o administrador
+// publica no Firestore. O combate aparece sempre que não há minigame em andamento; quando jogadores são
+// convocados para um minigame, o placar dele (overlay-jogos.js) toma o lugar do combate.
 import { firebaseConfig } from './firebase-config.js';
+import { receberJogo } from './overlay-jogos.js?v=1';
 
 const SDK = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const $ = (s) => document.querySelector(s);
@@ -240,28 +243,47 @@ function desenhar(d) {
   }
 }
 
+let combateAtual = null;
+let jogoAtivo = false;
+/* Mostra o combate ou o minigame, nunca os dois ao mesmo tempo. */
+function atualizarModo() {
+  document.body.classList.toggle('modo-jogo', jogoAtivo);
+  if (jogoAtivo) {
+    for (const id of ['iniciativa', 'mao', 'pecados', 'amostra', 'rodada']) $('#' + id).hidden = true;
+  } else desenhar(combateAtual);
+}
+
 async function iniciar() {
   const token = new URLSearchParams(location.search).get('k') || '';
   if (!token) return aviso('Link incompleto: falta o código (?k=...).');
   if (!firebaseConfig.apiKey || !firebaseConfig.projectId) return aviso('firebase-config.js não está preenchido.');
   const [appSdk, db] = await Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-firestore.js'), carregarEfeitos()]);
   const banco = db.getFirestore(appSdk.initializeApp(firebaseConfig));
+  const falhou = (erro) => {
+    console.error(erro);
+    aviso('Não foi possível ler o overlay (' + erro.code + '). Confira se o firestore.rules foi publicado.');
+  };
   db.onSnapshot(db.doc(banco, 'overlays', token), (doc) => {
     if (!doc.exists()) {
-      desenhar(null);
+      combateAtual = null;
+      atualizarModo();
       return aviso('Link inválido ou desativado. Gere outro no site.');
     }
     aviso('');
     try {
-      desenhar(doc.data().dados ? JSON.parse(doc.data().dados) : null);
+      combateAtual = doc.data().dados ? JSON.parse(doc.data().dados) : null;
     } catch (erro) {
       console.error(erro);
+      combateAtual = null;
       aviso('Dados do overlay ilegíveis.');
     }
-  }, (erro) => {
-    console.error(erro);
-    aviso('Não foi possível ler o overlay (' + erro.code + '). Confira se o firestore.rules foi publicado.');
-  });
+    if (!jogoAtivo) desenhar(combateAtual);
+  }, falhou);
+  // Minigames: documento de mesmo código (o site publica os dois com o mesmo link).
+  db.onSnapshot(db.doc(banco, 'overlaysMusica', token), (doc) => {
+    const ativo = receberJogo(doc.exists() ? doc.data().dados : '');
+    if (ativo !== jogoAtivo) { jogoAtivo = ativo; atualizarModo(); }
+  }, (erro) => console.warn('Minigames do overlay:', erro.code));
 }
 
 iniciar().catch((erro) => { console.error(erro); aviso('Falha ao conectar ao Firebase.'); });
