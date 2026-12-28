@@ -45,12 +45,18 @@ function mostrarRodada(n, fase) {
   const caixa = $('#rodada');
   caixa.replaceChildren(el('small', {}, 'Rodada ' + n), el('strong', {}, fase === 'acao' ? 'Ação' : 'Preparação'),
     fase === 'acao' ? el('small', {}, 'As duas equipes') : el('small', {}, 'Equipe ' + (fase === 'prep1' ? 1 : 2)));
+  caixa.className = 'fase-' + fase;
   caixa.hidden = false;
   caixa.classList.remove('entrando');
+  const flash = $('#flash');
+  flash.className = 'fase-' + fase;
+  flash.hidden = false;
+  void flash.offsetWidth;
+  flash.classList.add('vai');
   void caixa.offsetWidth;
   caixa.classList.add('entrando');
   clearTimeout(temporizadorRodada);
-  temporizadorRodada = setTimeout(() => { caixa.hidden = true; }, 3500);
+  temporizadorRodada = setTimeout(() => { caixa.hidden = true; flash.hidden = true; }, 3500);
 }
 
 /* A primeira leitura só registra o estado: abrir ou recarregar o overlay não repete o aviso. */
@@ -195,48 +201,69 @@ let fotos = {};
 const num = (v, pad = 0) => (Number.isFinite(Number(v)) ? Number(v) : pad);
 const pct = (v) => Math.max(0, Math.min(100, v));
 
-function barra(classe, valor, cheio, texto_) {
+const depois = (f) => requestAnimationFrame(() => requestAnimationFrame(f));
+
+/* "de" é o valor anterior: a barra parte dele e desliza até o novo (a transição está no CSS). */
+function barra(classe, valor, cheio, texto_, de = valor) {
   const preenchimento = el('div', { className: 'preenchimento' });
-  preenchimento.style.width = pct(valor) + '%';
+  preenchimento.style.width = pct(de) + '%';
+  if (de !== valor) depois(() => { preenchimento.style.width = pct(valor) + '%'; });
   return el('div', { className: 'barra ' + classe, title: texto_ }, preenchimento);
 }
 
-function painel(m) {
+const anterior = new Map(); // chave do membro -> o que foi desenhado da última vez (para animar só o que mudou)
+
+function painel(m, i) {
+  const ant = anterior.get(m.k);
   const marca = ['atual', 'proximo', 'ultimo'].includes(m.tag) ? m.tag : '';
   const vida = m.vida && typeof m.vida === 'object' ? m.vida : null;
   const san = m.san && typeof m.san === 'object' ? m.san : null;
   const imagem = typeof fotos[m.k] === 'string' && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(fotos[m.k]) ? fotos[m.k] : '';
   const emo = Number.isFinite(m.emo) ? Math.max(0, Math.min(5, m.emo)) : null;
-  return el('div', { className: 'painel ' + marca },
+  const vidaPct = vida && num(vida.m) > 0 ? (num(vida.a) / num(vida.m)) * 100 : 0;
+  const classes = ['painel', marca];
+  if (!ant) classes.push('entra');
+  else {
+    if (ant.tag !== 'atual' && m.tag === 'atual') classes.push('vez');
+    if (vida && ant.vida !== null && num(vida.a) < ant.vida) classes.push('dano');
+    if (vida && ant.vida !== null && num(vida.a) > ant.vida) classes.push('cura');
+    if (san && ant.san !== null && num(san.a) !== ant.san) classes.push(num(san.a) < ant.san ? 'san-baixa' : 'san-sobe');
+  }
+  anterior.set(m.k, { tag: m.tag, vida: vida ? num(vida.a) : null, san: san ? num(san.a) : null, vp: vidaPct, emo });
+  const caixa = el('div', { className: classes.join(' ') },
     el('div', { className: 'hex' }, el('div', { className: 'hex-foto' }, imagem ? el('img', { src: imagem, alt: '' }) : null),
       el('span', { className: 'ini' }, Number.isFinite(m.ini) ? String(m.ini) : '–')),
     el('div', { className: 'dados' },
       el('div', { className: 'linha-nome' },
         el('span', { className: 'nome' }, texto(m.nome, 30)),
         el('span', { className: 'vida-num', title: 'Sanidade' }, san ? (num(san.a) > 0 ? '+' : '') + num(san.a) : '?')),
-      barra('vida', vida && num(vida.m) > 0 ? (num(vida.a) / num(vida.m)) * 100 : 0, 100, vida ? `Vida ${num(vida.a)}/${num(vida.m)}` : 'Vida'),
-      medidor(emo, `Emoção ${emo ?? '?'}`),
-      el('div', { className: 'mini' },
-        el('span', {}, 'Vida ', el('b', {}, vida ? `${num(vida.a)}/${num(vida.m)}` : '?')),
-        m.res && typeof m.res === 'object' ? el('span', {}, texto(m.res.rot, 30) + ' ', el('b', {}, texto(m.res.val, 12))) : null)));
+      barra('vida', vidaPct, 100, vida ? `Vida ${num(vida.a)}/${num(vida.m)}` : 'Vida', ant ? ant.vp : vidaPct),
+      medidor(emo, `Emoção ${emo ?? '?'}`, ant ? ant.emo : emo),
+      m.res && typeof m.res === 'object'
+        ? el('div', { className: 'mini' }, el('span', {}, texto(m.res.rot, 30) + ' ', el('b', {}, texto(m.res.val, 12)))) : null));
+  caixa.style.setProperty('--i', i);
+  return caixa;
 }
 
 /* Medidor de 5 partes, do verde (nível 1) ao vermelho (nível 5); "valor" pode ser fracionário. */
 const CORES_EMOCAO = ['#3fbf4a', '#93c83a', '#e3c93a', '#e68a2e', '#d6312b'];
-function medidor(valor, titulo) {
+function medidor(valor, titulo, de = valor) {
   return el('div', { className: 'medidor', title: titulo }, ...CORES_EMOCAO.map((cor, i) => {
     const parte = el('span', { className: 'parte' }, el('span', {}));
     parte.style.setProperty('--cor', cor);
-    parte.firstChild.style.width = pct(((valor ?? 0) - i) * 100) + '%';
+    parte.firstChild.style.width = pct(((de ?? 0) - i) * 100) + '%';
+    if (de !== valor) depois(() => { parte.firstChild.style.width = pct(((valor ?? 0) - i) * 100) + '%'; });
     return parte;
   }));
 }
 
 /* Média de emoção da equipe (0 a 5): só as barras, do canto da tela até o centro. */
+const emoAnterior = {};
 function emocaoTopo(lugar, nome, media) {
   const v = Number.isFinite(media) ? Math.max(0, Math.min(5, media)) : null;
   const caixa = $(lugar);
-  caixa.replaceChildren(medidor(v, `${nome} · Emoção média ${v ?? '–'} / 5`));
+  caixa.replaceChildren(medidor(v, `${nome} · Emoção média ${v ?? '–'} / 5`, lugar in emoAnterior ? emoAnterior[lugar] : v));
+  emoAnterior[lugar] = v;
   caixa.hidden = false;
 }
 
@@ -246,17 +273,25 @@ function desenhar(d) {
   const e2 = Array.isArray(d?.e2) ? d.e2.slice(0, 12) : [];
   if (!d || !(e1.length + e2.length)) {
     for (const id of ['iniciativa', 'mao', 'pecados', 'equipe1', 'equipe2', 'emo1', 'emo2']) $('#' + id).hidden = true;
+    anterior.clear();
+    delete $('#iniciativa').dataset.t;
+    for (const k of Object.keys(emoAnterior)) delete emoAnterior[k];
     atualizarAmostras([]);
     return;
   }
-  $('#iniciativa').replaceChildren(
-    el('strong', {}, texto(d.combate, 40) || 'Combate'),
-    el('span', {}, 'Rodada ' + (Number(d.rodada) || 1) + ' · ' + NOMES_FASE[faseDoOverlay(d)]));
-  $('#iniciativa').hidden = false;
+  const cab = $('#iniciativa');
+  const textoCab = 'Rodada ' + (Number(d.rodada) || 1) + ' · ' + NOMES_FASE[faseDoOverlay(d)];
+  const mudouCab = cab.dataset.t !== undefined && cab.dataset.t !== textoCab;
+  cab.dataset.t = textoCab;
+  cab.replaceChildren(el('strong', {}, texto(d.combate, 40) || 'Combate'), el('span', {}, textoCab));
+  cab.hidden = false;
+  if (mudouCab) { cab.classList.remove('pop'); void cab.offsetWidth; cab.classList.add('pop'); }
+  const chaves = new Set([...e1, ...e2].map((m) => m.k));
+  for (const k of [...anterior.keys()]) if (!chaves.has(k)) anterior.delete(k);
   for (const [id, lista] of [['#equipe1', e1], ['#equipe2', e2]]) {
     const caixa = $(id);
     caixa.style.fontSize = lista.length > 8 ? '.68em' : lista.length > 6 ? '.84em' : '1em';
-    caixa.replaceChildren(...lista.map(painel));
+    caixa.replaceChildren(...lista.map((m, i) => painel(m, i)));
     caixa.hidden = !lista.length;
   }
   emocaoTopo('#emo2', 'Equipe 2', d.emo2);
@@ -288,7 +323,10 @@ let jogoAtivo = false;
 function atualizarModo() {
   document.body.classList.toggle('modo-jogo', jogoAtivo);
   if (jogoAtivo) {
-    for (const id of ['iniciativa', 'mao', 'pecados', 'amostra', 'rodada', 'equipe1', 'equipe2', 'emo1', 'emo2']) $('#' + id).hidden = true;
+    for (const id of ['iniciativa', 'mao', 'pecados', 'amostra', 'rodada', 'equipe1', 'equipe2', 'emo1', 'emo2', 'flash']) $('#' + id).hidden = true;
+    anterior.clear();
+    delete $('#iniciativa').dataset.t;
+    for (const k of Object.keys(emoAnterior)) delete emoAnterior[k];
   } else desenhar(combateAtual);
 }
 
@@ -320,13 +358,51 @@ async function iniciar() {
       const f = doc.data().fotos ? JSON.parse(doc.data().fotos) : {};
       fotos = f && typeof f === 'object' ? f : {};
     } catch { fotos = {}; }
-    if (!jogoAtivo) desenhar(combateAtual);
+    if (!jogoAtivo) {
+      if (!pendente) cenaVista = temCombate() ? 'combate' : 'nada';
+      desenhar(combateAtual);
+    }
   }, falhou);
   // Minigames: documento de mesmo código (o site publica os dois com o mesmo link).
   db.onSnapshot(db.doc(banco, 'overlaysMusica', token), (doc) => {
-    const ativo = receberJogo(doc.exists() ? doc.data().dados : '');
-    if (ativo !== jogoAtivo) { jogoAtivo = ativo; atualizarModo(); }
+    const texto_ = doc.exists() ? doc.data().dados : '';
+    let d = null;
+    try { d = texto_ ? JSON.parse(texto_) : null; } catch { d = null; }
+    const alvo = d && Array.isArray(d.jogadores) && d.jogadores.length ? (d.jogo === 'hexnail' ? 'hexnail' : 'singing') : temCombate() ? 'combate' : 'nada';
+    trocarCena(alvo, () => {
+      const ativo = receberJogo(texto_);
+      if (ativo !== jogoAtivo) { jogoAtivo = ativo; atualizarModo(); }
+    });
   }, (erro) => console.warn('Minigames do overlay:', erro.code));
+}
+
+/* ---------- Transição entre cenas (combate, Singing Machine, Hex Nail) ---------- */
+
+const temCombate = () => !!(combateAtual && ((combateAtual.e1?.length || 0) + (combateAtual.e2?.length || 0)));
+let cenaVista = null, pendente = null, temporizadorCena = 0;
+
+/* Cortina que fecha, troca o conteúdo por trás dela e abre de novo. A primeira cena aparece sem cortina. */
+function trocarCena(alvo, aplicar) {
+  if (pendente) { pendente = { alvo, aplicar }; return; }
+  if (cenaVista && alvo !== cenaVista && alvo !== 'nada' && cenaVista !== 'nada') {
+    pendente = { alvo, aplicar };
+    const cortina = $('#cortina');
+    cortina.hidden = false;
+    cortina.classList.remove('vai');
+    void cortina.offsetWidth;
+    cortina.classList.add('vai');
+    document.body.classList.add('trocando');
+    temporizadorCena = setTimeout(() => {
+      const p = pendente;
+      pendente = null;
+      cenaVista = p.alvo;
+      p.aplicar();
+    }, 320);
+    setTimeout(() => { cortina.hidden = true; document.body.classList.remove('trocando'); }, 1250);
+    return;
+  }
+  cenaVista = alvo;
+  aplicar();
 }
 
 iniciar().catch((erro) => { console.error(erro); aviso('Falha ao conectar ao Firebase.'); });
