@@ -426,7 +426,7 @@ function normalizarMao(mao) {
     return CARTAS_BARALHO.includes(carta) ? carta : '';
   });
   // Descarte: cartas do baralho que já foram sorteadas e só voltam quando o baralho esvazia (ou no botão Resetar).
-  const descarte = [...new Set(lista(mao?.descarte).map(String))].filter((c) => CARTAS_BARALHO.includes(c));
+  const descarte = [...new Set((Array.isArray(mao?.descarte) ? mao.descarte : []).map(String))].filter((c) => CARTAS_BARALHO.includes(c));
   return { tamanho, cartas, descarte };
 }
 
