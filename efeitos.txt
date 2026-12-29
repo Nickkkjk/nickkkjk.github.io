@@ -199,13 +199,13 @@ potencia: não
 
 [Moeda Inquebrável]
 icone: efeitosicons/redcoin.png
-descricao: Essa moeda ainda aplica efeitos e ativa condicionais, mesmo que o ataque não acerte.
+descricao: Essa moeda ainda aplica efeitos e ativa condicionais, porém sem causar dano, mesmo que o ataque não acerte.
 contador: nao
 potencia: nao
 
 [Voleio Não-Focado]
 icone: efeitosicons/voleionaofocado.png
-descricao: Acerta um inimigo aleatório em dado alcance.
+descricao: Cada moeda acerta um inimigo aleatório em dado alcance.
 contador: nao
 potencia: nao
 
@@ -215,128 +215,18 @@ descricao: Esse ataque pode ser usado em aliados e terá diferença na aplicaç�
 contador: nao
 potencia: nao
 
-[Ataque Assistido]
-icone: efeitosicons/ataqueassistido.png
-descricao: Execute seu ataque 1 no alvo direcionado pelo comandante.
-contador: nao
-potencia: nao
-
-[Comando Exaltado]
-icone: efeitosicons/comandoexaltado.png
-descricao: Execute seu ataque 3 no alvo direcionado pelo comandante.
-contador: nao
-potencia: nao
-
-[Defesa Assistida]
-icone: efeitosicons/defesaassistida.png
-descricao: Quando um aliado em alcance curto irá receber dano, se desloque até a direção dele e reaja por ele.
-potencia: nao
-contador: nao
-
 [Wombo-Combo]
 icone: efeitosicons/wombocombo.png
-descricao: **???**
+descricao: Esse ataque ganha bônus ao atingir um objetivo em conjunto com seu parceiro de [Wombo-Combo].
 contador: nao
 potencia: nao
 
 [Fumaça]
 icone: efeitosicons/fumaca.png
-descricao: (Apenas para Usuários de Fumaça)
-Para cada 1 de contador, você infringe +1 de dano com ataques;
-para cada 6 de contador, você recebe +1 no acerto.
-(Para todos)
+descricao:Para cada 2 de contador, você infringe +1 de dano com ataques;
+para cada 4 de contador, você recebe +1 no acerto.
 Para cada 6 de contador, você perde 1 na defesa;
 Para cada 8 de contador, você sofre mais 10% de dano;
 Você perde 1 contador por ação (exceto livre) que agir.
 contador: 24
-potencia: nao
-
-[Bala Caída]
-icone: efeitosicons/balacaida.png
-descricao: Cause +3 de dano para cada [Memória Rasgada], ao matar, ganhe +4 de potência e +2 de contador de [Postura].
-contador: nao
-potencia: nao
-
-[Memória Rasgada]
-icone: efeitosicons/memoriarasgada.png
-descricao: [Munição] Única.
-contador: 7
-potencia: nao
-
-[Borboleta]
-icone: efeitosicons/borboleta.png
-descricao:- [Afundar] Único.
-- A Potência e Contador desse efeito é denominada de __"Os Vivos"__ e __"Os Mortos"__ respectivamente.
-- Ao ser atingindo, o atacante recupera um quarto __Dos Vivos__ como sanidade.
-- Se a sanidade dessa unidade estiver abaixo da metade, todo dano provido de [Afundar] é aumentado em 2% para cada valor __Dos Mortos__. Unidades sem sanidade recebem 1% para cada valor __Dos Mortos__.
-- No fim da rodada, zere o valor __Dos Vivos__ e converta em __Os Mortos__.
-- Esse efeito não pode ser aumentado por efeitos que aumentam a aplicação de [Afundar].
-- Esse efeito apenas expira quando ambos os valores zerarem.
-contador: 15
-potencia: 15
-
-[Os Vivos e Os Mortos]
-icone: efeitosicons/municaolamento.png
-descricao:- [Munição] Única.
-- A Potência e Contador desse efeito é denominada de __"Os Vivos"__ e __"Os Mortos"__ respectivamente.
-- A soma de __Os Vivos__ e __Os Mortos__ não pode passar de 20.
-- Ao recarregar, ganhe um valor aleatório de __Os Vivos__ e __Os Mortos__.
-- Quando um ataque consumir essa munição, ele consome aleatoriamente entre __Os Vivos__ e __Os Mortos__.
-contador: 20
-potencia: 20
-
-[Departamento de Controle【Malkuth】]
-icone: efeitosicons/malkuth.webp
-descricao: Você é notificado quando uma abnormalidade escapar. Quando completar metade dos objetivos, consegue descobrir o contador Qliphoth de cada criatura ao gastar uma ação completa analisando, seja pelas câmeras ou pessoalmente.
-contador: nao
-potencia: nao
-
-[Departamento de Informação【Yesod】]
-icone: efeitosicons/yesod.webp
-descricao: Ao realizar uma interação com sucesso, você descobre a DT para aquele nível de treino caráter da interação. Ao fim do dia, para cada agente nesse departamento, escolha abnormalidades para descobrir 1 regra aleatória delas, as regras aleatórias não incluem regras já reveladas.
-contador: nao
-potencia: nao
-
-[Departamento de Treinamento【Hod】]
-icone: efeitosicons/hod.webp
-descricao: Se for um Abnólogo, ganhe +50% de VIRTUDES  com interações. Se não for um Abnólogo, ou ter a virtude em questão maximizada, tenha a opção de ganhar +2 em testes de interação, opcional.
-contador: nao
-potencia: nao
-
-[Departamento de Segurança【Netzach】]
-icone: efeitosicons/netzach.webp
-descricao: Ganha 5 de PV adicional ao iniciar um combate ou interação, some ao fim de ambos. Utilizar itens medicinais é uma ação livre. Inclui tanques de encefalina.
-contador: nao
-potencia: nao
-
-[Shin (心) - Adrian, O Bastardo]
-icone: efeitosicons/shin.png
-descricao: Receba +5 no bloqueio, +2 no acerto e +1 dado de dano, gasta 5 de sanidade a menos ao usar o E.G.O. base.
-contador: não
-potencia: não
-
-[Vênus]
-icone: efeitosicons/venus.png
-descricao: [Carga] Única.
-Interage com efeitos/passivas de [Carga] ou [Carga] Única da seguinte maneira:
-- O contador é considerado como 1 para cada 5.
-- Se o efeito/passiva descrever interagir com [Vênus], ignore essa condição.
-{14:*"Essa desgraça, que ainda chamamos de sangue, nos guiou até aqui."*}
-contador: 100
-potencia: 99
-
-[O Invejado【Magnum Opus】]
-icone: efeitosicons/oinvejado.png
-descricao: Ganhe 3 de PV máx. para cada valor desse efeito.
-Para cada 2 desse efeito Ganhe 3 de SAN máx.
-Para cada 3 desse efeito ganhe 3 de dano adicional em todos os ataques; Aumente em 1 a quantia de contador e potência de [Queima] aplicada por ataques.
-Efeito expira após a conclusão do objetivo final.
-Esse efeito evolui para [O Invejado【SOLEIL】] ao conseguir 10 dele.
-{14:*"E quando tudo isso acabar, queimarei esse lugar maldito com a chama do sol que ilumina a todos nós."*}
-contador: 10
-potencia: nao
-
-[O Invejado【SOLEIL】]
-descricao: {14:*"Tão magnífico quanto o sol"*}
-contador: 10
 potencia: nao
