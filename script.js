@@ -2182,7 +2182,7 @@ const iconeMoeda = (i) => el('img', { className: 'moeda-icone', src: `icones/Moe
 
 /* Lista editável de moedas; "value" devolve as moedas preenchidas na tela. */
 function selecao(rotulo, opcoes, valor, aoMudar) {
-  const sel = el('select', { ariaLabel: rotulo }, ...opcoes.map(([v, t]) => el('option', { value: v }, t)));
+  const sel = el('select', { ariaLabel: rotulo }, ...opcoes.map((o) => { const [v, t] = Array.isArray(o) ? o : [o, o]; return el('option', { value: v }, t); }));
   sel.value = valor;
   sel.addEventListener('change', () => aoMudar(sel.value));
   return sel;
