@@ -30,7 +30,8 @@ const COM_GRAU = ['Arma', 'Modificação Corporal']; // itens que têm o campo G
 const FUNCOES_COM_MEMBRO = ['Acessório', 'Vestimenta', 'Modificação Corporal'];
 const MEMBROS_EQUIPAMENTO = ['Cabeça', 'Torso', 'Braço Direito', 'Braço Esquerdo', 'Perna Direita', 'Perna Esquerda', 'Cintura', 'Pé Direito', 'Pé Esquerdo', 'Mão Direita', 'Mão Esquerda'];
 const MEMBROS_TODOS = [...MEMBROS_EQUIPAMENTO, 'Cérebro', 'Ouvido Direito', 'Ouvido Esquerdo', 'Olho Direito', 'Olho Esquerdo', 'Boca', 'Coração', 'Pulmões', 'Esqueleto', 'Sistema Nervoso'];
-const membrosDa = (funcao) => (funcao === 'Modificação Corporal' ? MEMBROS_TODOS : MEMBROS_EQUIPAMENTO);
+const MEMBROS_VESTIMENTA = [...MEMBROS_EQUIPAMENTO, 'Mãos', 'Pés', 'Outro'];
+const membrosDa = (funcao) => (funcao === 'Modificação Corporal' ? MEMBROS_TODOS : funcao === 'Vestimenta' ? MEMBROS_VESTIMENTA : MEMBROS_EQUIPAMENTO);
 // Perícia fixa e o atributo que ela soma ('varia' = o jogador escolhe, na ficha).
 const PERICIAS_DEF = [
   ['Acrobacia', 'Agilidade'], ['Artes', 'Carisma'], ['Atletismo', 'Vigor'], ['Atualidades', 'Sabedoria'], ['Arma', 'varia'],
@@ -424,7 +425,9 @@ function normalizarMao(mao) {
     const carta = String(mao?.cartas?.[i]);
     return CARTAS_BARALHO.includes(carta) ? carta : '';
   });
-  return { tamanho, cartas };
+  // Descarte: cartas do baralho que já foram sorteadas e só voltam quando o baralho esvazia (ou no botão Resetar).
+  const descarte = [...new Set(lista(mao?.descarte).map(String))].filter((c) => CARTAS_BARALHO.includes(c));
+  return { tamanho, cartas, descarte };
 }
 
 /* Completa e valida uma ficha (também usada ao importar arquivos). */
@@ -1821,7 +1824,7 @@ function renderEquipamentos() {
   const modificacoes = modoEquip === 'modificacoes';
   document.querySelectorAll('[data-equip]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.equip === modoEquip)));
   $('#equipHumanitas').hidden = !modificacoes;
-  const peso = (i) => (i.funcao === 'Traje' ? 0 : i.funcao === 'Arma' ? 1 : 2 + Math.max(0, MEMBROS_TODOS.indexOf(i.membro)));
+  const peso = (i) => (i.funcao === 'Traje' ? 0 : i.funcao === 'Arma' ? 1 : 2 + Math.max(0, [...MEMBROS_TODOS, 'Mãos', 'Pés', 'Outro'].indexOf(i.membro)));
   const itens = ficha.itens
     .filter((i) => (modificacoes ? i.funcao === 'Modificação Corporal' : i.funcao !== 'Modificação Corporal' && FUNCOES_EQUIPAVEIS.includes(i.funcao)) && i.equipado)
     .sort((a, b) => peso(a) - peso(b) || a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -1947,12 +1950,21 @@ function renderAtaques() {
 
 const ataqueDaCarta = (f, n) => f.ataques.find((a) => a.id === f.baralho[Number(n) - 1]) || null;
 
-/* Sorteia uma posição do baralho que tenha ataque, evitando as que já estão na mão quando der. */
+/* Sorteia uma posição do baralho que tenha ataque e ainda não esteja no descarte. A carta sorteada vai para o
+   descarte; só quando o baralho esvazia o descarte volta (as cartas que estão na mão continuam fora). */
 function sortearCarta(naMao = []) {
   const comAtaque = CARTAS_BARALHO.filter((n) => ataqueDaCarta(ficha, n));
-  const livres = comAtaque.filter((n) => !naMao.includes(n));
-  const lista = livres.length ? livres : comAtaque;
-  return lista.length ? lista[rolar(lista.length) - 1] : '';
+  const restantes = () => comAtaque.filter((n) => !naMao.includes(n) && !ficha.mao.descarte.includes(n));
+  let lista = restantes();
+  if (!lista.length) {
+    ficha.mao.descarte = ficha.mao.descarte.filter((n) => naMao.includes(n));
+    lista = restantes();
+  }
+  if (!lista.length) lista = comAtaque; // só há cartas na mão: repete uma delas
+  if (!lista.length) return '';
+  const n = lista[rolar(lista.length) - 1];
+  if (!ficha.mao.descarte.includes(n)) ficha.mao.descarte.push(n);
+  return n;
 }
 
 /* Menu para escolher o ataque de uma posição do baralho. */
@@ -1975,7 +1987,7 @@ function renderBaralho() {
   preencher('baralho', CARTAS_BARALHO.map((n, i) => {
     const atq = ataqueDaCarta(ficha, n);
     const botao = el('button', {
-      type: 'button', className: 'carta-baralho' + (atq ? ' cheia' : ''),
+      type: 'button', className: 'carta-baralho' + (atq ? ' cheia' : '') + (ficha.mao.descarte.includes(n) ? ' descartada' : ''),
       title: atq ? `Carta ${n}: ${atq.nome}` : `Carta ${n}: vazia. Clique para escolher o ataque.`,
       ariaLabel: `Carta ${n}: ${atq ? atq.nome : 'vazia'}`,
       onclick: () => escolherAtaqueCarta(i, botao),
@@ -1989,6 +2001,10 @@ function renderMao() {
   $('#maoTamanho').value = mao.tamanho;
   $('#btnRepor').disabled = !mao.cartas.includes('');
   $('#btnNovaMao').disabled = !mao.tamanho;
+  const comAtaque = CARTAS_BARALHO.filter((n) => ataqueDaCarta(ficha, n));
+  const noDescarte = comAtaque.filter((n) => mao.descarte.includes(n));
+  $('#descarteInfo').textContent = `Baralho: ${comAtaque.length - noDescarte.length} · Descarte: ${noDescarte.length}` + (noDescarte.length ? ` (${noDescarte.join(', ')})` : '');
+  $('#btnResetDescarte').disabled = !mao.descarte.length;
   preencher('mao', mao.cartas.map((carta, i) => {
     const escolha = el('select', { ariaLabel: `Carta ${i + 1} da mão` },
       el('option', { value: '' }, 'Vazio'),
@@ -2019,6 +2035,13 @@ $('#maoTamanho').addEventListener('change', (e) => {
 $('#btnRepor').addEventListener('click', () => {
   const cartas = [...ficha.mao.cartas];
   ficha.mao.cartas = cartas.map((c) => { if (c) return c; const n = sortearCarta(cartas); cartas[cartas.indexOf(c)] = n; return n; });
+  renderBaralho();
+  renderMao();
+  salvar();
+});
+$('#btnResetDescarte').addEventListener('click', () => {
+  ficha.mao.descarte = [];
+  renderBaralho();
   renderMao();
   salvar();
 });
@@ -2026,6 +2049,7 @@ $('#btnNovaMao').addEventListener('click', () => {
   const nova = [];
   ficha.mao.cartas.forEach(() => nova.push(sortearCarta(nova)));
   ficha.mao.cartas = nova;
+  renderBaralho();
   renderMao();
   salvar();
 });
