@@ -1466,3 +1466,7 @@ dialog.dlg-distrito::backdrop { background: #000a; }
 .linha-titulo { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
 .custo { display: inline-flex; gap: 2px; align-items: center; }
 .custo img { width: 16px; height: 16px; object-fit: contain; filter: drop-shadow(0 0 3px #dcbb7d88); }
+
+/* Ícone do ataque: tipo de dano (ou Guarda/Esquiva) com o alcance pequeno no canto */
+.icone-ataque .principal { inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.icone-ataque .alcance { width: 38%; height: 38%; right: -6%; top: -6%; padding: 3%; box-sizing: border-box; object-fit: contain; background: #0b0a09ee; border: 1px solid #8d7753; border-radius: 50%; }

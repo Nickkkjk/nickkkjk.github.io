@@ -30,9 +30,15 @@ function el(tag, props = {}, ...filhos) {
 
 const aviso = (mensagem) => { $('#aviso').textContent = mensagem; };
 
-function iconeAtaque({ tipo }) {
-  if (!TIPOS[tipo]) return null;
-  return el('div', { className: 'icone-ataque simples' }, el('img', { className: 'simbolo', src: icone(TIPOS[tipo]), alt: '' }));
+const TIPOS_DANO = ['Cortante', 'Perfurante', 'Contundente'];
+function iconeAtaque(g) {
+  const principal = g.tipo === 'Guarda' ? 'Guarda' : g.tipo === 'Esquiva' ? 'Esquiva'
+    : TIPOS_DANO.includes(g.tipoDano) ? (g.tipo === 'Contra-Ataque' ? 'Counter' : '') + g.tipoDano : '';
+  const alcance = Object.hasOwn(TIPOS, g.alcance) ? g.alcance : '';
+  if (!principal && !alcance) return null;
+  return el('div', { className: 'icone-ataque' + (principal ? '' : ' simples') },
+    principal ? el('img', { className: 'principal', src: icone(principal), alt: '' }) : el('img', { className: 'simbolo', src: icone(TIPOS[alcance]), alt: '' }),
+    principal && alcance ? el('img', { className: 'alcance', src: icone(TIPOS[alcance]), alt: '' }) : null);
 }
 
 let temporizadorRodada = 0;
@@ -166,7 +172,7 @@ function estrelas(custo) {
 let amostraJson = '', cicloAmostra = 0;
 function atualizarAmostras(entrada) {
   const lista = (Array.isArray(entrada) ? entrada : []).slice(0, 8).filter((a) => a && typeof a === 'object').map((a) => ({
-    nome: texto(a.nome, 40), tipo: a.tipo, custo: custoDe(a.custo), descricao: texto(a.descricao, 350),
+    nome: texto(a.nome, 40), tipo: a.tipo, tipoDano: a.tipoDano, alcance: a.alcance, custo: custoDe(a.custo), descricao: texto(a.descricao, 350),
     moedas: (Array.isArray(a.moedas) ? a.moedas : []).slice(0, 5).map((c) => texto(c, 200)),
   }));
   const json = JSON.stringify(lista);

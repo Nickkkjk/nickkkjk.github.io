@@ -78,6 +78,15 @@ const TIPOS = {
   'Corpo-A-Corpo': 'AtqCorpo', 'À Distância': 'AtqDistancia',
   'Em Massa: Soma': 'AtqMassa', 'Em Massa: Individual': 'AtqMassa', 'Instantânea': 'AtqInstantanea',
 };
+/* Tipo do ataque: Guarda e Esquiva não causam dano; Contra-Ataque usa o ícone amarelo do tipo de dano. */
+const TIPOS_ATAQUE = ['Guarda', 'Esquiva', 'Contra-Ataque'];
+const TIPOS_DANO = ['Cortante', 'Perfurante', 'Contundente'];
+const semDano = (tipo) => tipo === 'Guarda' || tipo === 'Esquiva';
+/* Texto livre antigo ("cortante", "Perfuração"...) vira uma das três opções, se combinar. */
+const danoValido = (v) => {
+  const t = String(v ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+  return TIPOS_DANO.find((d) => t.length >= 3 && d.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().startsWith(t.slice(0, 4))) || '';
+};
 const BARALHO_TAMANHO = 9; // cartas do baralho; cada posição guarda um ataque
 const CARTAS_BARALHO = Array.from({ length: BARALHO_TAMANHO }, (_, i) => String(i + 1));
 const NOTAS = ['anotacoes', 'miscelanea', 'historia'];
@@ -379,7 +388,7 @@ function normalizarSanidade(salva) {
 }
 
 const normalizarMoedas = (v) => lista(v).slice(0, MOEDAS_MAXIMAS)
-  .map((m) => ({ id: texto(m.id) || novoId(), descricao: texto(m.descricao), dano: texto(m.dano).slice(0, 80), tipoDano: texto(m.tipoDano).slice(0, 40) }));
+  .map((m) => ({ id: texto(m.id) || novoId(), descricao: texto(m.descricao), dano: texto(m.dano).slice(0, 80), tipoDano: danoValido(m.tipoDano) }));
 const contagemPecados = (v) => Object.fromEntries(
   Object.keys(AFINIDADES).map((a) => [a, Math.max(0, Math.trunc(numero(v?.[a])))]));
 
@@ -397,12 +406,14 @@ function golpe(a) {
     nome: texto(a.nome),
     descricao: texto(a.descricao),
     dano: texto(a.dano),
-    tipoDano: texto(a.tipoDano).slice(0, 40),
+    tipoDano: semDano(a.tipo) ? '' : danoValido(a.tipoDano),
     atributo: ATRIBUTOS.includes(ATRIBUTO_ANTIGO[a.atributo] || a.atributo) ? (ATRIBUTO_ANTIGO[a.atributo] || a.atributo) : '',
     critico: criticoValido(a.critico),
     multiplicador: multiplicadorValido(a.multiplicador),
     custo: custoValido(a.custo),
-    tipo: Object.hasOwn(TIPOS, a.tipo) ? a.tipo : '',
+    // Antes "tipo" era o alcance (Corpo-A-Corpo...): o valor antigo passa para "alcance".
+    alcance: Object.hasOwn(TIPOS, a.alcance) ? a.alcance : Object.hasOwn(TIPOS, a.tipo) ? a.tipo : '',
+    tipo: TIPOS_ATAQUE.includes(a.tipo) ? a.tipo : '',
     moedas: normalizarMoedas(a.moedas),
   };
 }
@@ -1694,11 +1705,19 @@ function estrelas(custo) {
     ...Array.from({ length: Math.min(10, n) }, () => el('img', { src: 'ui/Star_UI.webp', alt: '' })));
 }
 
-/* Ícone do tipo de ataque. */
-function iconeAtaque({ tipo }) {
-  if (!tipo || !TIPOS[tipo]) return null;
-  return el('div', { className: 'icone-ataque simples', role: 'img', ariaLabel: tipo, title: tipo },
-    el('img', { className: 'simbolo', src: arquivoIcone(TIPOS[tipo]), alt: '' }));
+/* Ícone do ataque: Guarda, Esquiva ou o tipo de dano (amarelo no Contra-Ataque), com o alcance pequeno no canto. */
+const arquivoPrincipal = (g) => (g.tipo === 'Guarda' ? 'Guarda' : g.tipo === 'Esquiva' ? 'Esquiva'
+  : TIPOS_DANO.includes(g.tipoDano) ? (g.tipo === 'Contra-Ataque' ? 'Counter' : '') + g.tipoDano : '');
+function iconeAtaque(g) {
+  const principal = arquivoPrincipal(g);
+  const alcance = Object.hasOwn(TIPOS, g.alcance) ? g.alcance : '';
+  if (!principal && !alcance) return null;
+  const nome = [g.tipo, principal && !semDano(g.tipo) ? g.tipoDano : '', alcance].filter(Boolean).join(' · ');
+  return el('div', { className: 'icone-ataque' + (principal ? '' : ' simples'), role: 'img', ariaLabel: nome, title: nome },
+    principal
+      ? el('img', { className: 'principal', src: arquivoIcone(principal), alt: '' })
+      : el('img', { className: 'simbolo', src: arquivoIcone(TIPOS[alcance]), alt: '' }),
+    principal && alcance ? el('img', { className: 'alcance', src: arquivoIcone(TIPOS[alcance]), alt: '' }) : null);
 }
 
 /* ---------- Habilidades ---------- */
@@ -1859,7 +1878,7 @@ function listaCustos(custos, sanidade) {
 }
 
 const resumoGolpe = (g) =>
-  [g.tipo, g.dano].filter(Boolean).join(' · ');
+  [g.tipo, g.alcance, g.dano].filter(Boolean).join(' · ');
 
 const subtituloGolpe = (g) => [
   g.dano && 'Dano ' + g.dano + (g.atributo ? ' + ' + g.atributo : '') + (g.tipoDano ? ' (' + g.tipoDano + ')' : ''),
@@ -1875,7 +1894,7 @@ function rolarGolpe(g, critico) {
   const titulo = g.nome + (critico ? ` (crítico ×${mult})` : ' (dano)');
   const resumo = 'Total: ' + (r.total + bonus) + (g.tipoDano ? ' ' + g.tipoDano : '') + (g.atributo ? ` (inclui ${g.atributo}: ${bonus})` : '');
   mostrarRolagem(titulo, r.dados, -1, resumo);
-  anunciar({ titulo, dados: r.dados, resumo, golpe: { tipo: g.tipo },
+  anunciar({ titulo, dados: r.dados, resumo, golpe: { tipo: g.tipo, tipoDano: g.tipoDano, alcance: g.alcance },
     res: { rot: critico ? 'Crítico' : 'Dano', val: r.total + bonus } });
 }
 
@@ -2118,9 +2137,10 @@ const FORMULARIOS = {
     titulo: 'ataque',
     campos: [
       CAMPO_NOME,
-      { chave: 'tipo', rotulo: 'Tipo', opcoes: Object.keys(TIPOS) },
+      { chave: 'alcance', rotulo: 'Alcance', opcoes: Object.keys(TIPOS) },
+      { chave: 'tipo', rotulo: 'Tipo', opcoes: [['', 'Ataque'], ...TIPOS_ATAQUE] },
       { chave: 'dano', rotulo: 'Dano (ex.: 2d6+3 ou (2d4+3)/2)' },
-      { chave: 'tipoDano', rotulo: 'Tipo de dano (texto livre)' },
+      { chave: 'tipoDano', rotulo: 'Tipo de dano', opcoes: [['', 'Nenhum'], ...TIPOS_DANO] },
       { chave: 'atributo', rotulo: 'Somar atributo ao dano', opcoes: [['', 'Nenhum'], ...ATRIBUTOS] },
       { chave: 'critico', rotulo: 'Crítico (1 a 20)', tipo: 'number', min: 1, max: 20, passo: 1 },
       { chave: 'custo', rotulo: 'Custo (0 a 10, vira estrelas)', tipo: 'number', min: 0, max: 10, passo: 1 },
@@ -2161,6 +2181,13 @@ let edicao = null;
 const iconeMoeda = (i) => el('img', { className: 'moeda-icone', src: `icones/Moeda${i + 1}.webp`, alt: `Moeda ${i + 1}` });
 
 /* Lista editável de moedas; "value" devolve as moedas preenchidas na tela. */
+function selecao(rotulo, opcoes, valor, aoMudar) {
+  const sel = el('select', { ariaLabel: rotulo }, ...opcoes.map(([v, t]) => el('option', { value: v }, t)));
+  sel.value = valor;
+  sel.addEventListener('change', () => aoMudar(sel.value));
+  return sel;
+}
+
 function campoMoedas(rotulo, iniciais, comDano = false) {
   const itens = (iniciais || []).map((m) => ({ ...m }));
   const linhas = el('div', {});
@@ -2175,7 +2202,7 @@ function campoMoedas(rotulo, iniciais, comDano = false) {
         })),
         comDano ? el('div', { className: 'moeda-dano' },
           el('input', { value: m.dano || '', placeholder: 'Dano (ex.: 1d6+2)', maxLength: 80, ariaLabel: `Dano da moeda ${i + 1}`, oninput: (e) => { m.dano = e.target.value; } }),
-          el('input', { value: m.tipoDano || '', placeholder: 'Tipo de dano', maxLength: 40, ariaLabel: `Tipo de dano da moeda ${i + 1}`, oninput: (e) => { m.tipoDano = e.target.value; } })) : null),
+          selecao(`Tipo de dano da moeda ${i + 1}`, [['', 'Tipo de dano'], ...TIPOS_DANO], m.tipoDano || '', (v) => { m.tipoDano = v; })) : null),
       el('button', {
         type: 'button', className: 'perigo', ariaLabel: `Remover moeda ${i + 1}`,
         onclick: () => { itens.splice(i, 1); desenhar(); },
@@ -2537,8 +2564,13 @@ function abrirModal(tipo, original = null, { destino = null, base = null, alvo =
 
   if (tipo === 'ataques' || tipo === 'variantes') {
     const previa = el('div', { className: 'previa' });
-    const desenhar = () => previa.replaceChildren(iconeAtaque({ tipo: controles.tipo.value }));
-    controles.tipo.addEventListener('change', desenhar);
+    const desenhar = () => {
+      const bloqueado = semDano(controles.tipo.value);
+      if (bloqueado) controles.tipoDano.value = '';
+      controles.tipoDano.disabled = bloqueado; // Guarda e Esquiva não têm tipo de dano
+      previa.replaceChildren(iconeAtaque({ tipo: controles.tipo.value, tipoDano: controles.tipoDano.value, alcance: controles.alcance.value }) || '');
+    };
+    for (const c of ['alcance', 'tipo', 'tipoDano']) controles[c].addEventListener('change', desenhar);
     desenhar();
     $('#modalCampos').prepend(previa);
   }
@@ -2576,6 +2608,7 @@ $('#modalForm').addEventListener('submit', (evento) => {
   const config = FORMULARIOS[tipo];
   const dados = {};
   config.campos.filter((c) => c.tipo !== 'imagem').forEach((c) => { dados[c.chave] = controles[c.chave].value; });
+  if ('tipoDano' in dados && semDano(dados.tipo)) dados.tipoDano = '';
   if (tipo === 'itens') {
     if (!FUNCOES_COM_MEMBRO.includes(dados.funcao)) dados.membro = '';
     if (!FUNCOES_EQUIPAVEIS.includes(dados.funcao)) dados.equipado = false;
@@ -3454,7 +3487,7 @@ function montarOverlay(combate) {
     const cartas = f.mao.cartas.filter(Boolean);
     const ataquesDa = (n) => [ataqueDaCarta(f, n)].filter((a) => a && permitido(a));
     saida.mao = cartas.map((n) => (maoVisivel
-      ? { n, ataques: ataquesDa(n).map((a) => ({ nome: a.nome, tipo: a.tipo, custo: a.custo || 0 })) }
+      ? { n, ataques: ataquesDa(n).map((a) => ({ nome: a.nome, tipo: a.tipo, tipoDano: a.tipoDano, alcance: a.alcance, custo: a.custo || 0 })) }
       : { n: '?', ataques: [] }));
     if (maoVisivel) {
       const vistos = new Set();
@@ -3464,7 +3497,7 @@ function montarOverlay(combate) {
           if (vistos.has(a.id)) continue;
           vistos.add(a.id);
           saida.amostras.push({
-            nome: limparTexto(a.nome, 40), tipo: a.tipo, custo: a.custo || 0,
+            nome: limparTexto(a.nome, 40), tipo: a.tipo, tipoDano: a.tipoDano, alcance: a.alcance, custo: a.custo || 0,
             descricao: String(a.descricao || '').trim().slice(0, 350),
             moedas: a.moedas.slice(0, 5).map((c) => String(c.descricao || '').trim().slice(0, 200)),
           });

@@ -303,3 +303,6 @@ body.trocando { --atraso: .5s; }
 .carta .golpe .custo { margin: 0; display: flex; justify-content: center; }
 .carta .golpe .custo img { width: .8rem; height: .8rem; }
 #amostra .cab { flex-wrap: wrap; }
+
+.icone-ataque .principal { inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.icone-ataque .alcance { width: 38%; height: 38%; right: -6%; top: -6%; padding: 3%; box-sizing: border-box; object-fit: contain; background: #0b0a09ee; border: .06rem solid #8d7753; border-radius: 50%; }
