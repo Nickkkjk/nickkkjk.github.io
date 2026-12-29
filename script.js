@@ -1173,10 +1173,66 @@ function rolarPericia(p) {
     res: { rot: p.nome || 'Perícia', val: valor + totalFixo(p) } });
 }
 
-/* Aceita fórmulas como "2d6+3" ou "1d8 + 1d4 - 1". Retorna null se inválida. */
+/* Fórmulas com operações: "(2d4+3)/2", "2d6*2+1", "1d8 + 1d4 - 1". Aceita + - * / (ou x, ×, ÷) e parênteses.
+   A divisão é feita com decimais e o total final é arredondado para baixo (em direção ao zero).
+   No crítico, dados e valores de fórmulas só com + e - são multiplicados um a um; em fórmulas com * / ou
+   parênteses o total é multiplicado. Retorna null se a fórmula for inválida. */
+function rolarExpressao(limpa, mult) {
+  if (limpa.length > 100) return null;
+  const fichas = limpa.match(/\d*d\d+|\d+(?:\.\d+)?|[()+\-*\/]/g);
+  if (!fichas || fichas.join('') !== limpa) return null;
+  const dados = [];
+  let i = 0;
+  let falhou = false;
+  const unario = () => {
+    const t = fichas[i];
+    if (t === '-') { i++; return -unario(); }
+    if (t === '+') { i++; return unario(); }
+    if (t === '(') {
+      i++;
+      const v = soma();
+      if (fichas[i] !== ')') { falhou = true; return 0; }
+      i++;
+      return v;
+    }
+    if (t === undefined || /^[)*\/]$/.test(t)) { falhou = true; return 0; }
+    i++;
+    if (t.includes('d')) {
+      const [q, l] = t.split('d').map((n, k) => (k === 0 && n === '' ? 1 : Number(n)));
+      if (q > 100 || l < 1 || dados.length + q > 500) { falhou = true; return 0; }
+      let v = 0;
+      for (let k = 0; k < q; k++) { const r = rolar(l); dados.push(r); v += r; }
+      return v;
+    }
+    return Number(t);
+  };
+  const produto = () => {
+    let v = unario();
+    while (!falhou && (fichas[i] === '*' || fichas[i] === '/')) {
+      const op = fichas[i++];
+      const d = unario();
+      if (op === '/' && d === 0) { falhou = true; return 0; }
+      v = op === '*' ? v * d : v / d;
+    }
+    return v;
+  };
+  function soma() {
+    let v = produto();
+    while (!falhou && (fichas[i] === '+' || fichas[i] === '-')) {
+      const op = fichas[i++];
+      const d = produto();
+      v = op === '+' ? v + d : v - d;
+    }
+    return v;
+  }
+  const total = soma();
+  if (falhou || i !== fichas.length || !Number.isFinite(total)) return null;
+  return { dados, total: Math.trunc(total * mult) };
+}
+
 function rolarDano(formula, mult = 1) {
-  const limpa = formula.replace(/\s+/g, '').toLowerCase();
-  if (!/^[+-]?(\d*d\d+|\d+)([+-](\d*d\d+|\d+))*$/.test(limpa)) return null;
+  const limpa = formula.replace(/\s+/g, '').toLowerCase().replace(/[×x]/g, '*').replace(/÷/g, '/').replace(/,/g, '.');
+  if (!/^[+-]?(\d*d\d+|\d+)([+-](\d*d\d+|\d+))*$/.test(limpa)) return rolarExpressao(limpa, mult);
   const dados = [];
   let total = 0;
   for (const termo of limpa.match(/[+-]?[^+-]+/g)) {
@@ -1774,7 +1830,7 @@ const textoDanoMoeda = (m) => (m.dano ? 'Dano ' + m.dano + (m.tipoDano ? ' (' + 
 function rolarDanoMoeda(nome, m, i) {
   const r = rolarDano(m.dano, 1);
   const titulo = `${nome} · Moeda ${i + 1} (dano)`;
-  if (!r) { mostrarRolagem(titulo, [], -1, 'Fórmula inválida. Use algo como 2d6+3.'); return; }
+  if (!r) { mostrarRolagem(titulo, [], -1, 'Fórmula inválida. Use algo como 2d6+3 ou (2d4+3)/2.'); return; }
   const resumo = 'Total: ' + r.total + (m.tipoDano ? ' ' + m.tipoDano : '');
   mostrarRolagem(titulo, r.dados, -1, resumo);
   anunciar({ titulo, dados: r.dados, resumo, res: { rot: 'Dano', val: r.total } });
@@ -1814,7 +1870,7 @@ const subtituloGolpe = (g) => [
 function rolarGolpe(g, critico) {
   const mult = critico ? Number(g.multiplicador) : 1;
   const r = rolarDano(g.dano, mult);
-  if (!r) { mostrarRolagem(g.nome, [], -1, 'Fórmula inválida. Use algo como 2d6+3.'); return; }
+  if (!r) { mostrarRolagem(g.nome, [], -1, 'Fórmula inválida. Use algo como 2d6+3 ou (2d4+3)/2.'); return; }
   const bonus = g.atributo ? Math.round((ficha.atributos[g.atributo] || 0) * mult) : 0;
   const titulo = g.nome + (critico ? ` (crítico ×${mult})` : ' (dano)');
   const resumo = 'Total: ' + (r.total + bonus) + (g.tipoDano ? ' ' + g.tipoDano : '') + (g.atributo ? ` (inclui ${g.atributo}: ${bonus})` : '');
@@ -2063,7 +2119,7 @@ const FORMULARIOS = {
     campos: [
       CAMPO_NOME,
       { chave: 'tipo', rotulo: 'Tipo', opcoes: Object.keys(TIPOS) },
-      { chave: 'dano', rotulo: 'Dano (ex.: 2d6+3)' },
+      { chave: 'dano', rotulo: 'Dano (ex.: 2d6+3 ou (2d4+3)/2)' },
       { chave: 'tipoDano', rotulo: 'Tipo de dano (texto livre)' },
       { chave: 'atributo', rotulo: 'Somar atributo ao dano', opcoes: [['', 'Nenhum'], ...ATRIBUTOS] },
       { chave: 'critico', rotulo: 'Crítico (1 a 20)', tipo: 'number', min: 1, max: 20, passo: 1 },
@@ -2073,9 +2129,9 @@ const FORMULARIOS = {
       { chave: 'moedas', rotulo: 'Moedas', tipo: 'moedas', dano: true },
     ],
     validar(dados) {
-      if (dados.dano.trim() && !rolarDano(dados.dano)) return 'Dano inválido. Use algo como 2d6+3.';
+      if (dados.dano.trim() && !rolarDano(dados.dano)) return 'Dano inválido. Use algo como 2d6+3 ou (2d4+3)/2.';
       const ruim = dados.moedas.findIndex((m) => String(m.dano || '').trim() && !rolarDano(m.dano));
-      if (ruim >= 0) return `Dano inválido na moeda ${ruim + 1}. Use algo como 2d6+3.`;
+      if (ruim >= 0) return `Dano inválido na moeda ${ruim + 1}. Use algo como 2d6+3 ou (2d4+3)/2.`;
       const c = String(dados.critico).trim();
       if (c !== '' && (!Number.isInteger(Number(c)) || Number(c) < 1 || Number(c) > 20)) return 'O crítico deve ser um número inteiro de 1 a 20.';
       const cu = String(dados.custo).trim();
