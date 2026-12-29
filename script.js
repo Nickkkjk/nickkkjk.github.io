@@ -388,6 +388,8 @@ const criticoValido = (v) => (String(v ?? '').trim() === '' || !Number.isFinite(
 const multiplicadorValido = (v) => (String(v ?? '').trim() === '' || !Number.isFinite(Number(v))
   ? '' : Math.max(0, Math.round(Number(v) * 100) / 100));
 
+const custoValido = (v) => (String(v ?? '').trim() === '' || !Number.isFinite(Number(v)) ? '' : limitar(Math.trunc(Number(v)), 0, 10));
+
 /* Campos comuns a um ataque e às suas variantes. */
 function golpe(a) {
   return {
@@ -399,6 +401,7 @@ function golpe(a) {
     atributo: ATRIBUTOS.includes(ATRIBUTO_ANTIGO[a.atributo] || a.atributo) ? (ATRIBUTO_ANTIGO[a.atributo] || a.atributo) : '',
     critico: criticoValido(a.critico),
     multiplicador: multiplicadorValido(a.multiplicador),
+    custo: custoValido(a.custo),
     tipo: Object.hasOwn(TIPOS, a.tipo) ? a.tipo : '',
     moedas: normalizarMoedas(a.moedas),
   };
@@ -1627,6 +1630,14 @@ function seloRisco(classe) {
   return el('img', { className: 'selo', src: RISCOS.includes(classe) ? iconeRisco(classe) : `ui/Risk_${classe}.webp`, alt: classe, title: classe });
 }
 
+/* Custo do ataque: uma estrela para cada ponto. */
+function estrelas(custo) {
+  const n = Number(custo);
+  if (!(n > 0)) return null;
+  return el('span', { className: 'custo', role: 'img', ariaLabel: 'Custo ' + n, title: 'Custo ' + n },
+    ...Array.from({ length: Math.min(10, n) }, () => el('img', { src: 'ui/Star_UI.webp', alt: '' })));
+}
+
 /* Ícone do tipo de ataque. */
 function iconeAtaque({ tipo }) {
   if (!tipo || !TIPOS[tipo]) return null;
@@ -1643,7 +1654,7 @@ const abertos = new Set(); // cartões expandidos (tudo começa minimizado)
 function cartao(tipo, item, { etiqueta, extra = [], corpo, classe = '', icone = null, selo = null, rodape = null, leitura = false, marca = null }) {
   const chave = tipo + ':' + item.id;
   const nome = el('div', { className: 'nome-cartao' },
-    el('strong', {}, item.nome),
+    el('div', { className: 'linha-titulo' }, el('strong', {}, item.nome), estrelas(item.custo)),
     etiqueta ? el('span', { className: 'etiqueta' }, etiqueta) : null);
   if (leitura) {
     return el('article', { className: 'cartao ' + classe },
@@ -1828,7 +1839,7 @@ function blocoVariante(ataque, v) {
   return el('div', { className: 'variante' },
     el('div', { className: 'cabecalho' },
       el('div', { className: 'titulo' }, iconeAtaque(v),
-        el('div', { className: 'nome-cartao' }, el('strong', {}, v.nome),
+        el('div', { className: 'nome-cartao' }, el('div', { className: 'linha-titulo' }, el('strong', {}, v.nome), estrelas(v.custo)),
           subtituloGolpe(v) ? el('span', { className: 'etiqueta' }, subtituloGolpe(v)) : null)),
       el('div', { className: 'acoes' },
         ...botoesDano(v),
@@ -2056,6 +2067,7 @@ const FORMULARIOS = {
       { chave: 'tipoDano', rotulo: 'Tipo de dano (texto livre)' },
       { chave: 'atributo', rotulo: 'Somar atributo ao dano', opcoes: [['', 'Nenhum'], ...ATRIBUTOS] },
       { chave: 'critico', rotulo: 'Crítico (1 a 20)', tipo: 'number', min: 1, max: 20, passo: 1 },
+      { chave: 'custo', rotulo: 'Custo (0 a 10, vira estrelas)', tipo: 'number', min: 0, max: 10, passo: 1 },
       { chave: 'multiplicador', rotulo: 'Multiplicador', tipo: 'number', min: 0, passo: 'any' },
       CAMPO_DESCRICAO,
       { chave: 'moedas', rotulo: 'Moedas', tipo: 'moedas', dano: true },
@@ -2066,6 +2078,8 @@ const FORMULARIOS = {
       if (ruim >= 0) return `Dano inválido na moeda ${ruim + 1}. Use algo como 2d6+3.`;
       const c = String(dados.critico).trim();
       if (c !== '' && (!Number.isInteger(Number(c)) || Number(c) < 1 || Number(c) > 20)) return 'O crítico deve ser um número inteiro de 1 a 20.';
+      const cu = String(dados.custo).trim();
+      if (cu !== '' && (!Number.isInteger(Number(cu)) || Number(cu) < 0 || Number(cu) > 10)) return 'O custo deve ser um número inteiro de 0 a 10.';
       const m = String(dados.multiplicador).trim();
       if (m !== '' && (!Number.isFinite(Number(m)) || Number(m) < 0)) return 'Multiplicador inválido.';
       return '';
@@ -2519,6 +2533,7 @@ $('#modalForm').addEventListener('submit', (evento) => {
 
   if ('critico' in dados) dados.critico = criticoValido(dados.critico);
   if ('multiplicador' in dados) dados.multiplicador = multiplicadorValido(dados.multiplicador);
+  if ('custo' in dados) dados.custo = custoValido(dados.custo);
   if (tipo === 'ids') dados.raridade = limitar(Math.trunc(numero(dados.raridade, 1)), 1, 3);
   if ('peso' in dados) dados.peso = Math.max(0, numero(dados.peso));
   if ('custoSanidade' in dados) dados.custoSanidade = Math.max(0, Math.trunc(numero(dados.custoSanidade)));
@@ -3383,7 +3398,7 @@ function montarOverlay(combate) {
     const cartas = f.mao.cartas.filter(Boolean);
     const ataquesDa = (n) => [ataqueDaCarta(f, n)].filter((a) => a && permitido(a));
     saida.mao = cartas.map((n) => (maoVisivel
-      ? { n, ataques: ataquesDa(n).map((a) => ({ nome: a.nome, tipo: a.tipo })) }
+      ? { n, ataques: ataquesDa(n).map((a) => ({ nome: a.nome, tipo: a.tipo, custo: a.custo || 0 })) }
       : { n: '?', ataques: [] }));
     if (maoVisivel) {
       const vistos = new Set();
@@ -3393,7 +3408,7 @@ function montarOverlay(combate) {
           if (vistos.has(a.id)) continue;
           vistos.add(a.id);
           saida.amostras.push({
-            nome: limparTexto(a.nome, 40), tipo: a.tipo,
+            nome: limparTexto(a.nome, 40), tipo: a.tipo, custo: a.custo || 0,
             descricao: String(a.descricao || '').trim().slice(0, 350),
             moedas: a.moedas.slice(0, 5).map((c) => String(c.descricao || '').trim().slice(0, 200)),
           });

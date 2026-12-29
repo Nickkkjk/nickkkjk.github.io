@@ -1461,3 +1461,8 @@ dialog.dlg-distrito::backdrop { background: #000a; }
 /* Seis atributos: duas fileiras de três */
 .atributos .quadro, .atributos .quadro:nth-child(4) { grid-column: span 2; }
 .atributos .quadro span { font-size: .62rem; letter-spacing: 0; }
+
+/* Custo dos ataques: estrelas ao lado do nome */
+.linha-titulo { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+.custo { display: inline-flex; gap: 2px; align-items: center; }
+.custo img { width: 16px; height: 16px; object-fit: contain; filter: drop-shadow(0 0 3px #dcbb7d88); }

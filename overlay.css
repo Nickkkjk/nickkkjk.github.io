@@ -297,3 +297,9 @@ body.trocando { --atraso: .5s; }
 #jogadores { animation: entra-esq .75s cubic-bezier(.2, .9, .25, 1) both; animation-delay: var(--atraso); }
 #resumo { animation: entra-dir .75s cubic-bezier(.2, .9, .25, 1) both; animation-delay: calc(var(--atraso) + .1s); }
 #palco { animation: palco-entra .9s ease-out both; animation-delay: calc(var(--atraso) + .1s); }
+
+.custo { display: inline-flex; gap: .1rem; align-items: center; margin-left: .4rem; vertical-align: middle; }
+.custo img { width: 1.1rem; height: 1.1rem; object-fit: contain; filter: drop-shadow(0 0 .3rem #dcbb7d99); }
+.carta .golpe .custo { margin: 0; display: flex; justify-content: center; }
+.carta .golpe .custo img { width: .8rem; height: .8rem; }
+#amostra .cab { flex-wrap: wrap; }

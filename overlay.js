@@ -157,10 +157,16 @@ async function carregarEfeitos() {
 }
 
 /* Amostra dos ataques da mão: um por vez; só a moeda muda enquanto o ataque continua na tela. */
+const custoDe = (v) => (Number.isInteger(Number(v)) ? Math.max(0, Math.min(10, Number(v))) : 0);
+function estrelas(custo) {
+  const n = custoDe(custo);
+  return n ? el('span', { className: 'custo' }, ...Array.from({ length: n }, () => el('img', { src: 'ui/Star_UI.webp', alt: '' }))) : null;
+}
+
 let amostraJson = '', cicloAmostra = 0;
 function atualizarAmostras(entrada) {
   const lista = (Array.isArray(entrada) ? entrada : []).slice(0, 8).filter((a) => a && typeof a === 'object').map((a) => ({
-    nome: texto(a.nome, 40), tipo: a.tipo, descricao: texto(a.descricao, 350),
+    nome: texto(a.nome, 40), tipo: a.tipo, custo: custoDe(a.custo), descricao: texto(a.descricao, 350),
     moedas: (Array.isArray(a.moedas) ? a.moedas : []).slice(0, 5).map((c) => texto(c, 200)),
   }));
   const json = JSON.stringify(lista);
@@ -178,7 +184,7 @@ function atualizarAmostras(entrada) {
       mostrado = indice;
       linha = a.moedas.length ? el('div', { className: 'moeda-atual' }, el('img', { alt: '' }), el('span', {})) : null;
       caixa.replaceChildren(...[
-        el('div', { className: 'cab' }, iconeAtaque(a), el('strong', {}, a.nome)),
+        el('div', { className: 'cab' }, iconeAtaque(a), el('strong', {}, a.nome), estrelas(a.custo)),
         a.descricao ? el('p', {}, ...formatar(a.descricao)) : null,
         linha,
       ].filter(Boolean));
@@ -308,7 +314,7 @@ function desenhar(d) {
         return el('div', { className: 'carta h' + (oculta ? '0 oculta' : '1') },
           el('small', {}, 'Carta'), el('strong', {}, oculta ? '???' : n),
           ...(Array.isArray(c.ataques) ? c.ataques.slice(0, 3) : []).map((a) =>
-            el('div', { className: 'golpe' }, iconeAtaque(a || {}), el('span', {}, texto(a?.nome, 30)))));
+            el('div', { className: 'golpe' }, iconeAtaque(a || {}), el('span', {}, texto(a?.nome, 30), estrelas(a?.custo)))));
       })));
   }
 
