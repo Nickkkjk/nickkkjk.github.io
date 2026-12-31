@@ -92,19 +92,6 @@ descricao: Limite de PE dobrado. Perca 1 desse efeito todo fim de rodada.
 contador: 99
 potencia: não
 
-[Prego]
-icone: efeitosicons/prego.png
-descricao: [Sangrar] Único.
-Ganhe contador de [Sangrar] equivalente ao contador desse efeito no começo do turno. Reduza o contador desse efeito pela metade no fim do turno.
-contador: 99
-potencia: não
-
-[Shin (心)]
-icone: efeitosicons/shin.png
-descricao: Efeito varia conforme o usuário
-contador: não
-potencia: não
-
 [Bloodfeast]
 icone: efeitosicons/bloodfeast.png
 descricao: Valor disponível para ser consumido por personagens. Utilizado por certas habilidades
@@ -164,32 +151,6 @@ Ataques aplicam 3/4/4 de [Sangrar], Ataques ganham 2/2/3 no acerto
 (Varia conforme a melhoria I/II/III)
 contador: 30
 potencia: nao
-
-[Brilho Seduzente]
-icone: efeitosicons/brilhoseduzente.png
-descricao: Utilizado por certas habilidades. Faz você se mover até 'Pássaro Observador'. Após chegar no departamento que ele está, paralise até o fim do efeito.
-contador: não
-potencia: não
-
-[Olhar Carmesim]
-icone: efeitosicons/olharcarmesim.png
-descricao: [Carga] Única.
-Potência Fixa. Aplique +1 de Sangrar com ataques; Se estiver Alerta, aplique +2 ao invés disso. Ao atingir 11+ de contador fique Alerta.
-contador: 20
-potencia: não
-
-[Chama Negra]
-icone: efeitosicons/chamanegra.png
-descricao: [Queima] Única. 
-No fim da rodada, receba (Potência de [Queima] x Contador de [Chama Negra]) de dano de orgulho e perca esse efeito. Caso não tenha [Queima], receba [Queima] equivalente a [Chama Negra] e metade de [Chama Negra] como contador de [Queima] e perca esse efeito.
-contador: 7
-potencia: não
-
-[Estigmatizado]
-icone: efeitosicons/stigmatizado.png
-descricao: Quando for atacado pelo Der Fluchschütze, ele recebe +2 no acerto e +1 dado de dano base do mesmo tipo. Expira ao ser atacado pelo Der Fluchschütze.
-contador: 20
-potencia: não
 
 [Rosa de Sangue]
 icone: efeitosicons/rosadesangue.png
