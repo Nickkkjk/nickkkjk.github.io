@@ -17,10 +17,10 @@ const estadoRes = (v) => (v >= 2 ? 'fatal' : v <= 0.5 ? 'ineficaz' : 'normal');
 const textoRes = (v) => String(v).replace('.', ',');
 const ROTULO_RES = { normal: 'Normal', fatal: 'Fatal', ineficaz: 'Ineficaz' };
 const ARQUIVO_RES = { normal: 'Normal', fatal: 'Fatal', ineficaz: 'Ineffective' };
-const EMOCAO_PARTES = 4; // a 4ª parte (ciano) é a última; mais um ponto sobe o nível e zera
-const BARRAS = [['vida', 'Vida'], ['sanidade', 'Sanidade']];
-const SANIDADE_MIN = -45; // a Sanidade é um valor fixo entre -45 e 45 (não tem fórmula nem máximo editável)
-const SANIDADE_MAX = 45;
+/* Emoção: Nível 0 a 5. Subir do nível N para o N+1 custa 5 × (N+1) pontos (5, 10, 15, 20, 25). */
+const EMOCAO_NIVEL_MAX = 5;
+const emocaoNecessaria = (nivel) => 5 * (limitar(nivel, 0, EMOCAO_NIVEL_MAX) + 1);
+const BARRAS = [['vida', 'Vida'], ['postura', 'Postura']];
 const CLASSES_EGO = ['Base', 'Zayin', 'Teth', 'He', 'Waw', 'Aleph'];
 const CLASSES_PRESENTE = ['Zayin', 'Teth', 'He', 'Waw', 'Aleph', 'Especial'];
 const GENEROS = ['Masculino', 'Feminino', 'Outro'];
@@ -52,11 +52,11 @@ function atributoDaPericia(p) {
 const MOEDAS_MAXIMAS = 10;
 // Informações que podem ser mostradas ou ocultadas em combate.
 const CAMPOS_COMBATE = [
-  ['nome', 'Nome'], ['foto', 'Foto'], ['nivel', 'Nível'], ['vida', 'Vida'], ['sanidade', 'Sanidade'],
+  ['nome', 'Nome'], ['foto', 'Foto'], ['nivel', 'Nível'], ['vida', 'Vida'], ['postura', 'Postura e Emoção'],
   ['humanitas', 'Humanitas'], ['atributos', 'Atributos'], ['deslocamento', 'Deslocamento'],
   ['resistencias', 'Resistências e fraquezas'], ['efeitos', 'Efeitos'], ['pericias', 'Perícias'],
   ['habilidades', 'Habilidades'], ['mao', 'Mão de habilidades (overlay)'], ['ataques', 'Ataques (todos)'],
-  ['itens', 'Inventário'], ['panico', 'Tipo de Pânico'], ['risco', 'Nível de Risco'],
+  ['itens', 'Inventário'], ['risco', 'Nível de Risco'],
 ];
 // Criaturas: níveis de risco; não têm inventário, E.G.O.s, presentes, anotações nem raridade.
 const RISCOS = ['Nenhum', 'Boato', 'Mito Urbano', 'Lenda Urbana', 'Praga Urbana', 'Pesadelo Urbano', 'Estrela da Cidade', 'Impuritas Civitatis'];
@@ -68,6 +68,7 @@ const camposCombate = (criatura) => CAMPOS_COMBATE.filter(([c]) => (criatura ? !
 // Fórmulas padrão: máximo no nível 1 (base) e ganho por nível seguinte. Cada ficha pode alterar as suas.
 const FORMULAS = {
   vida: { base: '16+Vigor', nivel: '3+Vigor' },
+  postura: { base: '10+Vigor', nivel: '2' },
 };
 // Nome exibido -> nome usado nos arquivos da pasta icones/
 const AFINIDADES = {
@@ -353,7 +354,6 @@ function maximo(f, chave) {
 /* Atualiza os máximos pelas fórmulas. Quem estava com a barra cheia continua cheio. */
 function recalcular(f) {
   for (const [chave] of BARRAS) {
-    if (chave === 'sanidade') continue;
     const b = f.barras[chave];
     const novo = maximo(f, chave);
     // Quem estava cheio continua cheio; valores acima do máximo (permitidos) são mantidos.
@@ -380,12 +380,6 @@ function normalizarBarra(salva, chave, atributos, nivel) {
   b.max = calculado();
   b.atual = Math.max(0, numero(salva?.atual, b.max)); // pode ultrapassar o máximo
   return b;
-}
-
-/* Sanidade: valor inteiro entre -45 e 45, começando em 0. Fichas antigas (que usavam máximo) voltam a 0. */
-function normalizarSanidade(salva) {
-  const atual = salva?.numerico === true ? limitar(Math.trunc(numero(salva.atual)), SANIDADE_MIN, SANIDADE_MAX) : 0;
-  return { numerico: true, atual, min: SANIDADE_MIN, max: SANIDADE_MAX };
 }
 
 const normalizarMoedas = (v) => lista(v).slice(0, MOEDAS_MAXIMAS)
@@ -419,6 +413,12 @@ function golpe(a) {
   };
 }
 
+function normalizarEmocao(e) {
+  const nivel = limitar(Math.trunc(numero(e?.nivel)), 0, EMOCAO_NIVEL_MAX);
+  const pontos = nivel >= EMOCAO_NIVEL_MAX ? 0 : limitar(Math.trunc(numero(e?.pontos)), 0, emocaoNecessaria(nivel) - 1);
+  return { pontos, nivel };
+}
+
 function normalizarMao(mao) {
   const tamanho = limitar(Math.trunc(numero(mao?.tamanho, 2)), 0, MAO_MAXIMA);
   const cartas = Array.from({ length: tamanho }, (_, i) => {
@@ -438,7 +438,7 @@ function normalizar(f = {}) {
   ATRIBUTOS.forEach((a) => { atributos[a] = numero(f.atributos?.[a] ?? (a === 'Raciocínio' || a === 'Sabedoria' ? f.atributos?.Mental : undefined), 1); });
   const nivel = limitar(Math.trunc(numero(f.nivel, 1)), 1, 999);
   const barras = {};
-  BARRAS.forEach(([chave]) => { barras[chave] = chave === 'sanidade' ? normalizarSanidade(f.barras?.sanidade) : normalizarBarra(f.barras?.[chave], chave, atributos, nivel); });
+  BARRAS.forEach(([chave]) => { barras[chave] = normalizarBarra(f.barras?.[chave], chave, atributos, nivel); });
   const humanitasMax = Math.max(0, numero(f.humanitas?.max, 10));
   // Resistências e fraquezas agora são texto livre; as listas antigas viram linhas de texto.
   const textoLivre = (v) => (Array.isArray(v)
@@ -473,8 +473,9 @@ function normalizar(f = {}) {
     deslocamento: numero(f.deslocamento),
     pontosAcao: Math.max(0, Math.trunc(numero(f.pontosAcao, 4))),
     pontosAcaoAtual: Math.max(0, Math.trunc(numero(f.pontosAcaoAtual, Math.max(0, Math.trunc(numero(f.pontosAcao, 4)))))),
-    emocao: { pontos: limitar(Math.trunc(numero(f.emocao?.pontos)), 0, EMOCAO_PARTES), nivel: Math.max(0, Math.trunc(numero(f.emocao?.nivel))) },
-    resFisicas: Object.fromEntries(Object.keys(RES_FISICAS).map((k) => [k, valorRes(f.resFisicas?.[k])])),
+    emocao: normalizarEmocao(f.emocao),
+    resFisicas: Object.fromEntries(Object.keys(RES_FISICAS).map((k) => [k, valorRes(f.resFisicas?.[k] ?? 1)])),
+    resPostura: Object.fromEntries(Object.keys(RES_FISICAS).map((k) => [k, valorRes(f.resPostura?.[k] ?? 1)])),
     resistencias: textoLivre(f.resistencias),
     fraquezas: textoLivre(f.fraquezas),
     vantagem: limitar(Math.trunc(numero(f.vantagem)), -20, 20),
@@ -505,7 +506,6 @@ function normalizar(f = {}) {
       afinidade: Object.hasOwn(AFINIDADES, e.afinidade) ? e.afinidade : '',
       imagem: idImagem(e.imagem),
       custos: contagemPecados(e.custos),
-      custoSanidade: Math.max(0, Math.trunc(numero(e.custoSanidade))),
       moedas: normalizarMoedas(e.moedas),
       moedasCorrosao: normalizarMoedas(e.moedasCorrosao),
       emCorrosao: e.classe !== 'Base' && CLASSES_EGO.includes(e.classe) && e.emCorrosao === true,
@@ -677,46 +677,6 @@ function campoFormula(chave, rotulo, parte, nome, aoMudar) {
   return rotulado(nome, input);
 }
 
-/* Sanidade: valor entre -45 e 45, sem fórmula; a barra cresce a partir do zero (meio). */
-function barraSanidade(rotulo, emEdicao) {
-  const b = ficha.barras.sanidade;
-  const preenchimento = el('div', { className: 'preenchimento' });
-  const sinal = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
-  const desenhar = () => {
-    const parte = (Math.abs(b.atual) / SANIDADE_MAX) * 50;
-    preenchimento.style.width = parte + '%';
-    preenchimento.style.left = (b.atual >= 0 ? 50 : 50 - parte) + '%';
-    preenchimento.style.background = b.atual >= 0 ? 'var(--sanidade)' : '#9b4dff';
-  };
-  desenhar();
-  let valor = el('span', { className: 'valor-barra' }, sinal(b.atual));
-  if (emEdicao) {
-    valor = el('input', { type: 'number', value: b.atual, min: SANIDADE_MIN, max: SANIDADE_MAX, step: 1, ariaLabel: rotulo + ' atual' });
-    valor.addEventListener('change', () => {
-      b.atual = limitar(Math.trunc(numero(valor.value)), SANIDADE_MIN, SANIDADE_MAX);
-      valor.value = b.atual;
-      desenhar();
-      renderPanico();
-      salvar();
-    });
-  }
-  const passos = [-5, -1, 1, 5].map((d) => el('button', {
-    type: 'button',
-    ariaLabel: `${rotulo} ${d > 0 ? '+' : ''}${d}`,
-    onclick: () => {
-      b.atual = limitar(b.atual + d, SANIDADE_MIN, SANIDADE_MAX);
-      renderBarras();
-      $(`[aria-label="${rotulo} ${d > 0 ? '+' : ''}${d}"]`).focus();
-      salvar();
-    },
-  }, (d > 0 ? '+' : '−') + Math.abs(d)));
-  return el('div', { className: 'barra barra-sanidade' },
-    el('div', { className: 'barra-topo' }, el('strong', {}, rotulo), valor,
-      el('span', { className: 'faixa-sanidade' }, `${SANIDADE_MIN} a ${SANIDADE_MAX}`)),
-    el('div', { className: 'trilho bipolar' }, preenchimento),
-    el('div', { className: 'passos' }, ...passos));
-}
-
 function barra(chave, rotulo, emEdicao) {
   const b = ficha.barras[chave];
   const preenchimento = el('div', { className: 'preenchimento' });
@@ -737,7 +697,6 @@ function barra(chave, rotulo, emEdicao) {
     const atualizar = () => {
       atual.value = b.atual;
       desenhar();
-      renderPanico();
     };
     atual.addEventListener('change', () => {
       b.atual = Math.max(0, numero(atual.value));
@@ -746,8 +705,8 @@ function barra(chave, rotulo, emEdicao) {
     });
     valores = [atual, el('span', { className: 'valor-barra' }, '/ ', maximoTexto), porcentagem];
     const campos = () => [
-      campoFormula(chave, rotulo, 'base', 'Base', atualizar),
-      campoFormula(chave, rotulo, 'nivel', 'Por nível', atualizar),
+      campoFormula(chave, rotulo, 'base', chave === 'postura' ? 'Postura Base' : 'Base', atualizar),
+      campoFormula(chave, rotulo, 'nivel', chave === 'postura' ? 'Por Nível' : 'Por nível', atualizar),
       el('button', {
         type: 'button',
         className: 'automatico',
@@ -792,23 +751,25 @@ function renderTextosLaterais() {
   renderResFisicas();
 }
 
-/* Resistências físicas: clicar no ícone alterna Normal → Fatal → Ineficaz. */
+/* Resistências físicas e de Postura: o ícone muda conforme o multiplicador (Normal, Fatal ou Ineficaz). */
 function renderResFisicas() {
-  $('#resFisicas').replaceChildren(...Object.entries(RES_FISICAS).map(([chave, [nome, ingles]]) => {
-    const estado = estadoRes(ficha.resFisicas[chave]);
-    const imagem = el('img', { src: `ui/RuinaRes${ingles}Physical${ARQUIVO_RES[estado]}.webp`, alt: '' });
+  const grupo = (destino, campoFicha, tipoIcone, prefixo) => $(destino).replaceChildren(...Object.entries(RES_FISICAS).map(([chave, [nome, ingles]]) => {
+    const arquivo = (e) => `ui/RuinaRes${ingles}${tipoIcone}${ARQUIVO_RES[e]}.webp`;
+    const valores = ficha[campoFicha];
+    const estado = estadoRes(valores[chave]);
+    const imagem = el('img', { src: arquivo(estado), alt: '' });
     const rotulo = el('span', {}, ROTULO_RES[estado]);
-    const campo = el('input', { type: 'text', inputMode: 'decimal', value: textoRes(ficha.resFisicas[chave]), ariaLabel: `Resistência a ${nome}`, title: 'Multiplicador (aceita vírgula). 1 = normal, 2 ou mais = fatal, 0,5 ou menos = ineficaz' });
+    const campo = el('input', { type: 'text', inputMode: 'decimal', value: textoRes(valores[chave]), ariaLabel: `${prefixo} a ${nome}`, title: 'Multiplicador (aceita vírgula). 1 = normal, 2 ou mais = fatal, 0,5 ou menos = ineficaz' });
     const aplicar = (final) => {
       if (campo.value.trim() === '') { if (!final) return; campo.value = '1'; }
       const n = Number(campo.value.replace(',', '.'));
-      if (!Number.isFinite(n)) { if (final) campo.value = textoRes(ficha.resFisicas[chave]); return; }
-      ficha.resFisicas[chave] = valorRes(n);
-      const e = estadoRes(ficha.resFisicas[chave]);
-      imagem.src = `ui/RuinaRes${ingles}Physical${ARQUIVO_RES[e]}.webp`;
+      if (!Number.isFinite(n)) { if (final) campo.value = textoRes(valores[chave]); return; }
+      valores[chave] = valorRes(n);
+      const e = estadoRes(valores[chave]);
+      imagem.src = arquivo(e);
       rotulo.textContent = ROTULO_RES[e];
       cartao.className = 'res-fisica ' + e;
-      if (final) campo.value = textoRes(ficha.resFisicas[chave]);
+      if (final) campo.value = textoRes(valores[chave]);
       salvar();
     };
     campo.addEventListener('input', () => aplicar(false));
@@ -816,6 +777,8 @@ function renderResFisicas() {
     const cartao = el('div', { className: 'res-fisica ' + estado }, imagem, el('strong', {}, nome), campo, rotulo);
     return cartao;
   }));
+  grupo('#resFisicas', 'resFisicas', 'Physical', 'Resistência');
+  grupo('#resPostura', 'resPostura', 'Stagger', 'Resistência de Postura');
 }
 
 function atualizarPalco() {} // o anel de Vida/Sanidade foi removido do Status
@@ -828,9 +791,10 @@ document.querySelectorAll('[data-lat]').forEach((b) => b.addEventListener('click
 function mudarEmocao(delta) {
   const e = ficha.emocao;
   e.pontos += delta;
-  if (e.pontos > EMOCAO_PARTES) { e.nivel += 1; e.pontos = 0; }
-  else if (e.pontos < 0) {
-    if (e.nivel > 0) { e.nivel -= 1; e.pontos = EMOCAO_PARTES; } else e.pontos = 0;
+  if (e.pontos >= emocaoNecessaria(e.nivel)) {
+    if (e.nivel < EMOCAO_NIVEL_MAX) { e.nivel += 1; e.pontos = 0; } else e.pontos = 0; // nível máximo: nada a acumular
+  } else if (e.pontos < 0) {
+    if (e.nivel > 0) { e.nivel -= 1; e.pontos = emocaoNecessaria(e.nivel) - 1; } else e.pontos = 0;
   }
   renderEmocao();
   salvar();
@@ -838,65 +802,34 @@ function mudarEmocao(delta) {
 
 function renderEmocao() {
   const e = ficha.emocao;
-  const nivel = el('input', { type: 'number', min: 0, step: 1, value: e.nivel, ariaLabel: 'Nível de Emoção' });
-  nivel.addEventListener('change', () => { ficha.emocao.nivel = Math.max(0, Math.trunc(numero(nivel.value))); nivel.value = ficha.emocao.nivel; salvar(); });
+  const nivel = el('input', { type: 'number', min: 0, max: EMOCAO_NIVEL_MAX, step: 1, value: e.nivel, ariaLabel: 'Nível de Emoção' });
+  nivel.addEventListener('change', () => { ficha.emocao = normalizarEmocao({ nivel: nivel.value, pontos: ficha.emocao.pontos }); renderEmocao(); salvar(); });
+  const maximo = e.nivel >= EMOCAO_NIVEL_MAX;
+  const necessarios = emocaoNecessaria(e.nivel);
+  const partes = Math.max(0, necessarios - 1); // com todas cheias, mais um ponto sobe o nível
+  const faixa = el('div', { className: 'emocao-partes', role: 'img', ariaLabel: maximo ? 'Emoção no nível máximo' : `Emoção ${e.pontos} de ${necessarios}` },
+    ...(maximo ? [] : Array.from({ length: partes }, (_, i) => el('i', { className: (i < e.pontos ? 'cheia' : '') + (i === partes - 1 ? ' ultima' : '') }))));
+  faixa.style.gridTemplateColumns = `repeat(${Math.min(partes, 12) || 1}, 1fr)`;
   $('#emocao').replaceChildren(
     el('div', { className: 'emocao-cab' },
       el('strong', {}, 'Emoção'),
-      el('label', { className: 'emocao-nivel' }, 'Nível de Emoção', nivel)),
-    el('div', { className: 'emocao-partes', role: 'img', ariaLabel: `Emoção ${e.pontos} de ${EMOCAO_PARTES}` },
-      ...Array.from({ length: EMOCAO_PARTES }, (_, i) => el('i', { className: (i < e.pontos ? 'cheia' : '') + (i === EMOCAO_PARTES - 1 ? ' ultima' : '') }))),
+      el('label', { className: 'emocao-nivel' }, `Nível (máx. ${EMOCAO_NIVEL_MAX})`, nivel)),
+    maximo ? el('p', { className: 'dica' }, 'Nível máximo de Emoção.') : faixa,
+    el('p', { className: 'dica' }, maximo ? '' : `${e.pontos} / ${necessarios} pontos para o nível ${e.nivel + 1}`),
     el('div', { className: 'emocao-botoes' },
       el('button', { type: 'button', onclick: () => mudarEmocao(-1) }, '−1'),
-      el('button', { type: 'button', onclick: () => mudarEmocao(1) }, '+1')));
+      el('button', { type: 'button', disabled: maximo, onclick: () => mudarEmocao(1) }, '+1')));
 }
 
 function renderBarras() {
   const emEdicao = editando.has('status');
   const dica = emEdicao
-    ? [el('p', { className: 'dica' }, `As fórmulas da Vida aceitam números, + - * / ( ) e: ${ATRIBUTOS.join(', ')}. A Sanidade é fixa, de ${SANIDADE_MIN} a ${SANIDADE_MAX}.`)]
+    ? [el('p', { className: 'dica' }, `As fórmulas da Vida e da Postura aceitam números, + - * / ( ) e: ${ATRIBUTOS.join(', ')}.`)]
     : [];
-  $('#barras').replaceChildren(...dica, ...BARRAS.map(([chave, rotulo]) => (chave === 'sanidade' ? barraSanidade(rotulo, emEdicao) : barra(chave, rotulo, emEdicao))));
-  renderPanico();
+  $('#barras').replaceChildren(...dica, ...BARRAS.map(([chave, rotulo]) => barra(chave, rotulo, emEdicao)));
   atualizarPalco();
   renderEmocao();
   renderRetrato();
-}
-
-/* Moral baixa: Sanidade negativa. Pânico: Sanidade no mínimo (-45). */
-function estadoSanidade({ atual }) {
-  if (atual <= SANIDADE_MIN) return 'panico';
-  return atual < 0 ? 'moral' : '';
-}
-
-function renderPanico() {
-  const { panico } = ficha;
-  const situacao = estadoSanidade(ficha.barras.sanidade);
-  const selo = situacao === 'panico' ? 'Pânico!' : situacao === 'moral' ? 'Moral baixa' : 'Estável';
-  const partes = [el('div', { className: 'situacao ' + situacao, role: 'status' },
-    el('img', { src: 'ui/Sanity.webp', alt: '' }), selo)];
-  if (editando.has('panico')) {
-    const campo = (chave, rotulo) => {
-      const area = el('textarea', { value: panico[chave], maxLength: 5000, ariaLabel: rotulo });
-      area.addEventListener('input', () => { panico[chave] = area.value; salvar(); });
-      return el('div', { className: 'campo' }, rotulo, editor(area));
-    };
-    partes.push(
-      rotulado('Nome', el('input', {
-        value: panico.nome, maxLength: 80, oninput: (e) => { panico.nome = e.target.value; salvar(); },
-      })),
-      campo('moral', 'Descrição de moral baixa'),
-      campo('panico', 'Descrição de pânico'));
-  } else {
-    const bloco = (chave, titulo) => el('div', { className: 'bloco-panico' + (situacao === chave ? ' ativo ' + chave : '') },
-      el('h3', {}, titulo),
-      el('p', {}, ...(panico[chave] ? formatar(panico[chave]) : ['Sem descrição.'])));
-    partes.push(
-      el('strong', { className: 'nome-panico' }, panico.nome || 'Sem nome'),
-      bloco('moral', 'Moral baixa (Sanidade abaixo de 0)'),
-      bloco('panico', `Pânico (Sanidade ${SANIDADE_MIN})`));
-  }
-  $('#panico').replaceChildren(...partes);
 }
 
 /* A Humanitas pode passar do limite; o perigo sobe um nível a cada limite completo. */
@@ -984,16 +917,16 @@ document.querySelectorAll('[data-editar]').forEach((botao) => {
   });
 });
 
-/* Qual foto mostrar: Machucado (Vida abaixo de 50%), Pouca Sanidade (abaixo de -25) ou os dois.
-   Se a foto do estado não foi enviada, usa a que melhor combina. */
-const LIMITE_POUCA_SANIDADE = -25;
+/* Qual foto mostrar: Machucado (Vida abaixo de 50%), Pouca Postura (abaixo de 50%) ou os dois.
+   Se a foto do estado não foi enviada, usa a que melhor combina. (As chaves "sanidade" são as da época em que a
+   segunda condição era a Sanidade; os arquivos enviados continuam valendo.) */
 function estadoDaFoto() {
-  const { vida, sanidade } = ficha.barras;
+  const { vida, postura } = ficha.barras;
   const machucado = vida.max > 0 && vida.atual < vida.max * 0.5;
-  const pouca = sanidade.atual < LIMITE_POUCA_SANIDADE;
+  const pouca = postura.max > 0 && postura.atual < postura.max * 0.5;
   return machucado && pouca ? 'ambos' : machucado ? 'machucado' : pouca ? 'sanidade' : 'normal';
 }
-const ROTULO_ESTADO_FOTO = { normal: 'Normal', machucado: 'Machucado', sanidade: 'Pouca Sanidade', ambos: 'Machucado e com pouca sanidade' };
+const ROTULO_ESTADO_FOTO = { normal: 'Normal', machucado: 'Machucado', sanidade: 'Pouca Postura', ambos: 'Machucado e com pouca postura' };
 const ORDEM_FOTOS = {
   normal: ['foto', 'fotoSanidade', 'fotoMachucado', 'fotoAmbos'],
   machucado: ['fotoMachucado', 'foto', 'fotoAmbos', 'fotoSanidade'],
@@ -1029,8 +962,8 @@ function molduraFoto(id, dados, origem) {
 const CAMPOS_FOTO = [
   ['foto', 'Foto: Normal'],
   ['fotoMachucado', 'Foto: Machucado (Vida abaixo de 50%)'],
-  ['fotoSanidade', 'Foto: Pouca Sanidade (abaixo de −25)'],
-  ['fotoAmbos', 'Foto: Machucado e com pouca sanidade'],
+  ['fotoSanidade', 'Foto: Pouca Postura (abaixo de 50%)'],
+  ['fotoAmbos', 'Foto: Machucado e com pouca postura'],
 ];
 function abrirPersonalizacao() {
   if (document.body.classList.contains('visitando')) return;
@@ -1050,7 +983,7 @@ function abrirPersonalizacao() {
   $('#modalConfirmar').disabled = false;
   $('#modalExcluir').hidden = true;
   $('#modalCampos').replaceChildren(
-    el('p', { className: 'dica' }, 'A foto muda sozinha conforme a Vida e a Sanidade. Se uma foto não for enviada, o site usa a que melhor combinar. Aceita PNG, JPG, WEBP, GIF e WEBM; com transparência quando o formato permitir. GIF e WEBM são mantidos como enviados (até cerca de 650 KB).'),
+    el('p', { className: 'dica' }, 'A foto muda sozinha conforme a Vida e a Postura. Se uma foto não for enviada, o site usa a que melhor combinar. Aceita PNG, JPG, WEBP, GIF e WEBM; com transparência quando o formato permitir. GIF e WEBM são mantidos como enviados (até cerca de 650 KB).'),
     ...nos,
     el('h3', {}, 'Token'), noToken,
     ...(criatura ? [] : [rotulado('Gênero', genero)]));
@@ -1318,14 +1251,8 @@ function renderPericias() {
   $('#pericias').replaceChildren(...(linhas.length ? linhas : [vazio('Nenhuma perícia adicionada.')]));
 }
 
-/* Parece 50/50, mas a Sanidade pesa: de 5% (-45) a 95% (45), e 50% no zero de chance de cara. */
-function chanceDeCara(sanidade) {
-  const razao = (limitar(sanidade.atual, SANIDADE_MIN, SANIDADE_MAX) - SANIDADE_MIN) / (SANIDADE_MAX - SANIDADE_MIN);
-  return 0.05 + 0.9 * razao;
-}
-
 $('#btnMoeda').addEventListener('click', () => {
-  const cara = Math.random() < chanceDeCara(ficha.barras.sanidade);
+  const cara = Math.random() < 0.5;
   const imagem = $('#moedaImagem');
   const botao = $('#btnMoeda');
   const resultado = $('#moedaResultado');
@@ -1686,7 +1613,6 @@ async function carregarEfeitos() {
     return;
   }
   ['itens', 'habilidades', 'ataques', 'efeitos'].forEach((tipo) => RENDER[tipo]());
-  renderPanico();
   previaNota();
 }
 
@@ -1704,7 +1630,7 @@ function seloRisco(classe) {
 function estrelas(custo) {
   const n = Number(custo);
   if (!(n > 0)) return null;
-  return el('span', { className: 'custo', role: 'img', ariaLabel: 'Custo ' + n, title: 'Custo ' + n },
+  return el('span', { className: 'estrelas', role: 'img', ariaLabel: 'Custo ' + n, title: 'Custo ' + n },
     ...Array.from({ length: Math.min(10, n) }, () => el('img', { src: 'ui/Star_UI.webp', alt: '' })));
 }
 
@@ -1870,14 +1796,12 @@ function listaMoedas(moedas, quem) {
       }, 'Rolar dano') : null)));
 }
 
-function listaCustos(custos, sanidade) {
+function listaCustos(custos) {
   const usados = Object.entries(AFINIDADES).filter(([nome]) => custos[nome] > 0);
-  if (!usados.length && !sanidade) return null;
+  if (!usados.length) return null;
   return el('div', { className: 'custos' }, el('span', {}, 'Custo:'), ...usados.map(([nome, arquivo]) =>
     el('span', { className: 'custo', title: nome },
-      el('img', { src: arquivoIcone('Sin' + arquivo), alt: nome }), '×' + custos[nome])),
-    sanidade ? el('span', { className: 'custo custo-sanidade', title: 'Sanidade' },
-      el('img', { src: 'ui/Sanity.webp', alt: 'Sanidade' }), '×' + sanidade) : null);
+      el('img', { src: arquivoIcone('Sin' + arquivo), alt: nome }), '×' + custos[nome])));
 }
 
 const resumoGolpe = (g) =>
@@ -2140,7 +2064,6 @@ const FORMULARIOS = {
       { chave: 'afinidade', rotulo: 'Afinidade', opcoes: Object.keys(AFINIDADES) },
       { chave: 'imagem', rotulo: 'Imagem de fundo', tipo: 'imagem' },
       { chave: 'custos', rotulo: 'Custo em Recursos de Pecado', tipo: 'custos' },
-      { chave: 'custoSanidade', rotulo: 'Custo de Sanidade', tipo: 'number', padrao: 0 },
       { chave: 'normal', rotulo: 'Variação normal', tipo: 'textarea' },
       { chave: 'moedas', rotulo: 'Moedas (normal)', tipo: 'moedas' },
       { chave: 'corrosao', rotulo: 'Variação corrosão', tipo: 'textarea' },
@@ -2649,7 +2572,6 @@ $('#modalForm').addEventListener('submit', (evento) => {
   if ('custo' in dados) dados.custo = custoValido(dados.custo);
   if (tipo === 'ids') dados.raridade = limitar(Math.trunc(numero(dados.raridade, 1)), 1, 3);
   if ('peso' in dados) dados.peso = Math.max(0, numero(dados.peso));
-  if ('custoSanidade' in dados) dados.custoSanidade = Math.max(0, Math.trunc(numero(dados.custoSanidade)));
   if (tipo === 'egos' && dados.classe === 'Base') {
     dados.corrosao = '';
     dados.moedasCorrosao = [];
@@ -2964,12 +2886,11 @@ window.addEventListener('pagehide', () => { if (temporizador) gravar(); });
 
 /* ---------- Combate ---------- */
 
-/* Largura (%) e texto de uma barra; a Sanidade vai de -45 a 45. */
+/* Largura (%) e texto de uma barra. */
 function larguraBarra(chave, atual, max) {
-  if (chave === 'sanidade') return limitar(((atual - SANIDADE_MIN) / (SANIDADE_MAX - SANIDADE_MIN)) * 100, 0, 100);
   return max ? limitar((atual / max) * 100, 0, 100) : 0;
 }
-const textoBarra = (chave, atual, max) => (chave === 'sanidade' ? (atual > 0 ? '+' : '') + atual : `${atual}/${max}`);
+const textoBarra = (chave, atual, max) => `${atual}/${max}`;
 
 /* Cópia da ficha com apenas o que os outros podem ver. visivel = null mostra tudo.
    O que está oculto nem chega a ser enviado. Anotações nunca são compartilhadas. */
@@ -2983,7 +2904,7 @@ function instantaneo(f, visivel, resumo = false) {
       barras: Object.fromEntries(BARRAS.map(([c]) => [c, { atual: f.barras[c].atual, max: f.barras[c].max }])),
     };
   }
-  const ve = (chave) => !visivel || visivel[chave] === true;
+  const ve = (chave) => !visivel || visivel[chave] === true || (chave === 'postura' && visivel.sanidade === true); // "sanidade": nome antigo da opção
   const dados = { tipo: f.tipo };
   if (f.tipo === 'criatura' && ve('risco')) dados.risco = f.risco;
   if (ve('nome')) dados.nome = f.nome;
@@ -2992,11 +2913,11 @@ function instantaneo(f, visivel, resumo = false) {
   if (ve('nivel')) Object.assign(dados, { nivel: f.nivel, experiencia: f.experiencia });
   if (ve('itens')) dados.ahn = f.ahn;
   dados.barras = Object.fromEntries(BARRAS.filter(([c]) => ve(c))
-    .map(([c]) => [c, { atual: f.barras[c].atual, max: f.barras[c].max, ...(c === 'sanidade' ? { numerico: true } : {}) }]));
-  if (ve('sanidade')) dados.emocao = f.emocao;
+            .map(([c]) => [c, { atual: f.barras[c].atual, max: f.barras[c].max }]));
+  if (ve('postura')) dados.emocao = f.emocao;
   if (ve('deslocamento')) Object.assign(dados, { deslocamento: f.deslocamento, pontosAcao: f.pontosAcao, pontosAcaoAtual: f.pontosAcaoAtual });
-  if (ve('resistencias')) Object.assign(dados, { resistencias: f.resistencias, fraquezas: f.fraquezas, resFisicas: f.resFisicas });
-  for (const chave of ['humanitas', 'atributos', 'efeitos', 'pericias', 'habilidades', 'itens', 'panico']) {
+  if (ve('resistencias')) Object.assign(dados, { resistencias: f.resistencias, fraquezas: f.fraquezas, resFisicas: f.resFisicas, resPostura: f.resPostura });
+  for (const chave of ['humanitas', 'atributos', 'efeitos', 'pericias', 'habilidades', 'itens']) {
     if (ve(chave)) dados[chave] = chave === 'habilidades' ? habilidadesEfetivas(f) : f[chave];
   }
   // Ataques: todos de uma vez ou só os marcados um a um.
@@ -3200,7 +3121,6 @@ function linhaMembro(combate, m, atual) {
       el('div', { className: 'trilho' }, enchimento));
   });
 
-  const situacao = dados.barras?.sanidade ? estadoSanidade(dados.barras.sanidade) : '';
   const foto = el('div', { className: 'foto-membro' }, f.foto ? elementoImagem(f.foto, 'foto', origemDe(m.uid)) : null);
 
   let controles = null;
@@ -3246,7 +3166,6 @@ function linhaMembro(combate, m, atual) {
         ? el('button', { type: 'button', className: 'nome-membro', onclick: () => verMembro(m) }, nome)
         : el('span', { className: 'nome-membro' }, nome),
       dados.tipo === 'criatura' ? el('span', { className: 'etiqueta' }, 'Criatura' + ('risco' in dados ? ' · Risco ' + f.risco : '')) : null,
-      situacao ? el('span', { className: 'etiqueta ' + situacao }, situacao === 'panico' ? 'Pânico' : 'Moral baixa') : null,
       el('div', { className: 'vitais' }, ...vitais)),
     el('div', { className: 'acoes' },
       podeIniciativa && dados.pericias
@@ -3452,9 +3371,9 @@ function pedirMiniatura(m, id) {
 
 /* Foto que combina com a situação (a mesma ordem da ficha). */
 function fotoDoMembro(dados, f) {
-  const { vida, sanidade } = dados.barras || {};
+  const { vida, postura } = dados.barras || {};
   const machucado = !!vida && vida.max > 0 && vida.atual < vida.max * 0.5;
-  const pouca = !!sanidade && sanidade.atual < LIMITE_POUCA_SANIDADE;
+  const pouca = !!postura && postura.max > 0 && postura.atual < postura.max * 0.5;
   const estado = machucado && pouca ? 'ambos' : machucado ? 'machucado' : pouca ? 'sanidade' : 'normal';
   return ORDEM_FOTOS[estado].map((c) => f[c]).find(Boolean) || '';
 }
@@ -3479,7 +3398,7 @@ function montarOverlay(combate) {
     const pode = (c) => !vis || vis[c] === true;
     const barra = (c) => (pode(c) && dados.barras?.[c] ? { a: numero(dados.barras[c].atual), m: numero(dados.barras[c].max) } : null);
     const r = overlayResultados.get(m.id);
-    const emo = pode('sanidade') && dados.emocao ? limitar(Math.trunc(numero(f.emocao.nivel)), 0, 5) : null;
+    const emo = pode('postura') && dados.emocao ? limitar(Math.trunc(numero(f.emocao.nivel)), 0, 5) : null;
     if (emo !== null) emocoes[eq].push(emo);
     const k = chaveMembro(m.id);
     const idFoto = pode('foto') ? fotoDoMembro(dados, f) : '';
@@ -3489,7 +3408,7 @@ function montarOverlay(combate) {
       nome: nomeOverlay(m),
       ini: m.iniciativa,
       tag: m === atual ? 'atual' : m === proximo ? 'proximo' : m === anterior ? 'ultimo' : '',
-      vida: barra('vida'), san: barra('sanidade'), emo,
+      vida: barra('vida'), pos: barra('postura'), emo,
       ...(r && r.rodada === combate.rodada ? { res: { rot: r.rot, val: r.val } } : {}),
     });
   }
@@ -3613,7 +3532,6 @@ function verMembro(m) {
   const secoes = []; // [chave, rótulo, nós]
 
   // Resumo
-  const situacao = dados.barras?.sanidade ? estadoSanidade(dados.barras.sanidade) : '';
   const cabecalho = el('header', { className: 'ficha-cab' },
     f.foto ? molduraFoto(f.foto, undefined, origem) : el('div', { className: 'retrato' }),
     el('div', {},
@@ -3623,8 +3541,7 @@ function verMembro(m) {
         'risco' in dados ? el('span', { className: 'etiqueta' }, 'Risco ', seloRisco(f.risco) || 'Nenhum') : null,
         'nivel' in dados ? el('span', { className: 'etiqueta' }, 'Nível ' + f.nivel) : null,
         'nivel' in dados ? el('span', { className: 'etiqueta' }, 'Experiência ' + f.experiencia) : null,
-        dados.itens && dados.ahn !== undefined && f.tipo !== 'criatura' ? el('span', { className: 'etiqueta' }, 'Ahn ' + f.ahn) : null,
-        situacao ? el('span', { className: 'etiqueta ' + situacao }, situacao === 'panico' ? 'Pânico' : 'Moral baixa') : null)));
+        dados.itens && dados.ahn !== undefined && f.tipo !== 'criatura' ? el('span', { className: 'etiqueta' }, 'Ahn ' + f.ahn) : null)));
 
   const barras = BARRAS.map(([chave, rotulo]) => {
     const b = dados.barras?.[chave];
@@ -3634,8 +3551,8 @@ function verMembro(m) {
     enchimento.style.background = `var(--${chave})`;
     return el('div', { className: 'barra' },
       el('div', { className: 'barra-topo' }, el('strong', {}, rotulo),
-        el('span', { className: 'valor-barra' }, b ? (chave === 'sanidade' ? textoBarra(chave, atual, max) : `${atual} / ${max}`) : '???'),
-        b && chave !== 'sanidade' ? el('span', { className: 'porcentagem' }, (max ? Math.round((atual / max) * 100) : 0) + '%') : null),
+        el('span', { className: 'valor-barra' }, b ? `${atual} / ${max}` : '???'),
+        b ? el('span', { className: 'porcentagem' }, (max ? Math.round((atual / max) * 100) : 0) + '%') : null),
       el('div', { className: 'trilho' }, enchimento));
   });
   const resumo = [cabecalho, ...barras];
@@ -3659,12 +3576,7 @@ function verMembro(m) {
   if ('deslocamento' in dados) resumo.push(el('h3', {}, 'Deslocamento'), el('div', { className: 'grade-defesa' }, ...quadros([['Deslocamento', f.deslocamento], ['Pontos de Ação', f.pontosAcaoAtual != null ? `${f.pontosAcaoAtual} / ${f.pontosAcao}` : f.pontosAcao]])));
   if (dados.resistencias !== undefined) {
     const livre = (t) => (t ? el('p', {}, ...formatar(t)) : el('span', { className: 'dica' }, 'nada'));
-    resumo.push(el('h3', {}, 'Resistências'), ...(f.resFisicas ? [el('p', {}, Object.entries(RES_FISICAS).map(([k, [n]]) => `${n}: ×${textoRes(valorRes(f.resFisicas[k]))}`).join(' · '))] : []), livre(f.resistencias), el('h3', {}, 'Fraquezas'), livre(f.fraquezas));
-  }
-  if (dados.panico) {
-    resumo.push(el('h3', {}, 'Tipo de Pânico'), el('strong', { className: 'nome-panico' }, f.panico.nome || 'Sem nome'),
-      el('div', { className: 'bloco-panico' + (situacao === 'moral' ? ' ativo moral' : '') }, el('h3', {}, 'Moral baixa (< 0)'), el('p', {}, ...formatar(f.panico.moral || 'Sem descrição.'))),
-      el('div', { className: 'bloco-panico' + (situacao === 'panico' ? ' ativo panico' : '') }, el('h3', {}, `Pânico (${SANIDADE_MIN})`), el('p', {}, ...formatar(f.panico.panico || 'Sem descrição.'))));
+    resumo.push(el('h3', {}, 'Resistências'), ...(f.resFisicas ? [el('p', {}, Object.entries(RES_FISICAS).map(([k, [n]]) => `${n}: ×${textoRes(valorRes(f.resFisicas[k]))}`).join(' · '))] : []), ...(f.resPostura && dados.resPostura ? [el('p', {}, 'Postura — ' + Object.entries(RES_FISICAS).map(([k, [n]]) => `${n}: ×${textoRes(valorRes(f.resPostura[k]))}`).join(' · '))] : []), livre(f.resistencias), el('h3', {}, 'Fraquezas'), livre(f.fraquezas));
   }
   secoes.push(['resumo', 'Resumo', resumo]);
 
@@ -3728,9 +3640,9 @@ const gravarPendente = () => { if (temporizador) gravar(); };
 
 /* Tela de carregamento: fica visível por pelo menos um instante. */
 const DICAS = [
-  'A foto do personagem muda sozinha: Machucado (Vida abaixo de 50%), Pouca Sanidade (abaixo de −25) ou os dois. Clique nela para enviar cada uma.',
-  'A Sanidade vai de −45 a 45. Quanto maior, mais chances de a moeda girar cara.',
-  'A barra de Emoção tem 4 partes. Com a 4ª cheia, mais um ponto sobe o Nível de Emoção e zera a barra.',
+  'A foto do personagem muda sozinha: Machucado (Vida abaixo de 50%), Pouca Postura (abaixo de 50%) ou os dois. Clique nela para enviar cada uma.',
+  'A Postura é a barra amarela: edite a Postura Base e o valor Por Nível em Editar. As resistências de Postura ficam na aba Resistências.',
+  'A Emoção vai até o Nível 5. Subir de nível custa 5 pontos no primeiro, 10 no segundo, e assim por diante (+5 a cada nível).',
   'Na aba Ataques, o baralho tem 9 cartas: escolha o ataque de cada posição e sorteie a mão.',
   'Pontos de Ação mostram "atuais / máximos". Os atuais mudam livremente; o máximo só em Editar.',
   'Resistências físicas aceitam vírgula: 1 é normal, 2 ou mais é fatal, 0,5 ou menos é ineficaz.',

@@ -184,7 +184,7 @@ body { margin: 0; overflow: hidden; background: transparent; color: var(--texto)
 .linha-nome .vida-num { font-family: var(--serifa); font-size: 1.9em; line-height: 1; font-weight: 700; color: #ffd9d4; text-shadow: 0 0 .5em #c4161c; }
 .barra { height: .5em; background: #000b; border: .06em solid #4a3d2a; overflow: hidden; }
 .barra.vida .preenchimento { height: 100%; background: linear-gradient(#e0343a, #8d0f14); }
-.barra.sanidade .preenchimento { height: 100%; background: linear-gradient(#52c7ee, #14749a); }
+.barra.postura .preenchimento { height: 100%; background: linear-gradient(#f4d34f, #a8860d); }
 #equipe1 .barra .preenchimento { margin-left: auto; }
 .mini { display: flex; justify-content: space-between; gap: .6em; font-size: .72em; letter-spacing: .08em; text-transform: uppercase; color: var(--fraco); }
 .mini b { color: #ffe3a6; }
@@ -221,8 +221,8 @@ body { margin: 0; overflow: hidden; background: transparent; color: var(--texto)
 .linha-nome .vida-num { font-size: 2.3em; }
 #iniciativa { box-sizing: border-box; }
 .painel .barra.vida { height: .6em; }
-.vida-num { color: #cfeeff; text-shadow: 0 0 .5em #1fa8d8, 0 .08em .3em #000; }
-.linha-nome .vida-num { color: #cfeeff; text-shadow: 0 0 .5em #1fa8d8, 0 .08em .3em #000; }
+.vida-num { color: #fff3b8; text-shadow: 0 0 .5em #e0b61c, 0 .08em .3em #000; }
+.linha-nome .vida-num { color: #fff3b8; text-shadow: 0 0 .5em #e0b61c, 0 .08em .3em #000; }
 
 /* ---------- Animações do combate e transições de cena ---------- */
 body { --atraso: 0s; }
@@ -298,10 +298,10 @@ body.trocando { --atraso: .5s; }
 #resumo { animation: entra-dir .75s cubic-bezier(.2, .9, .25, 1) both; animation-delay: calc(var(--atraso) + .1s); }
 #palco { animation: palco-entra .9s ease-out both; animation-delay: calc(var(--atraso) + .1s); }
 
-.custo { display: inline-flex; gap: .1rem; align-items: center; margin-left: .4rem; vertical-align: middle; }
-.custo img { width: 1.1rem; height: 1.1rem; object-fit: contain; filter: drop-shadow(0 0 .3rem #dcbb7d99); }
-.carta .golpe .custo { margin: 0; display: flex; justify-content: center; }
-.carta .golpe .custo img { width: .8rem; height: .8rem; }
+.estrelas { display: inline-flex; gap: .1rem; align-items: center; margin-left: .4rem; vertical-align: middle; }
+.estrelas img { width: 1.1rem; height: 1.1rem; object-fit: contain; filter: drop-shadow(0 0 .3rem #dcbb7d99); }
+.carta .golpe .estrelas { margin: 0; display: flex; justify-content: center; }
+.carta .golpe .estrelas img { width: .8rem; height: .8rem; }
 #amostra .cab { flex-wrap: wrap; }
 
 .icone-ataque .principal { inset: 0; width: 100%; height: 100%; object-fit: contain; }

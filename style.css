@@ -8,6 +8,7 @@
   --destaque: #e3b261;
   --perigo: #ff5a4d;
   --vida: #c4161c;
+  --postura: #e8c43a;
   --sanidade: #1fa8d8;
   --energia: #e6b32e;
   --titulo: "Oswald", "Arial Narrow", sans-serif;
@@ -1359,7 +1360,7 @@ hr { border: 0; height: 40px; margin: 4px 0; padding: 0; background: url("ui/Lin
 .emocao-cab strong { font-family: var(--titulo); text-transform: uppercase; letter-spacing: .06em; color: #ff8dba; }
 .emocao-nivel { display: flex; align-items: center; gap: 6px; font-size: .85rem; color: var(--fraco); }
 .emocao-nivel input { width: 64px; }
-.emocao-partes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; background: #0a0809; border: 1px solid #6d5b3f; }
+.emocao-partes { display: grid; grid-template-columns: repeat(auto-fit, minmax(14px, 1fr)); gap: 4px; padding: 4px; background: #0a0809; border: 1px solid #6d5b3f; }
 .emocao-partes i { height: 16px; background: #2a1520; border: 1px solid #4a2438; }
 .emocao-partes i.cheia { background: linear-gradient(#ff9cc6, #e0508f); border-color: #ffc2dc; box-shadow: 0 0 8px #ff6fa888; }
 .emocao-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
@@ -1464,8 +1465,8 @@ dialog.dlg-distrito::backdrop { background: #000a; }
 
 /* Custo dos ataques: estrelas ao lado do nome */
 .linha-titulo { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
-.custo { display: inline-flex; gap: 2px; align-items: center; }
-.custo img { width: 16px; height: 16px; object-fit: contain; filter: drop-shadow(0 0 3px #dcbb7d88); }
+.estrelas { display: inline-flex; gap: 2px; align-items: center; }
+.estrelas img { width: 16px; height: 16px; object-fit: contain; filter: drop-shadow(0 0 3px #dcbb7d88); }
 
 /* Ícone do ataque: tipo de dano (ou Guarda/Esquiva) com o alcance pequeno no canto */
 .icone-ataque .principal { inset: 0; width: 100%; height: 100%; object-fit: contain; }

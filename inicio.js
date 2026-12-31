@@ -15,7 +15,7 @@ const DICAS_INICIO = [
   'Ataques podem ser Corpo-A-Corpo, À Distância, Em Massa (Soma ou Individual) ou Instantânea.',
   'A Humanitas pode passar do limite, mas o perigo sobe a cada múltiplo dele.',
   'Cada rodada de combate tem duas partes: Preparação e depois Ação.',
-  'Na aba Combate dá para acompanhar iniciativa, vida e sanidade de todos os participantes.',
+  'Na aba Combate dá para acompanhar iniciativa, vida e postura de todos os participantes.',
   'No Mapa, clique em um distrito para ler e deixar anotações em post-its.',
   'Em Treinar Minigames há o Singing Machine (ritmo) e o Hex Nail (desvie dos ataques). No Singing Machine dá para trocar as teclas.',
   'Em Anotações > Curiosidades você escreve fatos do personagem, e um deles pode aparecer aqui.',

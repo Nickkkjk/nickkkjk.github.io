@@ -166,7 +166,7 @@ async function carregarEfeitos() {
 const custoDe = (v) => (Number.isInteger(Number(v)) ? Math.max(0, Math.min(10, Number(v))) : 0);
 function estrelas(custo) {
   const n = custoDe(custo);
-  return n ? el('span', { className: 'custo' }, ...Array.from({ length: n }, () => el('img', { src: 'ui/Star_UI.webp', alt: '' }))) : null;
+  return n ? el('span', { className: 'estrelas' }, ...Array.from({ length: n }, () => el('img', { src: 'ui/Star_UI.webp', alt: '' }))) : null;
 }
 
 let amostraJson = '', cicloAmostra = 0;
@@ -229,7 +229,7 @@ function painel(m, i) {
   const ant = anterior.get(m.k);
   const marca = ['atual', 'proximo', 'ultimo'].includes(m.tag) ? m.tag : '';
   const vida = m.vida && typeof m.vida === 'object' ? m.vida : null;
-  const san = m.san && typeof m.san === 'object' ? m.san : null;
+  const pos = m.pos && typeof m.pos === 'object' ? m.pos : null;
   const imagem = typeof fotos[m.k] === 'string' && /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(fotos[m.k]) ? fotos[m.k] : '';
   const emo = Number.isFinite(m.emo) ? Math.max(0, Math.min(5, m.emo)) : null;
   const vidaPct = vida && num(vida.m) > 0 ? (num(vida.a) / num(vida.m)) * 100 : 0;
@@ -239,16 +239,16 @@ function painel(m, i) {
     if (ant.tag !== 'atual' && m.tag === 'atual') classes.push('vez');
     if (vida && ant.vida !== null && num(vida.a) < ant.vida) classes.push('dano');
     if (vida && ant.vida !== null && num(vida.a) > ant.vida) classes.push('cura');
-    if (san && ant.san !== null && num(san.a) !== ant.san) classes.push(num(san.a) < ant.san ? 'san-baixa' : 'san-sobe');
+    if (pos && ant.pos !== null && num(pos.a) !== ant.pos) classes.push(num(pos.a) < ant.pos ? 'san-baixa' : 'san-sobe');
   }
-  anterior.set(m.k, { tag: m.tag, vida: vida ? num(vida.a) : null, san: san ? num(san.a) : null, vp: vidaPct, emo });
+  anterior.set(m.k, { tag: m.tag, vida: vida ? num(vida.a) : null, pos: pos ? num(pos.a) : null, vp: vidaPct, emo });
   const caixa = el('div', { className: classes.join(' ') },
     el('div', { className: 'hex' }, el('div', { className: 'hex-foto' }, imagem ? el('img', { src: imagem, alt: '' }) : null),
       el('span', { className: 'ini' }, Number.isFinite(m.ini) ? String(m.ini) : '–')),
     el('div', { className: 'dados' },
       el('div', { className: 'linha-nome' },
         el('span', { className: 'nome' }, texto(m.nome, 30)),
-        el('span', { className: 'vida-num', title: 'Sanidade' }, san ? (num(san.a) > 0 ? '+' : '') + num(san.a) : '?')),
+        el('span', { className: 'vida-num', title: 'Postura' }, pos ? String(num(pos.a)) : '?')),
       barra('vida', vidaPct, 100, vida ? `Vida ${num(vida.a)}/${num(vida.m)}` : 'Vida', ant ? ant.vp : vidaPct),
       medidor(emo, `Emoção ${emo ?? '?'}`, ant ? ant.emo : emo),
       m.res && typeof m.res === 'object'
