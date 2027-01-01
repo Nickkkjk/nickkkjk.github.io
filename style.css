@@ -1436,3 +1436,33 @@ dialog.dlg-distrito::backdrop { background: #000a; }
 .icone-ataque .alcance { width: 40%; height: 40%; right: -14%; top: -14%; padding: 0; background: none; border: 0; border-radius: 0; filter: drop-shadow(0 0 3px #000) drop-shadow(0 0 2px #000); }
 .carta-baralho.descartada { opacity: .45; filter: grayscale(.6); border-style: dashed; }
 #descarteInfo { align-self: center; font-size: .85rem; color: var(--fraco); }
+
+/* ---------- Música de fundo ---------- */
+.musica-fundo { position: fixed; left: 8px; bottom: 36px; z-index: 6; display: flex; align-items: center; gap: 6px; }
+.musica-fundo[hidden] { display: none; }
+.mf-nota { width: 38px; height: 38px; padding: 0; border-radius: 50%; background: #140a07; border: 1px solid #a87945; color: var(--destaque); font-size: 1.2rem; line-height: 1; cursor: pointer; }
+.musica-fundo.tocando .mf-nota { animation: mf-pulso 2.4s ease-in-out infinite; box-shadow: 0 0 10px #dcbb7d88; }
+@keyframes mf-pulso { 50% { box-shadow: 0 0 16px #dcbb7dcc; transform: scale(1.06); } }
+.mf-painel { display: none; flex-direction: column; gap: 6px; padding: 8px 10px; background: #140a07f2; border: 1px solid #a87945; max-width: min(300px, calc(100vw - 70px)); }
+.musica-fundo.aberta .mf-painel { display: flex; }
+.mf-nome { font-size: .85rem; color: var(--texto); overflow-wrap: anywhere; }
+.mf-botoes { display: flex; align-items: center; gap: 6px; }
+.mf-botoes button { padding: 2px 10px; min-width: 34px; }
+.mf-botoes input[type=range] { flex: 1; min-width: 70px; }
+#musicaAdmin { display: grid; gap: 10px; }
+.mf-config { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; }
+.mf-linha { display: inline-flex; align-items: center; gap: 6px; }
+.mf-lista { display: grid; gap: 6px; }
+.mf-faixa { display: grid; grid-template-columns: 24px minmax(90px, 1fr) minmax(120px, 2fr) auto; gap: 6px; align-items: center; }
+.mf-faixa input { min-width: 0; }
+.mf-num { text-align: center; color: var(--fraco); font-weight: 700; }
+.mf-acoes { display: inline-flex; gap: 3px; }
+.mf-acoes button { padding: 3px 8px; min-width: 30px; }
+.mf-acoes button.testando { background: var(--destaque); color: #000; }
+.mf-novo { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(120px, 2fr) auto; gap: 6px; }
+#musicaAdmin textarea { width: 100%; box-sizing: border-box; margin: 6px 0; }
+@media (max-width: 640px) {
+  .mf-faixa { grid-template-columns: 24px 1fr auto; }
+  .mf-faixa input:nth-of-type(2) { grid-column: 2 / 4; grid-row: 2; }
+  .mf-novo { grid-template-columns: 1fr; }
+}

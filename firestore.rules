@@ -181,6 +181,16 @@ service cloud.firestore {
         && request.resource.data.dados.size() < 900000;
     }
 
+    // Música de fundo: o administrador monta a lista (texto JSON); todos os autorizados leem.
+    match /musicaFundo/{docId} {
+      allow read: if permitido();
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['dados', 'atualizadoEm'])
+        && request.resource.data.dados is string
+        && request.resource.data.dados.size() < 30000;
+      allow delete: if admin();
+    }
+
     // Minigames: o administrador bloqueia a aba para todos ("config") e força jogadores a jogar.
     // Cada jogador só lê a própria convocação e, ao terminar, marca "concluido" com o resultado.
     match /minigames/{docId} {

@@ -419,13 +419,21 @@ async function iniciar() {
         db.deleteDoc(db.doc(banco, 'indiceNotas', id)).catch(falhou);
       },
     });
+    /* Música de fundo: a lista fica em musicaFundo/config; só o administrador grava. */
+    window.MusicaFundo?.entrar({
+      ehAdmin,
+      salvar(dados) {
+        db.setDoc(db.doc(banco, 'musicaFundo', 'config'), { dados, atualizadoEm: Date.now() }).catch(falhou);
+      },
+    });
     const paradas = [
+      db.onSnapshot(db.doc(banco, 'musicaFundo', 'config'), (d) => window.MusicaFundo?.definir(d.exists() ? d.data().dados : ''), falhou),
       db.onSnapshot(db.collection(banco, 'curiosidades'), (foto) => App.definirCuriosidades(
         foto.docs.map((d) => ({ uid: d.id, dados: d.data().dados }))), falhou),
       db.onSnapshot(db.query(db.collection(banco, 'indiceNotas'), db.where('paginaId', '>=', 'mapa-'), db.where('paginaId', '<', 'mapa.')),
         (foto) => App.definirNotasMapa(foto.docs.map((d) => ({ id: d.id, ...d.data() }))), falhou),
     ];
-    return () => paradas.forEach((parar) => parar());
+    return () => { paradas.forEach((parar) => parar()); window.MusicaFundo?.sair(); };
   }
 
   /* Minigames: bloqueio da aba, convocações do administrador e resultados. */

@@ -1,0 +1,9 @@
+MÚSICA DE FUNDO DO SITE
+=======================
+
+Coloque aqui os arquivos de áudio (.mp3, .ogg, .wav, .m4a) que devem tocar ao fundo.
+Depois, no site, entre como administrador > aba "Música" e adicione cada faixa escrevendo só o
+nome do arquivo (ex.: tema.mp3). Também funciona um link direto https://... para um arquivo de áudio.
+
+Nada é baixado até alguém estar com o site aberto e a música ligada; o navegador baixa uma faixa
+por vez. Prefira arquivos .mp3 de até alguns MB.
