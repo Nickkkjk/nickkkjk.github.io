@@ -29,6 +29,7 @@ const FUNCOES_COM_MEMBRO = ['Acessório', 'Vestimenta', 'Modificação Corporal'
 const MEMBROS_EQUIPAMENTO = ['Cabeça', 'Torso', 'Braço Direito', 'Braço Esquerdo', 'Perna Direita', 'Perna Esquerda', 'Cintura', 'Pé Direito', 'Pé Esquerdo', 'Mão Direita', 'Mão Esquerda'];
 const MEMBROS_TODOS = [...MEMBROS_EQUIPAMENTO, 'Cérebro', 'Ouvido Direito', 'Ouvido Esquerdo', 'Olho Direito', 'Olho Esquerdo', 'Boca', 'Coração', 'Pulmões', 'Esqueleto', 'Sistema Nervoso'];
 const MEMBROS_VESTIMENTA = [...MEMBROS_EQUIPAMENTO, 'Mãos', 'Pés', 'Outro'];
+const ORDEM_MEMBROS = [...MEMBROS_TODOS, 'Mãos', 'Pés', 'Outro']; // só para ordenar e sugerir; o campo é texto livre
 const membrosDa = (funcao) => (funcao === 'Modificação Corporal' ? MEMBROS_TODOS : funcao === 'Vestimenta' ? MEMBROS_VESTIMENTA : MEMBROS_EQUIPAMENTO);
 // Perícia fixa e o atributo que ela soma ('varia' = o jogador escolhe, na ficha).
 const PERICIAS_DEF = [
@@ -477,7 +478,7 @@ function normalizar(f = {}) {
       grau: COM_GRAU.includes(i.funcao) ? Math.trunc(numero(i.grau)) : 0,
       imagem: idImagem(i.imagem),
       funcao: FUNCOES_ITEM.includes(i.funcao) ? i.funcao : 'Item Operacional',
-      membro: FUNCOES_COM_MEMBRO.includes(i.funcao) && membrosDa(i.funcao).includes(i.membro) ? i.membro : '',
+      membro: FUNCOES_COM_MEMBRO.includes(i.funcao) ? texto(i.membro).slice(0, 60) : '',
       equipado: FUNCOES_EQUIPAVEIS.includes(i.funcao) && i.equipado === true,
     })),
     habilidades: lista(f.habilidades).map(descritivo),
@@ -1715,7 +1716,7 @@ function renderEquipamentos() {
   const modificacoes = modoEquip === 'modificacoes';
   document.querySelectorAll('[data-equip]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.equip === modoEquip)));
   $('#equipHumanitas').hidden = !modificacoes;
-  const peso = (i) => (i.funcao === 'Traje' ? 0 : i.funcao === 'Arma' ? 1 : 2 + Math.max(0, [...MEMBROS_TODOS, 'Mãos', 'Pés', 'Outro'].indexOf(i.membro)));
+  const peso = (i) => (i.funcao === 'Traje' ? 0 : i.funcao === 'Arma' ? 1 : 2 + (ORDEM_MEMBROS.indexOf(i.membro) >= 0 ? ORDEM_MEMBROS.indexOf(i.membro) : 100));
   const itens = ficha.itens
     .filter((i) => (modificacoes ? i.funcao === 'Modificação Corporal' : i.funcao !== 'Modificação Corporal' && FUNCOES_EQUIPAVEIS.includes(i.funcao)) && i.equipado)
     .sort((a, b) => peso(a) - peso(b) || a.nome.localeCompare(b.nome, 'pt-BR'));
@@ -2002,14 +2003,14 @@ const FORMULARIOS = {
     campos: [
       CAMPO_NOME,
       { chave: 'funcao', rotulo: 'Função', opcoes: FUNCOES_ITEM, padrao: 'Item Operacional' },
-      { chave: 'membro', rotulo: 'Membro do corpo', opcoes: [] },
+      { chave: 'membro', rotulo: 'Parte do corpo' },
       { chave: 'peso', rotulo: 'Peso', tipo: 'number', padrao: 1 },
       { chave: 'grau', rotulo: 'Grau', tipo: 'number', padrao: 0 },
       { chave: 'imagem', rotulo: 'Imagem', tipo: 'imagem' },
       CAMPO_DESCRICAO,
     ],
     validar(dados, original) {
-      if (FUNCOES_COM_MEMBRO.includes(dados.funcao) && !dados.membro) return 'Escolha o membro do corpo.';
+      if (FUNCOES_COM_MEMBRO.includes(dados.funcao) && !dados.membro) return 'Informe a parte do corpo.';
       return '';
     },
   },
@@ -2410,9 +2411,12 @@ function abrirModal(tipo, original = null, { destino = null, base = null, alvo =
     const ajustarMembro = () => {
       const f = controles.funcao.value;
       const precisa = FUNCOES_COM_MEMBRO.includes(f);
-      const anterior = controles.membro.value || original?.membro || '';
-      controles.membro.replaceChildren(...membrosDa(f).map((m) => el('option', { value: m }, m)));
-      controles.membro.value = membrosDa(f).includes(anterior) ? anterior : membrosDa(f)[0];
+      controles.membro.maxLength = 60;
+      controles.membro.placeholder = 'Ex.: Cabeça, Mão Direita, Asa…';
+      let sugestoes = document.getElementById('sugestoesMembro');
+      if (!sugestoes) { sugestoes = el('datalist', { id: 'sugestoesMembro' }); document.body.append(sugestoes); }
+      sugestoes.replaceChildren(...membrosDa(f).map((m) => el('option', { value: m })));
+      controles.membro.setAttribute('list', 'sugestoesMembro');
       rotulos.membro.hidden = !precisa;
     };
     const ajustarGrau = () => { rotulos.grau.hidden = !COM_GRAU.includes(controles.funcao.value); };
