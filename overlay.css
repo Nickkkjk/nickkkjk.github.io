@@ -23,7 +23,7 @@ body { margin: 0; overflow: hidden; background: transparent; color: var(--texto)
 
 /* Centro, embaixo: mão */
 #mao { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); display: grid; justify-items: center; gap: .5rem; max-width: 46rem; }
-#mao h2, #pecados h2 { margin: 0; padding: .2rem 1.6rem; background: url("ui/Label_UI.webp") center / 100% 100% no-repeat; font-size: 1.1rem; letter-spacing: .08em; text-transform: uppercase; color: #fff1cf; text-align: center; }
+#mao h2 { margin: 0; padding: .2rem 1.6rem; background: url("ui/Label_UI.webp") center / 100% 100% no-repeat; font-size: 1.1rem; letter-spacing: .08em; text-transform: uppercase; color: #fff1cf; text-align: center; }
 .cartas { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem; }
 .carta { width: 8rem; min-height: 9rem; display: grid; justify-items: center; align-content: start; gap: .3rem; padding: .3rem .3rem .5rem; background: #120d0bd9; border: .18rem solid #8a653f; text-align: center; }
 .carta.h1 { border-color: #b57a45; } .carta.h2 { border-color: #c7ced6; } .carta.h3 { border-color: #f0c674; box-shadow: 0 0 1rem #f0c67488; }
@@ -36,12 +36,6 @@ body { margin: 0; overflow: hidden; background: transparent; color: var(--texto)
 .icone-ataque .moldura-atq { inset: 0; width: 100%; height: 100%; }
 .icone-ataque .simbolo { width: 44%; height: 44%; left: 28%; top: 29%; }
 
-/* Direita: recursos de pecado */
-#pecados { position: fixed; right: 1.2rem; top: 50%; transform: translateY(-50%); display: grid; gap: .45rem; width: 12rem; }
-#pecados .recurso { display: grid; grid-template-columns: 2.6rem 1fr auto; align-items: center; gap: .5rem; padding: .2rem .7rem .2rem .3rem; background: #120d0bd9; border-right: .25rem solid #8a653f; font-size: 1.05rem; text-transform: uppercase; }
-#pecados .recurso img { width: 2.4rem; height: 2.4rem; }
-#pecados .recurso b { font-size: 1.7rem; min-width: 1.4rem; text-align: right; }
-#pecados .recurso.zero { opacity: .35; }
 #aviso { position: fixed; left: .5rem; bottom: .5rem; margin: 0; padding: .2rem .6rem; background: #000c; font: 500 .8rem var(--titulo); color: #ff8a80; }
 #aviso:empty { display: none; }
 
@@ -78,14 +72,13 @@ body { margin: 0; overflow: hidden; background: transparent; color: var(--texto)
 
 /* Tema Limbo & Ruina */
 :root { --ouro: #dcbb7d; --serifa: "Cinzel", Georgia, serif; --tinta: #2c2012; }
-#iniciativa h2, #mao h2, #pecados h2, #jogadores h2 { font-family: var(--serifa); font-weight: 700; color: var(--tinta); text-shadow: 0 .06rem 0 #fff8; padding-top: .3rem; padding-bottom: .3rem; }
-.linha, #pecados .recurso, .carta, #amostra, .jogador, #resumo .caixa { background: linear-gradient(90deg, #14110fe6, #0b0a09d9); }
+#iniciativa h2, #mao h2, #jogadores h2 { font-family: var(--serifa); font-weight: 700; color: var(--tinta); text-shadow: 0 .06rem 0 #fff8; padding-top: .3rem; padding-bottom: .3rem; }
+.linha, .carta, #amostra, .jogador, #resumo .caixa { background: linear-gradient(90deg, #14110fe6, #0b0a09d9); }
 .linha { border-left-color: #6d5b3f; box-shadow: inset 0 0 0 .06rem #ffffff0d; }
 .linha .ini, .jogador .pos { border-color: #8d7753; background: #060606cc; font-family: var(--serifa); }
 .linha.atual { background: linear-gradient(90deg, #6f5420f2, #1f170bf2); box-shadow: 0 0 1.2rem #dcbb7d88; }
 .carta { border-color: #8d7753; box-shadow: inset 0 0 0 .08rem #000, inset 0 0 0 .16rem #ffffff12; }
 .carta strong { font-family: var(--serifa); }
-#pecados .recurso { border-right-color: #8d7753; }
 #amostra { border-color: #8d7753; box-shadow: inset 0 0 0 .08rem #000, 0 0 1.5rem #000c; }
 #amostra .moeda-atual { border-top-color: #6d5b3f; }
 #rodada { border-color: var(--ouro); background: linear-gradient(90deg, #0000, #0b0a09f2 20%, #0b0a09f2 80%, #0000); }
@@ -95,7 +88,7 @@ body { margin: 0; overflow: hidden; background: transparent; color: var(--texto)
 .res { border-color: var(--ouro); }
 
 /* Títulos sem faixa */
-#iniciativa h2, #mao h2, #pecados h2, #jogadores h2 { background: linear-gradient(90deg, #d6b573, #d6b57388 70%, transparent) left bottom / 100% .08rem no-repeat; color: #f0dca8; text-shadow: 0 .1rem .25rem #000; padding: .1rem 1.4rem .35rem 0; text-align: left; }
+#iniciativa h2, #mao h2, #jogadores h2 { background: linear-gradient(90deg, #d6b573, #d6b57388 70%, transparent) left bottom / 100% .08rem no-repeat; color: #f0dca8; text-shadow: 0 .1rem .25rem #000; padding: .1rem 1.4rem .35rem 0; text-align: left; }
 #mao h2 { text-align: center; padding-left: 1.4rem; background: linear-gradient(90deg, transparent, #d6b573 30%, #d6b573 70%, transparent) center bottom / 100% .08rem no-repeat; }
 
 .icone-ataque.simples img { position: static; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 0 .3rem #ff9cc688); }
@@ -192,10 +185,8 @@ body { margin: 0; overflow: hidden; background: transparent; color: var(--texto)
 .painel .res { display: flex; gap: .4em; align-items: baseline; font-size: .8em; color: #ffe3a6; }
 .painel .res b { font-size: 1.3em; }
 
-#pecados { top: auto; bottom: 1.2rem; transform: none; }
 
 /* ---------- Ajustes: só barras de emoção no topo, painéis sem fundo ---------- */
-#pecados { display: none !important; }
 #iniciativa { width: 26rem; max-width: none; background: linear-gradient(#14110ff2, #0b0a09f2); border: .12rem solid #8d7753; border-top-width: .12rem; padding: .4rem 1rem; box-shadow: inset 0 0 0 .06rem #000; }
 .emo-topo { top: 1.2rem; width: auto; height: 1.7rem; padding: 0; gap: 0; display: block; background: none; border: 0; box-shadow: none; }
 #emo2 { left: 1.2rem; right: calc(50% + 13rem + .8rem); }

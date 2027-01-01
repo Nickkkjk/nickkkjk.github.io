@@ -21,8 +21,6 @@ const ARQUIVO_RES = { normal: 'Normal', fatal: 'Fatal', ineficaz: 'Ineffective' 
 const EMOCAO_NIVEL_MAX = 5;
 const emocaoNecessaria = (nivel) => 5 * (limitar(nivel, 0, EMOCAO_NIVEL_MAX) + 1);
 const BARRAS = [['vida', 'Vida'], ['postura', 'Postura']];
-const CLASSES_EGO = ['Base', 'Zayin', 'Teth', 'He', 'Waw', 'Aleph'];
-const CLASSES_PRESENTE = ['Zayin', 'Teth', 'He', 'Waw', 'Aleph', 'Especial'];
 const GENEROS = ['Masculino', 'Feminino', 'Outro'];
 const FUNCOES_ITEM = ['Acessório', 'Traje', 'Vestimenta', 'Modificação Corporal', 'Arma', 'Item Operacional', 'Varia'];
 const FUNCOES_EQUIPAVEIS = ['Acessório', 'Traje', 'Vestimenta', 'Modificação Corporal', 'Arma']; // ganham caixa de equipar
@@ -58,7 +56,7 @@ const CAMPOS_COMBATE = [
   ['habilidades', 'Habilidades'], ['mao', 'Mão de habilidades (overlay)'], ['ataques', 'Ataques (todos)'],
   ['itens', 'Inventário'], ['risco', 'Nível de Risco'],
 ];
-// Criaturas: níveis de risco; não têm inventário, E.G.O.s, presentes, anotações nem raridade.
+// Criaturas: níveis de risco; não têm inventário, anotações nem raridade.
 const RISCOS = ['Nenhum', 'Boato', 'Mito Urbano', 'Lenda Urbana', 'Praga Urbana', 'Pesadelo Urbano', 'Estrela da Cidade', 'Impuritas Civitatis'];
 const RISCO_ANTIGO = { Zayin: 'Boato', Teth: 'Mito Urbano', He: 'Lenda Urbana', Waw: 'Praga Urbana', Aleph: 'Pesadelo Urbano' };
 const iconeRisco = (r) => 'ui/Risk_' + r.normalize('NFD').replace(/\p{M}/gu, '').replace(/\b\p{L}/gu, (c) => c.toUpperCase()).replace(/\s+/g, '') + '.webp';
@@ -69,11 +67,6 @@ const camposCombate = (criatura) => CAMPOS_COMBATE.filter(([c]) => (criatura ? !
 const FORMULAS = {
   vida: { base: '16+Vigor', nivel: '3+Vigor' },
   postura: { base: '10+Vigor', nivel: '2' },
-};
-// Nome exibido -> nome usado nos arquivos da pasta icones/
-const AFINIDADES = {
-  Inveja: 'Envy', Lamento: 'Gloom', Gula: 'Gluttony', Luxúria: 'Lust',
-  Orgulho: 'Pride', Preguiça: 'Sloth', Raiva: 'Wrath',
 };
 // Tipos de ataque -> arquivo do ícone em icones/ (os dois "Em Massa" usam o mesmo ícone)
 const TIPOS = {
@@ -94,8 +87,7 @@ const CARTAS_BARALHO = Array.from({ length: BARALHO_TAMANHO }, (_, i) => String(
 const NOTAS = ['anotacoes', 'miscelanea', 'historia'];
 const MAO_MAXIMA = 20;
 const PODERES = ['1', '2', '3'];
-const ICONES_PNG = ['Gloom2', 'Gloom3', 'Gluttony1', 'Gluttony2']; // os demais são .webp
-const arquivoIcone = (nome) => `icones/${nome}.${ICONES_PNG.includes(nome) ? 'png' : 'webp'}`;
+const arquivoIcone = (nome) => `icones/${nome}.webp`;
 
 const $ = (s) => document.querySelector(s);
 const novoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -255,7 +247,7 @@ function guardarImagem(dados) {
 }
 
 /* Apaga as imagens que nenhuma ficha usa mais. */
-const idsImagens = (f) => [f.foto, f.fotoMachucado, f.fotoSanidade, f.fotoAmbos, f.token, f.baseId?.foto, f.baseId?.token, ...f.ids.flatMap((i) => [i.foto, i.token]), ...[...f.itens, ...f.egos].map((x) => x.imagem)].filter(Boolean);
+const idsImagens = (f) => [f.foto, f.fotoMachucado, f.fotoSanidade, f.fotoAmbos, f.token, f.baseId?.foto, f.baseId?.token, ...f.ids.flatMap((i) => [i.foto, i.token]), ...f.itens.map((x) => x.imagem)].filter(Boolean);
 
 function liberarImagens(ids) {
   const doDono = visitada
@@ -314,14 +306,6 @@ async function prepararImagem(origem, { recortar = false, limite = 480, corte = 
   } finally {
     if (typeof origem !== 'string') URL.revokeObjectURL(url);
   }
-}
-
-function molduraEgo({ afinidade, imagem }, dados, origem) {
-  const foto = dados === undefined ? elementoImagem(imagem, 'foto', origem) : el('img', { className: 'foto', alt: '' });
-  if (dados) foto.src = dados;
-  else if (dados === '') foto.hidden = true;
-  return el('div', { className: 'moldura-ego' + (afinidade ? '' : ' sem-afinidade') }, foto,
-    afinidade ? el('img', { className: 'borda', src: `ui/E.G.O_Border_${AFINIDADES[afinidade]}.webp`, alt: afinidade }) : null);
 }
 
 function molduraItem({ imagem }, dados, origem) {
@@ -384,8 +368,6 @@ function normalizarBarra(salva, chave, atributos, nivel) {
 
 const normalizarMoedas = (v) => lista(v).slice(0, MOEDAS_MAXIMAS)
   .map((m) => ({ id: texto(m.id) || novoId(), descricao: texto(m.descricao), dano: texto(m.dano).slice(0, 80), tipoDano: danoValido(m.tipoDano) }));
-const contagemPecados = (v) => Object.fromEntries(
-  Object.keys(AFINIDADES).map((a) => [a, Math.max(0, Math.trunc(numero(v?.[a])))]));
 
 const criticoValido = (v) => (String(v ?? '').trim() === '' || !Number.isFinite(Number(v))
   ? '' : limitar(Math.trunc(Number(v)), 1, 20));
@@ -498,22 +480,6 @@ function normalizar(f = {}) {
       membro: FUNCOES_COM_MEMBRO.includes(i.funcao) && membrosDa(i.funcao).includes(i.membro) ? i.membro : '',
       equipado: FUNCOES_EQUIPAVEIS.includes(i.funcao) && i.equipado === true,
     })),
-    egos: lista(criatura ? null : f.egos).map((e) => ({
-      ...comId(e),
-      classe: CLASSES_EGO.includes(e.classe) ? e.classe : 'Base',
-      normal: texto(e.normal),
-      corrosao: texto(e.corrosao),
-      afinidade: Object.hasOwn(AFINIDADES, e.afinidade) ? e.afinidade : '',
-      imagem: idImagem(e.imagem),
-      custos: contagemPecados(e.custos),
-      moedas: normalizarMoedas(e.moedas),
-      moedasCorrosao: normalizarMoedas(e.moedasCorrosao),
-      emCorrosao: e.classe !== 'Base' && CLASSES_EGO.includes(e.classe) && e.emCorrosao === true,
-    })),
-    presentes: lista(criatura ? null : f.presentes).map((p) => ({
-      ...descritivo(p),
-      classe: CLASSES_PRESENTE.includes(p.classe) ? p.classe : 'Especial',
-    })),
     habilidades: lista(f.habilidades).map(descritivo),
     ataques: ataquesNorm(f.ataques),
     // IDs: "subfichas" que, ao serem ativadas, trocam nome, foto, token e ataques e adicionam passivas.
@@ -534,7 +500,6 @@ function normalizar(f = {}) {
       ataques: ataquesNorm(f.baseId.ataques),
     } : null,
     notas: Object.fromEntries(NOTAS.map((n) => [n, texto(criatura ? '' : f.notas?.[n]).slice(0, 60000)])),
-    recursos: contagemPecados(f.recursos),
     mao: normalizarMao(f.mao),
     panico: {
       nome: texto(f.panico?.nome),
@@ -1796,14 +1761,6 @@ function listaMoedas(moedas, quem) {
       }, 'Rolar dano') : null)));
 }
 
-function listaCustos(custos) {
-  const usados = Object.entries(AFINIDADES).filter(([nome]) => custos[nome] > 0);
-  if (!usados.length) return null;
-  return el('div', { className: 'custos' }, el('span', {}, 'Custo:'), ...usados.map(([nome, arquivo]) =>
-    el('span', { className: 'custo', title: nome },
-      el('img', { src: arquivoIcone('Sin' + arquivo), alt: nome }), '×' + custos[nome])));
-}
-
 const resumoGolpe = (g) =>
   [g.tipo, g.alcance, g.dano].filter(Boolean).join(' · ');
 
@@ -2056,29 +2013,6 @@ const FORMULARIOS = {
       return '';
     },
   },
-  egos: {
-    titulo: 'E.G.O.',
-    campos: [
-      CAMPO_NOME,
-      { chave: 'classe', rotulo: 'Nível de Risco', opcoes: CLASSES_EGO },
-      { chave: 'afinidade', rotulo: 'Afinidade', opcoes: Object.keys(AFINIDADES) },
-      { chave: 'imagem', rotulo: 'Imagem de fundo', tipo: 'imagem' },
-      { chave: 'custos', rotulo: 'Custo em Recursos de Pecado', tipo: 'custos' },
-      { chave: 'normal', rotulo: 'Variação normal', tipo: 'textarea' },
-      { chave: 'moedas', rotulo: 'Moedas (normal)', tipo: 'moedas' },
-      { chave: 'corrosao', rotulo: 'Variação corrosão', tipo: 'textarea' },
-      { chave: 'moedasCorrosao', rotulo: 'Moedas (corrosão)', tipo: 'moedas' },
-    ],
-  },
-  presentes: {
-    titulo: 'Presente E.G.O.',
-    campos: [CAMPO_NOME, { chave: 'classe', rotulo: 'Nível de Risco', opcoes: CLASSES_PRESENTE }, CAMPO_DESCRICAO],
-    validar(dados, original) {
-      const ocupado = dados.classe !== 'Especial' &&
-        ficha.presentes.some((p) => p !== original && p.classe === dados.classe);
-      return ocupado ? `Já existe um presente ${dados.classe}. Edite ou exclua o atual.` : '';
-    },
-  },
   habilidades: { titulo: 'habilidade', campos: [CAMPO_NOME, CAMPO_DESCRICAO] },
   ataques: {
     titulo: 'ataque',
@@ -2168,18 +2102,6 @@ function campoMoedas(rotulo, iniciais, comDano = false) {
   };
 }
 
-function campoCustos(rotulo, iniciais) {
-  const entradas = Object.entries(AFINIDADES).map(([nome, arquivo]) => {
-    const input = el('input', { type: 'number', min: 0, step: 1, value: iniciais?.[nome] || 0, ariaLabel: 'Custo de ' + nome });
-    return { nome, input, no: el('label', { className: 'recurso' },
-      el('img', { src: arquivoIcone('Sin' + arquivo), alt: '' }), el('span', {}, nome), input) };
-  });
-  return {
-    no: el('fieldset', {}, el('legend', {}, rotulo), el('div', { className: 'recursos' }, ...entradas.map((e) => e.no))),
-    controle: { get value() { return contagemPecados(Object.fromEntries(entradas.map((e) => [e.nome, e.input.value]))); } },
-  };
-}
-
 /* Avisos e confirmações no estilo do site (no lugar de alert/confirm do navegador). */
 let filaAviso = Promise.resolve();
 function perguntar(mensagem, { sim = 'OK', nao = null, perigo = false } = {}) {
@@ -2243,13 +2165,11 @@ function campoImagem(campo, original, foto, controles, extra = {}) {
     if (extra.midia) previa.replaceChildren(el('div', { className: 'retrato-grande previa-retrato' + (dados ? '' : ' vazio') }, dados ? elementoMidia(dados) : null));
     else if (campo.chave === 'foto') previa.replaceChildren(molduraFoto('', dados));
     else if (campo.chave === 'token') previa.replaceChildren(el('div', { className: 'previa-token' }, dados ? el('img', { src: dados, alt: '' }) : null));
-    else previa.replaceChildren(controles.afinidade
-      ? molduraEgo({ afinidade: controles.afinidade.value }, dados)
-      : molduraItem({}, dados));
+    else previa.replaceChildren(molduraItem({}, dados));
     retirar.hidden = !dados;
   };
   (extra.obter ? extra.obter() : obterImagem(original?.[campo.chave])).then((dados) => { foto.atual = dados; foto.desenhar(); });
-  const quadrado = extra.quadrado ?? (campo.chave === 'foto' || !!controles.afinidade); // foto e E.G.O.: moldura redonda
+  const quadrado = extra.quadrado ?? (campo.chave === 'foto'); // foto: moldura redonda
   const tamanho = el('input', { type: 'range', min: 96, max: extra.midia ? 720 : 480, step: 16, value: extra.midia ? 720 : 480, ariaLabel: 'Tamanho final máximo' });
   const medida = el('span', {});
   const ajuste = rotulado('Tamanho final (máximo)', tamanho);
@@ -2451,7 +2371,7 @@ function abrirModal(tipo, original = null, { destino = null, base = null, alvo =
   $('#modalConfirmar').disabled = false;
   $('#modalCampos').replaceChildren(...config.campos.map((campo) => {
     if (campo.tipo === 'imagem') return campoImagem(campo, original, foto, controles);
-    const especial = { moedas: campoMoedas, custos: campoCustos }[campo.tipo];
+    const especial = { moedas: campoMoedas }[campo.tipo];
     if (especial) {
       const { no, controle } = especial(campo.rotulo, (original || base)?.[campo.chave], campo.dano);
       controles[campo.chave] = controle;
@@ -2501,14 +2421,6 @@ function abrirModal(tipo, original = null, { destino = null, base = null, alvo =
     ajustarGrau();
   }
 
-  if (tipo === 'egos') {
-    const ajustar = () => {
-      rotulos.corrosao.hidden = rotulos.moedasCorrosao.hidden = controles.classe.value === 'Base';
-    };
-    controles.classe.addEventListener('change', ajustar);
-    ajustar();
-  }
-
   if (tipo === 'ataques' || tipo === 'variantes') {
     const previa = el('div', { className: 'previa' });
     const desenhar = () => {
@@ -2522,7 +2434,6 @@ function abrirModal(tipo, original = null, { destino = null, base = null, alvo =
     $('#modalCampos').prepend(previa);
   }
 
-  if (tipo === 'egos') controles.afinidade.addEventListener('change', foto.desenhar);
   foto.desenhar();
 
   const excluir = $('#modalExcluir');
@@ -2572,11 +2483,6 @@ $('#modalForm').addEventListener('submit', (evento) => {
   if ('custo' in dados) dados.custo = custoValido(dados.custo);
   if (tipo === 'ids') dados.raridade = limitar(Math.trunc(numero(dados.raridade, 1)), 1, 3);
   if ('peso' in dados) dados.peso = Math.max(0, numero(dados.peso));
-  if (tipo === 'egos' && dados.classe === 'Base') {
-    dados.corrosao = '';
-    dados.moedasCorrosao = [];
-    dados.emCorrosao = false;
-  }
 
   const anterior = original?.imagem;
   if (config.campos.some((c) => c.tipo === 'imagem')) {
@@ -2789,7 +2695,7 @@ $('#arquivoImportar').addEventListener('change', async (e) => {
     if (!dados || typeof dados !== 'object' || !dados.atributos) throw new Error('formato');
     const nova = normalizar(acessoCombate?.ehAdmin ? dados : { ...dados, tipo: 'id' });
     nova.id = novoId();
-    for (const item of [...nova.itens, ...nova.egos]) {
+    for (const item of nova.itens) {
       const conteudo = dados.imagens?.[item.imagem];
       if (imagemValida(conteudo)) item.imagem = guardarImagem(conteudo);
     }
@@ -2909,7 +2815,7 @@ function instantaneo(f, visivel, resumo = false) {
   if (f.tipo === 'criatura' && ve('risco')) dados.risco = f.risco;
   if (ve('nome')) dados.nome = f.nome;
   if (ve('foto')) Object.assign(dados, { foto: f.foto, fotoMachucado: f.fotoMachucado, fotoSanidade: f.fotoSanidade, fotoAmbos: f.fotoAmbos });
-  if (!visivel) Object.assign(dados, { mao: f.mao, baralho: f.baralho, recursos: f.recursos }); // só cópias completas (overlay)
+  if (!visivel) Object.assign(dados, { mao: f.mao, baralho: f.baralho }); // só cópias completas (overlay)
   if (ve('nivel')) Object.assign(dados, { nivel: f.nivel, experiencia: f.experiencia });
   if (ve('itens')) dados.ahn = f.ahn;
   dados.barras = Object.fromEntries(BARRAS.filter(([c]) => ve(c))

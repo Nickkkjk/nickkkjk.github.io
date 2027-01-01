@@ -6,16 +6,11 @@ import { receberJogo } from './overlay-jogos.js?v=1';
 
 const SDK = 'https://www.gstatic.com/firebasejs/13.4.0/';
 const $ = (s) => document.querySelector(s);
-const AFINIDADES = {
-  Inveja: 'Envy', Lamento: 'Gloom', Gula: 'Gluttony', Luxúria: 'Lust',
-  Orgulho: 'Pride', Preguiça: 'Sloth', Raiva: 'Wrath',
-};
 const TIPOS = {
   'Corpo-A-Corpo': 'AtqCorpo', 'À Distância': 'AtqDistancia',
   'Em Massa: Soma': 'AtqMassa', 'Em Massa: Individual': 'AtqMassa', 'Instantânea': 'AtqInstantanea',
 };
-const ICONES_PNG = ['Gloom2', 'Gloom3', 'Gluttony1', 'Gluttony2'];
-const icone = (nome) => `icones/${nome}.${ICONES_PNG.includes(nome) ? 'png' : 'webp'}`;
+const icone = (nome) => `icones/${nome}.webp`;
 const texto = (v, max = 60) => (typeof v === 'string' ? v.slice(0, max) : '');
 
 function el(tag, props = {}, ...filhos) {
@@ -284,7 +279,7 @@ function desenhar(d) {
   const e1 = Array.isArray(d?.e1) ? d.e1.slice(0, 12) : [];
   const e2 = Array.isArray(d?.e2) ? d.e2.slice(0, 12) : [];
   if (!d || !(e1.length + e2.length)) {
-    for (const id of ['iniciativa', 'mao', 'pecados', 'equipe1', 'equipe2', 'emo1', 'emo2']) $('#' + id).hidden = true;
+    for (const id of ['iniciativa', 'mao', 'equipe1', 'equipe2', 'emo1', 'emo2']) $('#' + id).hidden = true;
     anterior.clear();
     delete $('#iniciativa').dataset.t;
     for (const k of Object.keys(emoAnterior)) delete emoAnterior[k];
@@ -326,7 +321,6 @@ function desenhar(d) {
 
   atualizarAmostras(d.amostras);
 
-  $('#pecados').hidden = true; // o recurso de pecado não aparece mais no overlay de combate
 }
 
 let combateAtual = null;
@@ -335,7 +329,7 @@ let jogoAtivo = false;
 function atualizarModo() {
   document.body.classList.toggle('modo-jogo', jogoAtivo);
   if (jogoAtivo) {
-    for (const id of ['iniciativa', 'mao', 'pecados', 'amostra', 'rodada', 'equipe1', 'equipe2', 'emo1', 'emo2', 'flash']) $('#' + id).hidden = true;
+    for (const id of ['iniciativa', 'mao', 'amostra', 'rodada', 'equipe1', 'equipe2', 'emo1', 'emo2', 'flash']) $('#' + id).hidden = true;
     anterior.clear();
     delete $('#iniciativa').dataset.t;
     for (const k of Object.keys(emoAnterior)) delete emoAnterior[k];

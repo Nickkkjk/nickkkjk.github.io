@@ -90,7 +90,6 @@ button.editar[aria-pressed="true"] { color: var(--destaque); border-color: var(-
 
 .cartoes { display: grid; gap: 10px; margin-top: 12px; }
 .cartao { background: var(--campo); border: 1px solid var(--borda); border-radius: 8px; padding: 12px; }
-.cartao.corrosao { border-color: var(--perigo); }
 .cartao p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cartao .cabecalho strong { overflow-wrap: anywhere; }
 .cartao button, .cartao select { background: var(--painel); }
@@ -144,7 +143,6 @@ h2 { color: #fff1cf; text-shadow: 1px 2px 0 #000; }
 .cartao, dialog, .rolagem { border: 14px solid transparent; border-image: url("ui/Frame_UI_2.webp") 34 36 fill / 14px stretch; border-radius: 0; background: transparent; }
 dialog, .rolagem { background: var(--painel) padding-box; }
 .cartao { padding: 6px; }
-.cartao.corrosao { filter: drop-shadow(0 0 6px var(--perigo)); }
 .etiqueta { border-radius: 0; background: #0008; }
 .quadro, .cartao button { border-radius: 2px; }
 .trilho { border-radius: 0; border: 1px solid #000; }
@@ -153,18 +151,12 @@ dialog, .rolagem { background: var(--painel) padding-box; }
 .passos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .passos button { padding: 3px 0; font-weight: 700; }
 
-/* Imagens de E.G.O.s e itens */
-.moldura-ego { position: relative; width: 140px; aspect-ratio: 823 / 816; flex: none; }
-.moldura-ego .foto { position: absolute; left: 5%; top: 5%; width: 90%; height: 90%; border-radius: 50%; object-fit: cover; }
-.moldura-ego .borda { position: absolute; inset: 0; width: 100%; height: 100%; }
-.moldura-ego::before { content: ""; position: absolute; inset: 5%; border-radius: 50%; background: #0b0807; }
-.moldura-ego.sem-afinidade::before { border: 3px solid #8a653f; inset: 3%; }
+/* Imagens dos itens */
 .moldura-item { position: relative; width: 100px; aspect-ratio: 402 / 389; flex: none; }
 .moldura-item .borda { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* A imagem do item fica inteira (sem recorte), um pouco menor que a moldura e com sombra. */
 .moldura-item .foto { position: absolute; left: 9%; top: 9%; width: 82%; height: 82%; object-fit: contain; filter: drop-shadow(3px 5px 4px #000); }
 .titulo { gap: 10px; }
-.previa .moldura-ego { width: 170px; }
 .previa .moldura-item { width: 140px; }
 dialog input[type="file"] { padding: 4px; }
 
@@ -245,13 +237,11 @@ body.na-lista .menu .so-ficha { display: none; }
 .linha-cena .opcoes { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 
 
-/* ---------- Selos, divisórias, recursos, mão, variantes e notas ---------- */
+/* ---------- Selos, divisórias, mão, variantes e notas ---------- */
 .selo { width: 78px; height: auto; flex: none; }
 .selo.especial { width: auto; display: inline-flex; align-items: center; gap: 4px; color: #ffe9a8; font: 700 1rem var(--titulo); text-transform: uppercase; }
 .selo.especial img { width: 34px; }
 .divisoria { margin-top: 12px; padding-bottom: 14px; border-bottom: 3px double #a87945; }
-.recursos { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
-.recurso { display: grid; justify-items: center; gap: 3px; padding: 8px 6px; background: var(--campo); border: 1px solid #8a653f; font-size: .8rem; }
 .recurso img { width: 32px; height: 32px; }
 .recurso input { text-align: center; font-weight: 700; }
 .recurso-passos { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; width: 100%; }
@@ -288,16 +278,12 @@ button.automatico { width: 100%; margin-top: 4px; font-size: .75rem; }
 @keyframes pulsar { from { box-shadow: 0 0 0 transparent; } to { box-shadow: 0 0 14px var(--cor); } }
 fieldset { border: 1px solid var(--borda); margin: 0 0 10px; padding: 8px; min-width: 0; }
 legend { font-size: .8rem; color: var(--fraco); }
-fieldset .recursos { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 4px; }
 .moeda-linha { display: grid; grid-template-columns: 34px 1fr auto; gap: 6px; align-items: center; margin-bottom: 6px; }
 .moeda-linha textarea { min-height: 52px; }
 .moeda-icone { width: 34px; height: 34px; flex: none; }
 ul.moedas { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
 ul.moedas li { display: flex; gap: 8px; align-items: flex-start; }
 ul.moedas > li > span { white-space: pre-wrap; overflow-wrap: anywhere; padding-top: 6px; }
-.custos { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
-.custo { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; }
-.custo img { width: 25px; height: 25px; }
 .testes { display: flex; flex-wrap: wrap; gap: 24px; margin: 0 0 10px; align-items: flex-start; }
 .teste-moeda { display: grid; justify-items: center; gap: 6px; min-width: 160px; }
 .teste-moeda img { width: 96px; height: 96px; object-fit: contain; }
@@ -387,7 +373,6 @@ ul.moedas > li > span { white-space: pre-wrap; overflow-wrap: anywhere; padding-
 .ajuste > div { display: flex; gap: 4px; }
 .ajuste input { width: 72px; text-align: center; font-weight: 700; }
 .ajuste button { width: 36px; font-weight: 700; }
-.custo-sanidade img { height: 23px; }
 
 /* ---------- Fichas dos jogadores (administrador) ---------- */
 .fichas > .painel + .painel { margin-top: 16px; }
@@ -402,9 +387,6 @@ ul.moedas > li > span { white-space: pre-wrap; overflow-wrap: anywhere; padding-
 body.visitando :is(#btnNova, #btnImportar, #btnDuplicar, #btnExcluir) { display: none; }
 
 /* ---------- Chance de corrosão ---------- */
-.chance-corrosao strong { display: block; text-align: center; font: 700 2rem var(--titulo); color: var(--fraco); }
-.chance-corrosao strong.ativa { color: var(--perigo); }
-.chance-corrosao .preenchimento { background: var(--perigo); }
 
 /* ---------- Combate ---------- */
 #avisoCombates:empty, #avisoCombatesMestre:empty { display: none; }
@@ -434,7 +416,6 @@ button.nome-membro:not(.primario) { background: none; border: 0; padding: 0; fon
 dialog#membro { width: min(640px, 96vw); max-height: 90vh; overflow-y: auto; }
 #membroDados p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0; }
 #membroDados .variante { margin-bottom: 6px; }
-#membroDados .moldura-ego { width: 90px; }
 #membroDados .moldura-item { width: 70px; }
 @media (max-width: 640px) {
   .membro { grid-template-columns: 70px 56px minmax(0, 1fr); }
@@ -588,7 +569,6 @@ dialog#indice { width: min(1320px, 98vw); max-width: 98vw; height: 94vh; max-hei
 .ind-vazio { padding: 30px; text-align: center; }
 .ind-pagina { display: grid; grid-template-columns: 1fr 1.25fr 1.1fr; gap: 14px; align-items: start; }
 .ind-col { display: grid; gap: 14px; align-content: start; }
-.ind-egos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .ind-painel { border: 1px solid #e8741f; background: #0d0706; padding: 0 10px 10px; display: grid; gap: 8px; }
 .ind-painel > h3 { margin: 0 -10px 4px; padding: 6px 10px; text-align: right; font-family: var(--titulo); text-transform: uppercase; letter-spacing: .03em; background: linear-gradient(90deg, transparent, #e8741f33); border-bottom: 1px solid #e8741f; }
 .ind-item { position: relative; min-width: 0; }
@@ -624,15 +604,7 @@ dialog#indice { width: min(1320px, 98vw); max-width: 98vw; height: 94vh; max-hei
 .ind-trabalho h4 { margin: 0 0 4px; font-family: var(--titulo); text-transform: uppercase; font-size: .95rem; }
 .ind-trabalho ul { list-style: none; margin: 0; padding: 0; }
 .ind-trabalho li { display: flex; justify-content: space-between; padding: 2px 0; }
-.ind-presente { display: flex; gap: 10px; align-items: flex-start; }
-.ind-presente > div { display: grid; gap: 2px; font-size: .9rem; }
-.ind-presente p { margin: 4px 0; white-space: pre-wrap; }
-.ind-ego { display: grid; gap: 6px; justify-items: center; text-align: center; }
-.ind-ego .ind-img { width: 100%; }
-.ind-ego dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; width: 100%; margin: 4px 0 0; text-align: left; font-size: .9rem; }
-.ind-ego dd { margin: 0; text-align: right; }
 @media (max-width: 960px) { .ind-pagina { grid-template-columns: 1fr; } }
-@media (max-width: 520px) { .ind-egos { grid-template-columns: 1fr; } }
 .ind-img.recortada { width: 100%; }
 .ind-img.previa-ind { width: min(280px, 100%); }
 .ind-dano { display: grid; gap: 6px; padding: 4px 6px; }
@@ -642,7 +614,6 @@ dialog#indice { width: min(1320px, 98vw); max-width: 98vw; height: 94vh; max-hei
 .ind-trabalho-topo { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
 .ind-trabalho-topo img { height: 46px; width: auto; flex: none; }
 .ind-trabalho-topo h4 { margin: 0; }
-.ind-ego p { margin: 2px 0 0; text-align: left; font-size: .92rem; line-height: 1.45; white-space: pre-wrap; width: 100%; }
 
 .ind-lin { display: flex; justify-content: space-between; padding: 2px 4px; }
 .ind-item.linha .ind-oculto { min-height: 0; font-size: .95rem; padding: 0 4px; justify-content: end; }
@@ -917,15 +888,6 @@ dialog#editorMapa::backdrop { background: #000; }
 .qte-eco-trilha polyline { fill: none; stroke: #7a6a5a; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
 .qte-eco-trilha.some { animation: qte-eco var(--tempo) linear forwards; }
 
-/* ---------- Index: Manifestação E.G.O. e anotações ---------- */
-.ind-ego-col { display: grid; gap: 14px; align-content: start; }
-.ind-manif { display: grid; gap: 8px; justify-items: center; text-align: center; }
-.ind-manif .ind-img { width: 100%; min-height: 220px; }
-.ind-manif { min-height: 420px; align-content: start; }
-.ind-manif p { margin: 2px 0 0; text-align: left; font-size: .92rem; line-height: 1.45; white-space: pre-wrap; width: 100%; }
-.ind-manif-alt { width: 100%; font-weight: 700; letter-spacing: .04em; border-color: #e8741f; }
-.ind-manif.corrosao .ind-manif-alt { border-color: #b36bff; color: #d9b3ff; background: #2a1238; }
-.ind-manif.corrosao { filter: hue-rotate(-18deg); }
 .ind-notas { display: grid; gap: 12px; }
 .ind-notas-topo { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
 .ind-notas-topo .dica { margin: 0; }
@@ -1186,7 +1148,6 @@ button.seta-dir::after { background-image: url("ui/SetaDireita.webp"); margin-le
 
 .cartao { position: relative; border: 1px solid #6d5b3f; border-image: none; padding: 10px; background: linear-gradient(#1a1714e8, #100e0cee); box-shadow: 0 0 0 1px #000, 0 4px 14px #0009; }
 .cartao::before { left: -1px; top: -1px; width: min(42%, 120px); aspect-ratio: 603 / 429; background-image: url("ui/CantoSupEsq.webp"); background-position: left top; opacity: .55; }
-.cartao.corrosao { filter: drop-shadow(0 0 6px var(--perigo)); }
 
 /* Janelas: moldura ornamentada inteira */
 dialog, .rolagem { border: 28px solid transparent; border-image: url("ui/Moldura.webp") 125 / 28px stretch; background: #100e0d; background-clip: border-box; color: var(--texto); }
