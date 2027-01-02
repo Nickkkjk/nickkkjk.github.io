@@ -18,6 +18,7 @@
   let testando = false; // administrador ouvindo uma prévia
   let falhas = 0;
   let parou = false; // todas as faixas falharam
+  let agoraAplicado; // carimbo do último "tocar agora" do administrador já aplicado aqui
   let local = { mutado: false, volume: 1 };
   try { Object.assign(local, JSON.parse(localStorage.getItem(CHAVE_LOCAL) || '{}')); } catch { /* sem armazenamento */ }
   const gravarLocal = () => { try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify(local)); } catch { /* ignora */ } };
@@ -55,6 +56,7 @@
       ativa: d.ativa !== false,
       modo: d.modo === 'aleatorio' ? 'aleatorio' : 'ordem',
       volume: Number.isFinite(Number(d.volume)) ? limitar(Number(d.volume), 0, 1) : PADRAO.volume,
+      agora: typeof d.agora?.id === 'string' && d.agora.id ? { id: d.agora.id.slice(0, 20), n: Number(d.agora.n) || 0 } : null,
       faixas,
     };
   }
@@ -72,6 +74,18 @@
     }
     const achou = idAtual ? fila.findIndex((i) => cfg.faixas[i].id === idAtual) : -1;
     if (achou > 0 && cfg.modo === 'aleatorio') { [fila[0], fila[achou]] = [fila[achou], fila[0]]; pos = 0; } else pos = Math.max(0, achou);
+  }
+
+  /* "Tocar agora" do administrador: todos pulam para a faixa escolhida. */
+  function saltarSe(a) {
+    if (!a || !cfg.faixas.some((f) => f.id === a.id)) return false;
+    if (agoraAplicado !== undefined && a.n === agoraAplicado) return false;
+    agoraAplicado = a.n;
+    montarFila(a.id);
+    parou = false; falhas = 0;
+    audio.pause();
+    carregar(true);
+    return true;
   }
 
   function ir(passo) {
@@ -199,7 +213,7 @@
     cfg = normalizar(texto);
     parou = false; falhas = 0;
     const mesma = anterior && cfg.faixas.find((f) => f.id === anterior.id && f.url === anterior.url);
-    if (mesma && cfg.ativa) {
+    if (saltarSe(cfg.agora)) { /* já trocou de faixa */ } else if (mesma && cfg.ativa) {
       montarFila(mesma.id);
       audio.volume = audio.paused ? 0 : volumeAlvo();
     } else {
@@ -207,8 +221,31 @@
       audio.pause(); audio.removeAttribute('src');
       if (cfg.faixas.length) carregar(false);
     }
+    if (cfg.agora && agoraAplicado === undefined) agoraAplicado = cfg.agora.n;
     ajustar();
     administracao.aoReceber?.();
+  }
+
+  /* Lista os áudios da pasta: pela API do GitHub (sites do GitHub Pages) ou, se não der, por musicas-fundo/lista.txt. */
+  const EXT_AUDIO = /\.(mp3|ogg|oga|wav|m4a|aac|opus|flac|webm)$/i;
+  async function listarPasta() {
+    const achados = new Set();
+    let erro = '';
+    const m = location.hostname.match(/^([^.]+)\.github\.io$/);
+    const repo = window.MUSICA_REPO_GITHUB || (m ? `${m[1]}/${location.pathname.split('/')[1] || m[0]}` : '');
+    if (repo) {
+      try {
+        const r = await fetch(`https://api.github.com/repos/${repo}/contents/${PASTA.replace(/\/$/, '')}`, { headers: { Accept: 'application/vnd.github+json' } });
+        if (r.ok) { for (const f of await r.json()) { if (f.type === 'file' && EXT_AUDIO.test(f.name)) achados.add(f.name); } }
+        else if (r.status === 403) erro = 'O GitHub limitou as consultas por agora; tente de novo em alguns minutos.';
+      } catch { /* cai para lista.txt */ }
+    }
+    try {
+      const r = await fetch(`${PASTA}lista.txt?_=${Date.now()}`, { cache: 'no-store' });
+      if (r.ok) for (const linha of (await r.text()).split('\n')) { const t = linha.trim(); if (t && !t.startsWith('#') && EXT_AUDIO.test(t)) achados.add(t); }
+    } catch { /* sem lista.txt */ }
+    if (!achados.size && !erro) erro = `Nenhum áudio encontrado em "${PASTA}". Coloque os arquivos lá e publique o site (se a lista não aparecer sozinha, crie ${PASTA}lista.txt com um nome de arquivo por linha).`;
+    return { arquivos: [...achados].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true })), erro };
   }
 
   /* ---------- Painel do administrador ---------- */
@@ -229,14 +266,17 @@
       const texto = JSON.stringify(est);
       ultimoEnviado = texto;
       ultimoTexto = texto; // o eco do Firestore não redesenha nada
+      const idAntes = faixaAtual()?.id ?? null;
       cfg = normalizar(est);
       acesso?.salvar(texto);
       status.textContent = 'Salvo. Os jogadores recebem a mudança na hora.';
-      const f = faixaAtual();
-      montarFila(f?.id ?? null);
-      if (!cfg.faixas.length) { audio.pause(); audio.removeAttribute('src'); }
-      else if (!audio.src || !f) carregar(false);
+      if (!saltarSe(cfg.agora)) {
+        montarFila(idAntes);
+        if (!cfg.faixas.length) { audio.pause(); audio.removeAttribute('src'); }
+        else if (!audio.src || !faixaAtual() || (idAntes && faixaAtual().id !== idAntes)) { audio.pause(); carregar(false); }
+      }
       ajustar();
+      desenharBiblioteca?.();
     };
     const agendar = () => { status.textContent = 'Salvando…'; clearTimeout(pendente); pendente = setTimeout(salvarAgora, 700); };
 
@@ -262,12 +302,17 @@
         const url = el('input', { type: 'text', value: f.url, maxLength: 500, ariaLabel: 'Arquivo ou link da faixa', oninput: () => { f.url = url.value.trim(); agendar(); } });
         const btn = (t, titulo, fn, cls = '') => el('button', { type: 'button', className: cls, title: titulo, ariaLabel: titulo, onclick: fn }, t);
         const mover = (d) => { const j = i + d; if (j < 0 || j >= est.faixas.length) return; [est.faixas[i], est.faixas[j]] = [est.faixas[j], est.faixas[i]]; desenharLista(); agendar(); };
-        const teste = btn('▶', 'Testar esta faixa', () => testar(f.url, teste));
-        return el('div', { className: 'mf-faixa' }, el('span', { className: 'mf-num' }, String(i + 1)), nome, url,
-          el('span', { className: 'mf-acoes' }, teste, btn('▲', 'Subir', () => mover(-1)), btn('▼', 'Descer', () => mover(1)),
+        const teste = btn('▶', 'Testar esta faixa (só você ouve)', () => testar(f.url, teste));
+        const agora = btn('Tocar agora', 'Fazer todos os jogadores ouvirem esta faixa agora', () => {
+          est.agora = { id: f.id, n: Date.now() };
+          clearTimeout(pendente); salvarAgora(); desenharLista();
+        }, 'mf-agora');
+        const tocandoEssa = faixaAtual()?.id === f.id && est.ativa;
+        return el('div', { className: 'mf-faixa' + (tocandoEssa ? ' atual' : '') }, el('span', { className: 'mf-num' }, tocandoEssa ? '♪' : String(i + 1)), nome, url,
+          el('span', { className: 'mf-acoes' }, teste, agora, btn('▲', 'Subir', () => mover(-1)), btn('▼', 'Descer', () => mover(1)),
             btn('✕', 'Remover', async () => {
               if (typeof confirmar === 'function' && !(await confirmar(`Remover "${f.nome || nomeDoArquivo(f.url)}" da lista?`, 'Remover'))) return;
-              est.faixas.splice(i, 1); desenharLista(); agendar();
+              est.faixas.splice(i, 1); if (est.agora?.id === f.id) est.agora = null; redesenhar(); agendar();
             }, 'perigo')));
       }) : [el('p', { className: 'dica' }, 'Nenhuma faixa ainda. Adicione abaixo.')]));
     }
@@ -289,7 +334,7 @@
       return true;
     };
     const botaoAdd = el('button', { type: 'button', className: 'primario', onclick: () => {
-      if (adicionar(novoUrl.value, novoNome.value)) { novoUrl.value = ''; novoNome.value = ''; desenharLista(); agendar(); novoUrl.focus(); }
+      if (adicionar(novoUrl.value, novoNome.value)) { novoUrl.value = ''; novoNome.value = ''; redesenhar(); agendar(); novoUrl.focus(); }
     } }, 'Adicionar');
     novoUrl.addEventListener('keydown', (e) => { if (e.key === 'Enter') botaoAdd.click(); });
     const varias = el('textarea', { rows: 4, placeholder: 'tema1.mp3\ntema2.mp3 | Nome da faixa\nhttps://site.com/musica.mp3 | Outra faixa', ariaLabel: 'Várias faixas de uma vez' });
@@ -299,16 +344,53 @@
         const [u, ...resto] = linha.split('|');
         if (u.trim() && adicionar(u, resto.join('|'))) n++;
       }
-      if (n) { varias.value = ''; desenharLista(); agendar(); status.textContent = `${n} faixa(s) adicionada(s).`; }
+      if (n) { varias.value = ''; redesenhar(); agendar(); status.textContent = `${n} faixa(s) adicionada(s).`; }
     } }, 'Adicionar todas');
+
+    /* Arquivos que já estão na pasta do site: dá para montar a playlist só clicando. */
+    const biblioteca = el('div', { className: 'mf-biblioteca' });
+    let arquivos = null; // null = carregando
+    let erroPasta = '';
+    const jaNaLista = (nome) => est.faixas.some((f) => f.url === nome);
+    function desenharBiblioteca() {
+      if (arquivos === null) { biblioteca.replaceChildren(el('p', { className: 'dica' }, 'Procurando arquivos na pasta…')); return; }
+      const faltam = arquivos.filter((a) => !jaNaLista(a));
+      biblioteca.replaceChildren(
+        el('div', { className: 'mf-barra-bib' },
+          el('button', { type: 'button', onclick: carregarPasta }, '↻ Atualizar'),
+          el('button', { type: 'button', disabled: !faltam.length, onclick: () => {
+            let n = 0; for (const a of faltam) if (adicionar(a, '')) n++;
+            if (n) { redesenhar(); agendar(); status.textContent = `${n} faixa(s) adicionada(s) à playlist.`; }
+          } }, faltam.length ? `Adicionar todas que faltam (${faltam.length})` : 'Todas já estão na playlist')),
+        arquivos.length ? el('div', { className: 'mf-arquivos' }, ...arquivos.map((a) => {
+          const na = jaNaLista(a);
+          const teste = el('button', { type: 'button', title: 'Testar (só você ouve)', ariaLabel: 'Testar ' + a, onclick: () => testar(a, teste) }, '▶');
+          return el('div', { className: 'mf-arquivo' + (na ? ' na-lista' : '') }, el('span', { className: 'mf-arq-nome' }, a), teste,
+            el('button', { type: 'button', disabled: na, onclick: () => { if (adicionar(a, '')) { redesenhar(); agendar(); } } }, na ? '✓ Na playlist' : '+ Adicionar'));
+        })) : el('p', { className: 'dica' }, erroPasta || `Nenhum áudio encontrado na pasta "${PASTA}".`));
+    }
+    async function carregarPasta() {
+      arquivos = null; desenharBiblioteca();
+      const r = await listarPasta();
+      arquivos = r.arquivos; erroPasta = r.erro; desenharBiblioteca();
+    }
+    const redesenhar = () => { desenharLista(); desenharBiblioteca(); };
 
     raiz.replaceChildren(
       el('div', { className: 'mf-config' },
         el('label', { className: 'mf-linha' }, ativa, ' Tocar música de fundo para todos'),
         el('label', { className: 'mf-linha' }, 'Ordem: ', modo),
         el('label', { className: 'mf-linha' }, 'Volume geral: ', vol, volTxt)),
+      el('h3', {}, 'Playlist'),
+      el('p', { className: 'dica' }, 'Toca de cima para baixo e recomeça. "Tocar agora" faz todos os jogadores pularem para aquela faixa.'),
       lista,
-      el('div', { className: 'mf-novo' }, novoNome, novoUrl, botaoAdd),
+      el('div', { className: 'mf-acoes-lista' }, el('button', { type: 'button', className: 'perigo', onclick: async () => {
+        if (!est.faixas.length) return;
+        if (typeof confirmar === 'function' && !(await confirmar('Remover todas as faixas da playlist?', 'Esvaziar'))) return;
+        est.faixas = []; est.agora = null; redesenhar(); agendar();
+      } }, 'Esvaziar playlist')),
+      el('h3', {}, `Arquivos na pasta ${PASTA}`), biblioteca,
+      el('details', {}, el('summary', {}, 'Adicionar por nome ou link'), el('div', { className: 'mf-novo' }, novoNome, novoUrl, botaoAdd)),
       el('details', {}, el('summary', {}, 'Adicionar várias de uma vez'), el('p', { className: 'dica' }, 'Uma por linha: arquivo ou link, e depois " | " e o nome (opcional).'), varias, botaoVarias),
       el('p', { className: 'dica' }, `Como adicionar arquivos: coloque os áudios (.mp3, .ogg, .wav ou .m4a) na pasta "${PASTA}" do site, publique e escreva aqui só o nome do arquivo (ex.: tema.mp3). Links https:// diretos para um arquivo de áudio também funcionam. Cada jogador pode pausar ou ajustar o próprio volume pelo ♪ no canto da tela.`),
       status);
@@ -316,11 +398,13 @@
     function sincronizar() {
       if (pendente) return; // há edição minha ainda não enviada
       est = normalizar(cfg);
+      desenharBiblioteca();
       ativa.checked = est.ativa; modo.value = est.modo; vol.value = String(Math.round(est.volume * 100)); volTxt.textContent = Math.round(est.volume * 100) + '%';
       desenharLista();
     }
     administracao.aoReceber = sincronizar;
     sincronizar();
+    carregarPasta();
   }
 
   /* ---------- Ligação com o resto do site ---------- */

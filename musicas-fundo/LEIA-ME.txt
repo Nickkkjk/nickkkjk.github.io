@@ -7,3 +7,9 @@ nome do arquivo (ex.: tema.mp3). Também funciona um link direto https://... par
 
 Nada é baixado até alguém estar com o site aberto e a música ligada; o navegador baixa uma faixa
 por vez. Prefira arquivos .mp3 de até alguns MB.
+
+LISTA DE ARQUIVOS NO PAINEL
+---------------------------
+Na aba Música, a seção "Arquivos na pasta" mostra sozinha os áudios desta pasta (consulta o GitHub).
+Se o site não estiver no GitHub Pages ou a lista não aparecer, crie aqui um arquivo lista.txt com um
+nome de arquivo por linha (linhas começando com # são ignoradas).
