@@ -18,6 +18,8 @@
   let testando = false; // administrador ouvindo uma prévia
   let falhas = 0;
   let parou = false; // todas as faixas falharam
+  let inicioCombinado = null; // carimbo a partir do qual a playlist toca; null = nada a sincronizar
+  let passosSync = 0;
   let agoraAplicado; // carimbo do último "tocar agora" do administrador já aplicado aqui
   let local = { mutado: false, volume: 1 };
   try { Object.assign(local, JSON.parse(localStorage.getItem(CHAVE_LOCAL) || '{}')); } catch { /* sem armazenamento */ }
@@ -66,14 +68,26 @@
   const volumeAlvo = () => limitar(cfg.volume * limitar(Number(local.volume) || 0, 0, 1), 0, 1);
   const deveTocar = () => cfg.ativa && cfg.faixas.length > 0 && !local.mutado && !pausaJogo && !testando && !parou && gesto;
 
+  /* A ordem aleatória é sorteada com uma semente combinada (o carimbo do "tocar agora"), então todos
+     os jogadores ficam com a mesma fila e ouvem a mesma faixa ao mesmo tempo. */
+  function sorteador(semente) {
+    let a = Math.floor(semente) | 0;
+    return () => {
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
   function montarFila(idAtual) {
     const n = cfg.faixas.length;
     fila = Array.from({ length: n }, (_, i) => i);
     if (cfg.modo === 'aleatorio') {
-      for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [fila[i], fila[j]] = [fila[j], fila[i]]; }
+      const r = sorteador(cfg.agora?.n || 1);
+      for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [fila[i], fila[j]] = [fila[j], fila[i]]; }
     }
     const achou = idAtual ? fila.findIndex((i) => cfg.faixas[i].id === idAtual) : -1;
-    if (achou > 0 && cfg.modo === 'aleatorio') { [fila[0], fila[achou]] = [fila[achou], fila[0]]; pos = 0; } else pos = Math.max(0, achou);
+    pos = Math.max(0, achou);
   }
 
   /* "Tocar agora" do administrador: todos pulam para a faixa escolhida. */
@@ -81,6 +95,8 @@
     if (!a || !cfg.faixas.some((f) => f.id === a.id)) return false;
     if (agoraAplicado !== undefined && a.n === agoraAplicado) return false;
     agoraAplicado = a.n;
+    inicioCombinado = a.n;
+    passosSync = 0;
     montarFila(a.id);
     parou = false; falhas = 0;
     audio.pause();
@@ -91,7 +107,6 @@
   function ir(passo) {
     if (!cfg.faixas.length) return;
     pos = (pos + passo + fila.length) % fila.length;
-    if (pos === 0 && passo > 0 && cfg.modo === 'aleatorio') montarFila(null);
     carregar(true);
   }
 
@@ -143,7 +158,21 @@
     desenhar();
   }
 
-  audio.addEventListener('ended', () => { falhas = 0; ir(1); });
+  /* Quem entra depois (ou só pode tocar depois do primeiro clique) pula para o ponto em que a música combinada já está. */
+  audio.addEventListener('loadedmetadata', () => {
+    if (inicioCombinado === null) return;
+    let falta = (Date.now() - inicioCombinado) / 1000;
+    if (falta < 1.5) { inicioCombinado = null; return; }
+    const dur = audio.duration;
+    if (!Number.isFinite(dur) || dur <= 0) { inicioCombinado = null; return; }
+    if (falta < dur - 1) { audio.currentTime = falta; inicioCombinado = null; return; }
+    // Essa faixa já acabou: avança na fila descontando a duração (no máximo algumas voltas).
+    if (++passosSync > Math.max(6, fila.length * 3)) { inicioCombinado = null; return; }
+    inicioCombinado += dur * 1000;
+    pos = (pos + 1) % fila.length;
+    carregar(true);
+  });
+  audio.addEventListener('ended', () => { falhas = 0; inicioCombinado = null; ir(1); });
   audio.addEventListener('playing', () => { falhas = 0; desenhar(); });
   audio.addEventListener('error', () => { if (audio.src) falhou(); });
 
@@ -193,7 +222,7 @@
     if (caixa) {
       const existe = cfg.ativa && cfg.faixas.length > 0 && !!acesso;
       caixa.hidden = !existe;
-      caixa.classList.toggle('aberta', painelAberto);
+      caixa.classList.toggle('aberta', painelAberto || (existe && !gesto && !local.mutado));
       const tocando = !audio.paused && deveTocar();
       caixa.classList.toggle('tocando', tocando);
       const f = faixaAtual();
@@ -349,6 +378,7 @@
 
     /* Arquivos que já estão na pasta do site: dá para montar a playlist só clicando. */
     const biblioteca = el('div', { className: 'mf-biblioteca' });
+    const marcadas = new Set();
     let arquivos = null; // null = carregando
     let erroPasta = '';
     const jaNaLista = (nome) => est.faixas.some((f) => f.url === nome);
@@ -361,11 +391,21 @@
           el('button', { type: 'button', disabled: !faltam.length, onclick: () => {
             let n = 0; for (const a of faltam) if (adicionar(a, '')) n++;
             if (n) { redesenhar(); agendar(); status.textContent = `${n} faixa(s) adicionada(s) à playlist.`; }
-          } }, faltam.length ? `Adicionar todas que faltam (${faltam.length})` : 'Todas já estão na playlist')),
+          } }, faltam.length ? `Adicionar todas que faltam (${faltam.length})` : 'Todas já estão na playlist'),
+          el('button', { type: 'button', onclick: () => { marcadas.clear(); if (marcadas.size === 0 && arquivos) arquivos.forEach((a) => marcadas.add(a)); desenharBiblioteca(); } }, 'Selecionar todas'),
+          el('button', { type: 'button', disabled: !marcadas.size, onclick: () => { marcadas.clear(); desenharBiblioteca(); } }, 'Limpar seleção'),
+          el('button', { type: 'button', className: 'primario', disabled: !marcadas.size, title: 'A playlist passa a ter só as faixas marcadas e todos ouvem agora', onclick: () => {
+            const escolhidas = arquivos.filter((a) => marcadas.has(a));
+            est.faixas = escolhidas.map((a) => est.faixas.find((f) => f.url === a) || { id: idNovo(), nome: '', url: a });
+            est.agora = { id: est.faixas[0].id, n: Date.now() };
+            clearTimeout(pendente); salvarAgora(); marcadas.clear(); redesenhar();
+            status.textContent = `Tocando para todos: ${escolhidas.length} faixa(s) selecionada(s).`;
+          } }, `Tocar selecionadas para todos${marcadas.size ? ` (${marcadas.size})` : ''}`)),
         arquivos.length ? el('div', { className: 'mf-arquivos' }, ...arquivos.map((a) => {
           const na = jaNaLista(a);
           const teste = el('button', { type: 'button', title: 'Testar (só você ouve)', ariaLabel: 'Testar ' + a, onclick: () => testar(a, teste) }, '▶');
-          return el('div', { className: 'mf-arquivo' + (na ? ' na-lista' : '') }, el('span', { className: 'mf-arq-nome' }, a), teste,
+          const caixa = el('input', { type: 'checkbox', checked: marcadas.has(a), ariaLabel: 'Selecionar ' + a, onchange: () => { if (caixa.checked) marcadas.add(a); else marcadas.delete(a); desenharBiblioteca(); } });
+          return el('div', { className: 'mf-arquivo' + (na ? ' na-lista' : '') }, el('label', { className: 'mf-arq-nome' }, caixa, ' ' + a), teste,
             el('button', { type: 'button', disabled: na, onclick: () => { if (adicionar(a, '')) { redesenhar(); agendar(); } } }, na ? '✓ Na playlist' : '+ Adicionar'));
         })) : el('p', { className: 'dica' }, erroPasta || `Nenhum áudio encontrado na pasta "${PASTA}".`));
     }
